@@ -126,6 +126,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.runner
+      args:
+        # Stamp the runner binary with the same build identity as the panel.
+        # Without this the runner always reports main.version=dev, even on an
+        # ./update.sh rebuild (Dockerfile.runner declares ARG ARTEX_VERSION).
+        ARTEX_VERSION: ${ARTEX_VERSION:-dev}
     image: artex-runner:local
     # The runner dials the engine socket (it is the one service that holds it)
     # and chowns each task's workspace and audit directories to the worker
