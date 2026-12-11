@@ -2915,5 +2915,6 @@
   "Restore started.": "恢复已开始。",
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "从上面创建的备份文件恢复数据库。这将用备份的内容替换当前所有数据。",
   "Restoring overwrites the entire current database. This cannot be undone.": "恢复将覆盖当前整个数据库。此操作无法撤销。",
-  "Restoring…": "正在恢复…"
+  "Restoring…": "正在恢复…",
+  "Downloading…": "正在下载…"
 }

@@ -2915,5 +2915,6 @@
   "Restore started.": "Đã bắt đầu khôi phục.",
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Khôi phục cơ sở dữ liệu từ tệp sao lưu đã tạo ở trên. Thao tác này thay thế toàn bộ dữ liệu hiện tại bằng nội dung của bản sao lưu.",
   "Restoring overwrites the entire current database. This cannot be undone.": "Việc khôi phục sẽ ghi đè toàn bộ cơ sở dữ liệu hiện tại. Không thể hoàn tác.",
-  "Restoring…": "Đang khôi phục…"
+  "Restoring…": "Đang khôi phục…",
+  "Downloading…": "Đang tải xuống…"
 }

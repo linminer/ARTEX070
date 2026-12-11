@@ -2915,5 +2915,6 @@
   "Restore started.": "Geri yükleme başlatıldı.",
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Veritabanını yukarıda oluşturulan bir yedek dosyasından geri yükleyin. Bu, mevcut tüm verileri yedeğin içeriğiyle değiştirir.",
   "Restoring overwrites the entire current database. This cannot be undone.": "Geri yükleme, mevcut veritabanının tamamının üzerine yazar. Bu işlem geri alınamaz.",
-  "Restoring…": "Geri yükleniyor…"
+  "Restoring…": "Geri yükleniyor…",
+  "Downloading…": "İndiriliyor…"
 }

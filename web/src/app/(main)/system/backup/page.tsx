@@ -43,6 +43,7 @@ function formatBytes(n: number): string {
 export default function BackupPage() {
   const [exportJob, setExportJob] = React.useState<BackupJob | null>(null);
   const [exporting, setExporting] = React.useState(false);
+  const [downloading, setDownloading] = React.useState(false);
 
   const [restoreJob, setRestoreJob] = React.useState<BackupJob | null>(null);
   const [restoring, setRestoring] = React.useState(false);
@@ -105,11 +106,14 @@ export default function BackupPage() {
   };
 
   const download = async () => {
-    if (!exportJob || exportJob.state !== "ready") return;
+    if (!exportJob || exportJob.state !== "ready" || downloading) return;
+    setDownloading(true);
     try {
       await api.downloadBackup(exportJob.id, exportJob.filename);
     } catch (e) {
       toast.error(t("Download failed: {error}", { error: (e as Error).message }));
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -163,9 +167,9 @@ export default function BackupPage() {
                 {exporting ? t("Preparing backup…") : t("Create backup")}
               </Button>
               {exportJob?.state === "ready" && (
-                <Button variant="outline" onClick={download}>
+                <Button variant="outline" onClick={download} disabled={downloading}>
                   <DownloadIcon className="size-3.5" />
-                  {t("Download backup")}
+                  {downloading ? t("Downloading…") : t("Download backup")}
                 </Button>
               )}
             </div>

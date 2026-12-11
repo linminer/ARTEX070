@@ -2915,5 +2915,6 @@
   "Restore started.": "Restauração iniciada.",
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Restaure o banco de dados a partir de um arquivo de backup criado acima. Isso substitui todos os dados atuais pelo conteúdo do backup.",
   "Restoring overwrites the entire current database. This cannot be undone.": "A restauração sobrescreve todo o banco de dados atual. Isso não pode ser desfeito.",
-  "Restoring…": "Restaurando…"
+  "Restoring…": "Restaurando…",
+  "Downloading…": "Baixando…"
 }
