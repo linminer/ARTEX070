@@ -2896,5 +2896,6 @@
   "On: approvals of this task are accepted automatically and recorded as Turbo decisions. Block rules and network controls still apply; approvals of persistent changes and of commands a deny rule may match still wait for an operator.": "Açık: bu görevin onayları otomatik olarak kabul edilir ve Turbo kararı olarak kaydedilir. Engelleme kuralları ve ağ denetimleri geçerliliğini korur; kalıcı değişikliklerin ve bir reddetme kuralının eşleşebileceği komutların onayları yine bir operatörü bekler.",
   "Off: approvals of this task wait for an operator.": "Kapalı: bu görevin onayları bir operatörü bekler.",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "Turbo modu {count} tamamlanmamış görev için onayları otomatik olarak kabul ediyor. Engelleme kuralları ve diğer ağ denetimleri geçerliliğini korur.",
-  "Turbo": "Turbo"
+  "Turbo": "Turbo",
+  "ARTEX backend version": "ARTEX arka uç sürümü"
 }
