@@ -45,7 +45,8 @@ export default function SystemSettingsPage() {
     runtime,
     requests,
   } = state;
-  const { trafficCapture, agentTrafficBinding, injectPlanner, injectWorker, noaCompaction } = switches;
+  const { trafficCapture, agentTrafficBinding, autoApproveScope, injectPlanner, injectWorker, noaCompaction } =
+    switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -140,6 +141,26 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => {
         setSwitch("agentTrafficBinding", !v);
+        toast.error(t("Save failed: {error}", { error: (e as Error).message }));
+      })
+      .finally(() => dispatch({ type: "request/finished", key: "save" }));
+  };
+
+  const toggleAutoApproveScope = (v: boolean) => {
+    setSwitch("autoApproveScope", v);
+    dispatch({ type: "request/started", key: "save" });
+    api
+      .setSettings({ scope_auto_approve: v })
+      .then((s) => {
+        apply(s);
+        toast.success(
+          v
+            ? t("Auto-approving agent scope — worker egress opens on discovery")
+            : t("Disabled auto-approve — new agent scope needs operator approval again"),
+        );
+      })
+      .catch((e) => {
+        setSwitch("autoApproveScope", !v);
         toast.error(t("Save failed: {error}", { error: (e as Error).message }));
       })
       .finally(() => dispatch({ type: "request/finished", key: "save" }));
@@ -384,6 +405,40 @@ export default function SystemSettingsPage() {
               checked={agentTrafficBinding}
               disabled={!loaded || saving}
               onCheckedChange={toggleAgentTrafficBinding}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Auto-approve agent scope")}
+            </CardTitle>
+            <CardDescription id="scope-auto-approve-description">
+              {rich(
+                t(
+                  "Off by default. When on, scope an agent discovers (domains and IP/CIDR ranges) is approved the moment it is added, so the worker's egress allowlist opens immediately and the task's scope-approval banner never leaves an agent waiting. <b>Turning it on also approves scope already pending from earlier.</b>",
+                ),
+              )}
+              <br />
+              {t(
+                "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.",
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="scope-auto-approve" className="text-sm font-normal text-muted-foreground">
+              {autoApproveScope
+                ? t("On · agents are never blocked on egress approval")
+                : t("Off · agent scope needs operator approval")}
+            </Label>
+            <Switch
+              id="scope-auto-approve"
+              aria-describedby="scope-auto-approve-description"
+              checked={autoApproveScope}
+              disabled={!loaded || saving}
+              onCheckedChange={toggleAutoApproveScope}
             />
           </CardContent>
         </Card>

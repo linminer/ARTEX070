@@ -4138,6 +4138,10 @@ func (s *Server) settingsPayload() map[string]any {
 	return map[string]any{
 		"traffic_capture":          s.m.TrafficEnabled(),
 		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		// Auto-approve agent scope (default off): when on, agent/auto-discovered
+		// network scope is operator-approved on write, so worker egress opens at
+		// once and the scope-approval banner never blocks an agent. See db.SettingAutoApproveScope.
+		"scope_auto_approve": s.m.pg.GetBool(db.SettingAutoApproveScope, false),
 		"triage_profile_id":        s.triageProfileID(),
 		"triage_min_confidence":    s.triageMinConfidence(),
 		"llm_record":               s.m.LLMRecordEnabled(),
@@ -4219,6 +4223,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
+		// Auto-approve agent scope switch (default off). When set true, pending
+		// network scope discovered while it was off is swept to approved too, so
+		// flipping it on unblocks the existing backlog, not just new discoveries.
+		AutoApproveScope *bool `json:"scope_auto_approve"`
 		LLMRecord           *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey/KeenableKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear. The Keenable
@@ -4314,6 +4322,23 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if err := s.m.pg.SetBool(settingConstraintsInjectWorker, *req.ConstraintsInjectWorker); err != nil {
 			writeErr(w, 500, err.Error())
 			return
+		}
+	}
+	if req.AutoApproveScope != nil {
+		if err := s.m.pg.SetBool(db.SettingAutoApproveScope, *req.AutoApproveScope); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		// Turning the switch on sweeps the backlog of scope discovered while it was
+		// off, so running agents' egress opens without waiting for the next discovery.
+		// The egress allowlist is read live, so no agent rebuild or restart is needed.
+		if *req.AutoApproveScope {
+			if n, err := s.m.pg.ApproveAllPendingAgentScope(); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			} else if n > 0 {
+				log.Printf("[settings] auto-approve scope enabled: promoted %d pending network scope row(s)", n)
+			}
 		}
 	}
 	if req.TriageMinConfidence != nil {

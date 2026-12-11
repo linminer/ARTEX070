@@ -2896,5 +2896,12 @@
   "On: approvals of this task are accepted automatically and recorded as Turbo decisions. Block rules and network controls still apply; approvals of persistent changes and of commands a deny rule may match still wait for an operator.": "已开启：此任务的审批会被自动通过并记录为 Turbo 决策。阻止规则和网络控制仍然生效；持久化变更以及可能命中拒绝规则的命令的审批仍需等待操作员处理。",
   "Off: approvals of this task wait for an operator.": "已关闭：此任务的审批需等待操作员处理。",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "Turbo 模式正在为 {count} 个未完成任务自动通过审批。阻止规则和其他网络控制仍然生效。",
-  "Turbo": "Turbo"
+  "Turbo": "Turbo",
+  "Auto-approve agent scope": "自动批准代理范围",
+  "Auto-approving agent scope — worker egress opens on discovery": "正在自动批准代理范围 — 发现时即打开 worker 出口",
+  "Disabled auto-approve — new agent scope needs operator approval again": "已禁用自动批准 — 新的代理范围需要重新经操作员批准",
+  "On · agents are never blocked on egress approval": "开启 · 代理永远不会因出口审批而被阻塞",
+  "Off · agent scope needs operator approval": "关闭 · 代理范围需要操作员批准",
+  "Off by default. When on, scope an agent discovers (domains and IP/CIDR ranges) is approved the moment it is added, so the worker's egress allowlist opens immediately and the task's scope-approval banner never leaves an agent waiting. <b>Turning it on also approves scope already pending from earlier.</b>": "默认关闭。开启后，代理发现的范围（域名和 IP/CIDR 段）会在添加时立即获批，因此 worker 的出口白名单会立刻打开，任务的范围审批横幅也不会让代理等待。<b>开启它也会批准先前已挂起的范围。</b>",
+  "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.": "适用于由你作为唯一审核者的单操作员机器。全公司范围的授权不包含在内，仍需手动批准。出口白名单为实时读取，因此在下次连接时生效；关闭它会恢复对新发现范围的手动批准。"
 }

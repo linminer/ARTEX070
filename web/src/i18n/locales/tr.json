@@ -2896,5 +2896,12 @@
   "On: approvals of this task are accepted automatically and recorded as Turbo decisions. Block rules and network controls still apply; approvals of persistent changes and of commands a deny rule may match still wait for an operator.": "Açık: bu görevin onayları otomatik olarak kabul edilir ve Turbo kararı olarak kaydedilir. Engelleme kuralları ve ağ denetimleri geçerliliğini korur; kalıcı değişikliklerin ve bir reddetme kuralının eşleşebileceği komutların onayları yine bir operatörü bekler.",
   "Off: approvals of this task wait for an operator.": "Kapalı: bu görevin onayları bir operatörü bekler.",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "Turbo modu {count} tamamlanmamış görev için onayları otomatik olarak kabul ediyor. Engelleme kuralları ve diğer ağ denetimleri geçerliliğini korur.",
-  "Turbo": "Turbo"
+  "Turbo": "Turbo",
+  "Auto-approve agent scope": "Ajan kapsamını otomatik onayla",
+  "Auto-approving agent scope — worker egress opens on discovery": "Ajan kapsamı otomatik onaylanıyor — keşfedildiğinde worker çıkışı açılır",
+  "Disabled auto-approve — new agent scope needs operator approval again": "Otomatik onay devre dışı — yeni ajan kapsamı yeniden operatör onayı gerektirir",
+  "On · agents are never blocked on egress approval": "Açık · ajanlar çıkış onayı nedeniyle asla engellenmez",
+  "Off · agent scope needs operator approval": "Kapalı · ajan kapsamı operatör onayı gerektirir",
+  "Off by default. When on, scope an agent discovers (domains and IP/CIDR ranges) is approved the moment it is added, so the worker's egress allowlist opens immediately and the task's scope-approval banner never leaves an agent waiting. <b>Turning it on also approves scope already pending from earlier.</b>": "Varsayılan olarak kapalı. Açıkken, bir ajanın keşfettiği kapsam (alan adları ve IP/CIDR aralıkları) eklendiği anda onaylanır; böylece worker'ın çıkış izin listesi hemen açılır ve görevin kapsam onayı başlığı bir ajanı asla bekletmez. <b>Açmak, daha önceden bekleyen kapsamı da onaylar.</b>",
+  "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.": "Tek operatörlü, tek gözden geçirenin siz olduğu bir makine içindir. Şirket genelindeki izinler hariç tutulur ve yine de manuel onay gerektirir. Çıkış izin listesi canlı okunur, bu yüzden bir sonraki bağlantıda yürürlüğe girer; kapatmak, yeni keşfedilen kapsam için manuel onayı geri getirir."
 }
