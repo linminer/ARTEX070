@@ -103,6 +103,15 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 				rec(activityWithUsage(db.Activity{Kind: "result", IsError: false, Summary: firstLine(sum, 400), Detail: detail}, lastUsage))
 				return finalText, reason, ctx.Err()
 			}
+			// A real provider/transport failure surfaced mid-stream (the iterator
+			// yielded an error with no terminal event). It otherwise returns reason==""
+			// (or a stale prior reason), which misses the engine's model_error retry
+			// gate and drops the intent straight to "blocked" — the "worker died on an
+			// LLM failure" symptom. This is exactly the model_error case ("the stream
+			// broke midway after starting"): label it so the worker's retry loop
+			// re-attempts it. taskLLMErrors stay excluded from the intent-level retry by
+			// the engine's own !isTaskLLMRuntimeError guard, so chain handling is intact.
+			reason = harness.ReasonModelError
 			rec(activityWithUsage(db.Activity{Kind: "result", IsError: true, Summary: "execution error: " + err.Error(), Detail: err.Error()}, lastUsage))
 			return finalText, reason, err
 		}

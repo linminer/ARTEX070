@@ -45,7 +45,20 @@ type GoalsVars struct{ EngagementDescription, DataDir, Now string }
 // elapsed time (e.g. a timed benchmark's "last N hours" window).
 func nowStr() string { return time.Now().Format("2006-01-02 15:04:05 MST") }
 
-// renderSystem returns the rendered system-prompt BODY (section [A]) for agentKey.
+// EnglishOnlyDirective is a code-owned instruction appended to every rendered
+// system prompt so model-authored output (reasoning, messages, facts, findings,
+// reports) is always English, regardless of which provider/model the deployment
+// configures. Several supported models (Qwen, DeepSeek, GLM, …) have a strong
+// Chinese prior and drift into Chinese when no language is pinned, and the
+// platform has no temperature lever and no output-language filter — so the prompt
+// is the primary control. It is appended AFTER the DB-stored body in renderSystem,
+// exactly like the other code-owned tails, so a UI prompt edit cannot remove it.
+// Verbatim tool/target data is explicitly exempted so legitimately non-English
+// scanned content (page bodies, banners) is not mistranslated or dropped.
+const EnglishOnlyDirective = "\n\n[Output language — hard rule]: Always write in English. Every word you author — reasoning/thinking, messages, task briefs, facts, findings, reports, and tool-call arguments — must be in English, never Chinese or any other non-English language. The ONE exception is data copied verbatim out of a tool result or a target's own response (page bodies, banners, error strings): quote those as-is. If a source is non-English, translate your summary of it into English and quote only the minimal verbatim snippet needed as evidence."
+
+// renderSystem returns the rendered system-prompt BODY (section [A]) for agentKey,
+// with the code-owned EnglishOnlyDirective appended.
 // Precedence: the DB-stored template (if any) over the built-in default template
 // (def). BOTH are Go templates now — the built-in default is seeded into the DB
 // verbatim, so the two paths render identically until a user edits the prompt.
@@ -54,8 +67,14 @@ func nowStr() string { return time.Now().Format("2006-01-02 15:04:05 MST") }
 // default template, then to the raw default string — an agent never starts with a
 // half-rendered prompt. Callers append the code-owned tail (trafficTool /
 // intermediate artifact output rules) AFTER this, so those can't be edited away via
-// the DB body.
+// the DB body. The English directive is appended here (not in the templates) for the
+// same reason: it survives DB prompt overrides and covers every agent that renders
+// through this function (worker, planner, goals, mainagent, chat, pentest, auto).
 func renderSystem(agentKey, def string, vars any) string {
+	return renderSystemBody(agentKey, def, vars) + EnglishOnlyDirective
+}
+
+func renderSystemBody(agentKey, def string, vars any) string {
 	tmpl := def
 	if override := PromptOverride(); override != nil {
 		if t, ok := override(agentKey); ok && t != "" {

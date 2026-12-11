@@ -577,8 +577,12 @@ func (c *Compactor) compress(ctx context.Context, g *coldGraph, b block, nodeByI
 }
 
 // compressionSystem is the compactor's full system prompt: the §4 body prompt plus
-// the code-owned untrusted-data tail shared with the planner (#124).
-const compressionSystem = compressionSystemPrompt + untrustedDataRules + compactorDataRule
+// the code-owned untrusted-data tail shared with the planner (#124). The compactor
+// does not render through renderSystem (its prompt is a compile-time constant), so
+// the English-only directive is appended here directly — its summaries are shown to
+// the planner and surfaced in the UI, so they must be English too (see
+// EnglishOnlyDirective).
+const compressionSystem = compressionSystemPrompt + untrustedDataRules + compactorDataRule + EnglishOnlyDirective
 
 // compressionSystemPrompt is the §4 body prompt.
 const compressionSystemPrompt = `You are compressing a group of [interconnected] exploration nodes into one consolidated conclusion (body), so the planner can quickly grasp "what this area has already established".
