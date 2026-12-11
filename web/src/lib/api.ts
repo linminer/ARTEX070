@@ -323,6 +323,19 @@ export type TaskEgressView = {
   entries_truncated: boolean;
 };
 
+// BackupJob is one in-flight (or finished) database export/restore operation.
+export type BackupJob = {
+  id: string;
+  kind: "export" | "restore";
+  state: "running" | "ready" | "failed";
+  phase: string;
+  error?: string;
+  filename?: string;
+  size: number;
+  created_at: string;
+  updated_at: string;
+};
+
 export const api = {
   previewLLMPolicy: (input: LLMPolicyInput) => post<LLMCachePolicy>("/llm/policy", input),
   // Backend application version (injected via ldflags at release, default "dev").
@@ -784,6 +797,73 @@ export const api = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  },
+  // --- Database backup / restore (system/backup page) ---
+  // startBackup enqueues a pg_dump of the whole database; poll backupStatus until ready.
+  startBackup: () => post<BackupJob>("/db-backups"),
+  backupStatus: (id: string) => get<BackupJob>(`/db-backups/${id}`),
+  // downloadBackup saves a finished export bundle to disk. A full dump can be many
+  // gigabytes, so where the browser supports the File System Access API we stream
+  // the response body straight to the chosen file (bounded memory, with native
+  // backpressure) instead of buffering the whole thing into a Blob. Browsers
+  // without showSaveFilePicker (Firefox/Safari) fall back to the Blob+anchor path.
+  downloadBackup: async (id: string, filename?: string) => {
+    const name = filename ?? "artex-backup.dump";
+    const picker = (
+      window as unknown as {
+        showSaveFilePicker?: (opts?: {
+          suggestedName?: string;
+          types?: { description?: string; accept: Record<string, string[]> }[];
+        }) => Promise<{ createWritable: () => Promise<WritableStream<Uint8Array>> }>;
+      }
+    ).showSaveFilePicker;
+
+    if (picker) {
+      // Open the save dialog first, while the click's user activation is still
+      // live (an await before this can let it expire).
+      let handle: { createWritable: () => Promise<WritableStream<Uint8Array>> };
+      try {
+        handle = await picker({
+          suggestedName: name,
+          types: [{ description: "PostgreSQL dump", accept: { "application/octet-stream": [".dump"] } }],
+        });
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return; // user dismissed the dialog
+        throw e;
+      }
+      const r = await apiFetch(`/db-backups/${id}/download`);
+      if (!r.ok || !r.body) {
+        throw new ApiError(await errorMessage(r, t("Download failed: {error}", { error: r.status })), r.status);
+      }
+      const writable = await handle.createWritable();
+      // pipeTo streams chunk by chunk and closes (flushes) the file on completion.
+      await r.body.pipeTo(writable);
+      return;
+    }
+
+    const r = await apiFetch(`/db-backups/${id}/download`);
+    if (!r.ok) throw new ApiError(await errorMessage(r, t("Download failed: {error}", { error: r.status })), r.status);
+    const blob = await r.blob();
+    const disp = r.headers.get("Content-Disposition") ?? "";
+    const m = disp.match(/filename="?([^"]+)"?/);
+    const fallbackName = m?.[1] ?? name;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  // restoreBackup uploads a dump (multipart) and enqueues a pg_restore; poll backupStatus.
+  restoreBackup: async (file: File): Promise<BackupJob> => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await apiFetch(`/db-backups/restore`, { method: "POST", body: fd });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body?.error || t("Restore failed: {error}", { error: r.status }));
+    return body as BackupJob;
   },
   getFinding: (id: string, contextTaskId?: string) =>
     get<Finding>(
