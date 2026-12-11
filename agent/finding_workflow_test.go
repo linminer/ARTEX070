@@ -46,6 +46,16 @@ func TestFindingWorkflowSharedAssemblyAndSwitch(t *testing.T) {
 				if !strings.HasPrefix(tool.Description(), "CUSTOM DESCRIPTION") {
 					t.Fatal("custom description replaced")
 				}
+				if tool.Name() == "report_finding" {
+					for _, clause := range []string{
+						"evidence, counterevidence, and confidence_rationale in English",
+						"Copy quoted source text, command output, and existing reproduction steps verbatim",
+					} {
+						if !strings.Contains(tool.Description(), clause) {
+							t.Fatalf("%s (traffic binding %t): missing %q", role, on, clause)
+						}
+					}
+				}
 				raw, _ := json.Marshal(tool.InputSchema())
 				var schema map[string]any
 				json.Unmarshal(raw, &schema)

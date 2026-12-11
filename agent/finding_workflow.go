@@ -9,6 +9,8 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
+const findingProseLanguage = "\nWrite your own narrative in evidence, counterevidence, and confidence_rationale in English. Copy quoted source text, command output, and existing reproduction steps verbatim."
+
 const findingIDGuidance = "\n\n**Finding ID conventions**: finding_id is the standalone vulnerability record ID; finding_node_id is the exploration node ID. The id returned by list_findings / list_task_findings / node_detail / get_task_node_detail remains the exploration node ID; read the standalone ID from the finding_id in the same response. get_finding_traffic / bind_finding_traffic use the standalone finding_id. The legacy update_finding_report's finding_id parameter still takes finding_node_id. Do not feed the number on the first line of report_finding to the evidence tools, and do not guess other numbers after an ID error."
 
 // The server supplies the persisted setting. A missing setting/host is off.
@@ -66,6 +68,9 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 					tool = DecorateTool(tool, tool.Description(), schema)
 				}
 			}
+			if tool.Name() == "report_finding" {
+				tool = DecorateTool(tool, tool.Description()+findingProseLanguage, tool.InputSchema())
+			}
 			out = append(out, tool)
 		}
 		return out, ""
@@ -82,6 +87,9 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 			note = "\nWhen handing off a confirmed vulnerability, keep the verified traffic's IDs, purpose, notes, and order in the corresponding hint's traffic_refs (top-level for a single hint, inside the corresponding hints element for a batch), and state in text exactly which vulnerability it proves. The caller must not hand off only text while dropping existing traffic references. Unverified candidates must not be passed as evidence."
 		case "get_finding_traffic", "bind_finding_traffic", "list_findings", "list_task_findings", "node_detail", "get_task_node_detail", "update_finding_report":
 			note = findingIDGuidance
+		}
+		if tool.Name() == "report_finding" {
+			note += findingProseLanguage
 		}
 		if note != "" {
 			out[i] = DecorateTool(tool, tool.Description()+note, tool.InputSchema())
