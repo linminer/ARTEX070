@@ -27,6 +27,31 @@ set_env(){
   mv "$tmp" .env
 }
 
+# prompt_bind_addr chooses the host interface docker-compose publishes the web
+# UI on (ARTEX_BIND_ADDR). The default is loopback: the console has no login in
+# front of it, so exposing it beyond this machine is opt-in and warned about.
+# Sets the global BIND_ADDR (the menu/warnings print for the user to read, so it
+# cannot return via command substitution).
+BIND_ADDR="127.0.0.1"
+prompt_bind_addr(){
+  echo "Web UI network exposure:"
+  echo "  1) localhost only  (127.0.0.1 — only this machine, most secure)"
+  echo "  2) all interfaces  (0.0.0.0 — reachable from your LAN)"
+  echo "  3) custom address"
+  case "$(ask 'Choose' 1)" in
+    2) BIND_ADDR="0.0.0.0" ;;
+    3)
+      BIND_ADDR="$(ask 'Bind IP address' 127.0.0.1)"
+      printf '%s' "$BIND_ADDR" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' \
+        || warn "\"$BIND_ADDR\" is not a dotted IPv4 address; Docker may reject it when publishing the port" ;;
+    *) BIND_ADDR="127.0.0.1" ;;
+  esac
+  if [ "$BIND_ADDR" != "127.0.0.1" ]; then
+    warn "the web UI will listen on ${BIND_ADDR}:8787 — anyone who can reach this host on that port gets the console, which has no login in front of it. Choose this only on a trusted network."
+  fi
+  ok "Web UI bind address: ${BIND_ADDR}"
+}
+
 # stamp_version records the commit the image or binary is built from. Without it
 # docker-compose.yml passes ARTEX_VERSION=dev and every local install reports the
 # same meaningless version in the UI and the startup banner.
@@ -313,8 +338,10 @@ install_docker(){
     sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(sed_repl "$pw")|" .env
     sed -i.bak "s|^ANTHROPIC_API_KEY=.*|ANTHROPIC_API_KEY=$(sed_repl "$key")|" .env
     rm -f .env.bak
+    prompt_bind_addr
+    set_env ARTEX_BIND_ADDR "$BIND_ADDR"
     normalize_env
-    ok ".env generated (POSTGRES_PASSWORD set)"
+    ok ".env generated (POSTGRES_PASSWORD set, ARTEX_BIND_ADDR=${BIND_ADDR})"
   else
     info "reusing existing .env"
   fi
