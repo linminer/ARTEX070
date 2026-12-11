@@ -47,7 +47,8 @@ export function MainContent({ children }: { children: ReactNode }) {
       .then((h) => {
         const l = h.latest_version ?? "";
         setLatest(l && getLocalStorageValue(UPDATE_DISMISSED_KEY) !== l ? l : "");
-        setDegraded(h.isolation?.mode === "degraded" ? (h.isolation.reason ?? "") : null);
+        // Degraded-isolation banner intentionally suppressed for this single-operator deployment.
+        setDegraded(null);
       })
       .catch(() => undefined);
   }, []);
