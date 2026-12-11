@@ -39,6 +39,8 @@ export function MainContent({ children }: { children: ReactNode }) {
   const [latest, setLatest] = useState("");
   // Set when the server started with agent isolation degraded (server/isolation.go): the self-test failure.
   const [degraded, setDegraded] = useState<string | null>(null);
+  // Running backend version from /health, shown in the bottom-left corner. "dev (abc1234)" for local builds.
+  const [version, setVersion] = useState("");
 
   useEffect(() => {
     api
@@ -48,9 +50,22 @@ export function MainContent({ children }: { children: ReactNode }) {
         setLatest(l && getLocalStorageValue(UPDATE_DISMISSED_KEY) !== l ? l : "");
         // Degraded-isolation banner intentionally suppressed for this single-operator deployment.
         setDegraded(null);
+        const v = (h.version ?? "").trim();
+        const commit = h.build?.commit?.slice(0, 7);
+        setVersion(v === "dev" && commit ? `dev (${commit})` : /^\d/.test(v) ? `v${v}` : v);
       })
       .catch(() => undefined);
   }, []);
+
+  // Pinned to the bottom-left corner so the running version is always obvious. pointer-events-none keeps it from blocking the UI.
+  const versionBadge = version ? (
+    <div
+      className="pointer-events-none fixed bottom-2 left-2 z-50 select-none rounded bg-background/70 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums backdrop-blur-sm"
+      title={t("ARTEX backend version")}
+    >
+      {version}
+    </div>
+  ) : null;
 
   // Not dismissible: it stays as long as the server runs without agent isolation.
   const isolationBanner =
@@ -91,6 +106,7 @@ export function MainContent({ children }: { children: ReactNode }) {
         {isolationBanner}
         {updateBanner}
         {children}
+        {versionBadge}
       </>
     );
   }
@@ -119,6 +135,7 @@ export function MainContent({ children }: { children: ReactNode }) {
       <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0">
         {children}
       </div>
+      {versionBadge}
     </>
   );
 }
