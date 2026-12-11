@@ -15,6 +15,7 @@
 #   gunzip -c backups/artex-db-<ts>.sql.gz | docker compose exec -T postgres \
 #     psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 set -euo pipefail
+umask 077
 cd "$(dirname "$0")/.."
 
 usage() { sed -n '2,15p' "$0" | sed 's/^# \?//'; }
@@ -53,12 +54,14 @@ if [ -e "$DB_OUT" ]; then
   exit 1
 fi
 
-if ! docker compose exec -T postgres pg_dump -U "$PGUSER_NAME" "$PGDATABASE_NAME" | gzip > "$DB_OUT"; then
-  rm -f "$DB_OUT"
+DB_TMP=$(mktemp "$OUTPUT_DIR/.artex-db.XXXXXXXX")
+trap 'rm -f "$DB_TMP"' EXIT
+if ! docker compose exec -T postgres pg_dump -U "$PGUSER_NAME" "$PGDATABASE_NAME" | gzip > "$DB_TMP"; then
   echo "pg_dump failed (is the stack running?)" >&2
   exit 1
 fi
-gzip -t "$DB_OUT"
+gzip -t "$DB_TMP"
+ln "$DB_TMP" "$DB_OUT"
 echo "wrote $DB_OUT ($(du -h "$DB_OUT" | cut -f1))"
 
 if [ "$WITH_DATA" -eq 1 ]; then
@@ -83,5 +86,7 @@ prune() {
   done
 }
 prune 'artex-db-*.sql.gz'
-[ "$WITH_DATA" -eq 1 ] && prune 'artex-data-*.tar.gz'
+if [ "$WITH_DATA" -eq 1 ]; then
+  prune 'artex-data-*.tar.gz'
+fi
 echo "backup complete ($KEEP newest kept)"
