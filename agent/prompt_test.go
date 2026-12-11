@@ -8,9 +8,13 @@ import (
 func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	t.Cleanup(func() { SetPromptOverride(nil) })
 
+	// renderSystemBody owns the override/precedence/fallback logic; renderSystem
+	// wraps it and always appends the code-owned EnglishOnlyDirective (asserted
+	// separately below).
+
 	// no override → built-in default
 	SetPromptOverride(nil)
-	if got := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "g"}); got != "DEFAULT" {
+	if got := renderSystemBody("planner", "DEFAULT", PlannerVars{Goal: "g"}); got != "DEFAULT" {
 		t.Fatalf("no override should give default, got %q", got)
 	}
 
@@ -21,15 +25,28 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 		}
 		return "", false
 	})
-	if got := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "capture X", Scope: "*.x.com"}); got != "Goal:capture X Scope:*.x.com" {
+	if got := renderSystemBody("planner", "DEFAULT", PlannerVars{Goal: "capture X", Scope: "*.x.com"}); got != "Goal:capture X Scope:*.x.com" {
 		t.Fatalf("override render: %q", got)
 	}
 
 	// override referencing a non-catalog var → execution error → fallback to default
 	SetPromptOverride(func(k string) (string, bool) { return "{{.NotInCatalog}}", true })
-	if got := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "x"}); got != "DEFAULT" {
+	if got := renderSystemBody("planner", "DEFAULT", PlannerVars{Goal: "x"}); got != "DEFAULT" {
 		t.Fatalf("bad var should fall back to default, got %q", got)
 	}
+
+	// renderSystem appends the English-only directive after the resolved body, so a
+	// UI prompt override can never edit the language rule away.
+	SetPromptOverride(nil)
+	full := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "g"})
+	if full != "DEFAULT"+EnglishOnlyDirective {
+		t.Fatalf("renderSystem should append EnglishOnlyDirective, got %q", full)
+	}
+	SetPromptOverride(func(k string) (string, bool) { return "{{.NotInCatalog}}", true })
+	if full := renderSystem("planner", "DEFAULT", PlannerVars{Goal: "x"}); !strings.HasSuffix(full, EnglishOnlyDirective) {
+		t.Fatalf("directive must survive a broken override's fallback, got %q", full)
+	}
+	SetPromptOverride(nil)
 
 	// full plannerSystem path: DB body [A] is honored, then the code-owned tail
 	// [C] (intermediate artifact output rules) is ALWAYS appended — editing the body

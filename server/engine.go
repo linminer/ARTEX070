@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,6 +87,28 @@ var errWorkControlConflict = errors.New("work control conflict")
 // rerun would only fail the same way.
 func retryableWorkerModelError(reason harness.TerminalReason, err error) bool {
 	return reason == harness.ReasonModelError && !isTaskLLMRuntimeError(err) && !errors.Is(err, agent.ErrNoaBudget)
+}
+
+// runWorkerExecute runs one worker Execute/ExecuteWithMessage call, converting a
+// panic in the LLM streaming / provider-decode path into a retryable model_error
+// instead of letting it propagate. That path is NOT a guarded tool handler (tool
+// handlers run under guardPanic on the harness goroutine), so an unrecovered panic
+// there unwinds through the unguarded worker goroutine and crashes the whole server
+// process. By recovering at the call boundary and returning a normal error, all of
+// runIntent's per-intent cleanup (heartbeat stop, work detach, claim settle) runs as
+// usual, and the panic flows into the model_error retry loop — the worker survives
+// and either re-runs the intent or settles it blocked, never taking the process down.
+// The synthesized error is a plain error (not a *taskLLMError), so it is eligible for
+// retryableWorkerModelError.
+func runWorkerExecute(fn func() (harness.TerminalReason, agent.WriteCounts, error)) (reason harness.TerminalReason, wrote agent.WriteCounts, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			reason = harness.ReasonModelError
+			err = fmt.Errorf("worker panicked during LLM run: %v", r)
+			log.Printf("[worker] recovered panic during LLM run (converted to retryable model_error): %v\n%s", r, debug.Stack())
+		}
+	}()
+	return fn()
 }
 
 // Engine drives the event-driven exploration loop with real LLM agents
@@ -319,6 +342,19 @@ func (e *Engine) registerTaskRoutines(parent context.Context, taskID string, cou
 func runTaskRoutine(rt *taskRuntime, fn func(context.Context)) {
 	go func() {
 		defer rt.wg.Done()
+		// Last-resort backstop: a panic in any task goroutine (planner, worker,
+		// deadline coordinator, claim sweep) would otherwise unwind through this
+		// unguarded goroutine and crash the ENTIRE server process — every task and
+		// worker with it. Contain it here so only this one goroutine ends. Worker
+		// panics are additionally converted to a retryable model_error inside
+		// runIntent (runWorkerExecute), so the worker loop keeps running without
+		// reaching this backstop; this guard covers the paths that have no such
+		// in-loop recovery.
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("[task-routine] recovered panic, goroutine ending (process kept alive): %v\n%s", r, debug.Stack())
+			}
+		}()
 		fn(rt.ctx)
 	}()
 }
@@ -1498,11 +1534,12 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	var reason harness.TerminalReason
 	var wrote agent.WriteCounts
 	var err error
-	if hasChatMessage {
-		reason, wrote, err = worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding, requestID, message)
-	} else {
-		reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
-	}
+	reason, wrote, err = runWorkerExecute(func() (harness.TerminalReason, agent.WriteCounts, error) {
+		if hasChatMessage {
+			return worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding, requestID, message)
+		}
+		return worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
+	})
 	e.EndLLMCall(t.ID)
 	// model_error finish → a few extra reruns (retry after backoff). Retry only while
 	// the intent still belongs to this work and the task is not paused/killed/cancelled
@@ -1517,11 +1554,12 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 			break // cancelled during backoff (kill/pause) → handled by the branches below
 		}
 		e.BeginLLMCall(t.ID)
-		if hasChatMessage {
-			reason, wrote, err = worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding, requestID, message)
-		} else {
-			reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
-		}
+		reason, wrote, err = runWorkerExecute(func() (harness.TerminalReason, agent.WriteCounts, error) {
+			if hasChatMessage {
+				return worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding, requestID, message)
+			}
+			return worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding)
+		})
 		e.EndLLMCall(t.ID)
 	}
 	stopHeartbeat() // no longer busy: the state writes below follow within the just-renewed claim
