@@ -1131,9 +1131,14 @@ export interface Settings {
   notify_assets_max_shown?: number; // asset names listed per finding, 0-50, default 3
   // Target noise profile; the stored setting wins over ARTEX_NOISE_PROFILE. Applies to the next request.
   noise_profile?: NoiseProfileName;
+  // Engine operating cadence (default = today's behavior): tunes per-task worker concurrency
+  // and inter-action jitter. Read live by the worker loop, so a change applies to running tasks.
+  operating_mode?: OperatingModeName;
 }
 
 export type NoiseProfileName = "off" | "quiet" | "balanced" | "aggressive";
+
+export type OperatingModeName = "stealth" | "default" | "aggressive";
 
 // GET /api/settings/noise: the current profile and its per-host counters (current minute, no reset).
 export interface NoiseStatus {

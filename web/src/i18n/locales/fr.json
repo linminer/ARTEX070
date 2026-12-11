@@ -2924,5 +2924,17 @@
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Restaurez la base de données depuis un fichier de sauvegarde créé ci-dessus. Cela remplace toutes les données actuelles par le contenu de la sauvegarde.",
   "Restoring overwrites the entire current database. This cannot be undone.": "La restauration écrase toute la base de données actuelle. Cette action est irréversible.",
   "Restoring…": "Restauration…",
-  "Downloading…": "Téléchargement…"
+  "Downloading…": "Téléchargement…",
+  "Stealthy": "Furtif",
+  "One worker, randomized 0.5–3 s gaps between actions and occasional 10–30 s quiet windows. Slowest, but looks least like an automated scanner.": "Un seul worker, des intervalles aléatoires de 0,5 à 3 s entre les actions et des fenêtres de silence occasionnelles de 10 à 30 s. Le plus lent, mais ressemble le moins à un scanner automatisé.",
+  "Today's behavior exactly: concurrency equals the worker count, with no added delay between actions.": "Comportement actuel à l'identique : la concurrence est égale au nombre de workers, sans délai ajouté entre les actions.",
+  "Double the worker count and no delay between actions. Fastest, and the noisiest.": "Double le nombre de workers et aucun délai entre les actions. Le plus rapide, et le plus bruyant.",
+  "Invalid operating mode in settings.": "Mode d'exploitation invalide dans les paramètres.",
+  "Operating mode set to {mode}": "Mode d'exploitation défini sur {mode}",
+  "Operating cadence": "Cadence d'exploitation",
+  "Tunes how the engine paces its own work: how many workers run at once per task, and the randomized delay inserted before each agent action. Default reproduces the current behavior exactly. This is read live, so a change applies to running tasks with no restart. It is separate from the target noise profile, which paces the requests ARTEX sends to targets.": "Règle le rythme de travail du moteur : combien de workers s'exécutent en même temps par tâche, et le délai aléatoire inséré avant chaque action de l'agent. Le mode par défaut reproduit exactement le comportement actuel. Ceci est lu en direct, de sorte qu'un changement s'applique aux tâches en cours sans redémarrage. C'est distinct du profil de bruit cible, qui régule les requêtes qu'ARTEX envoie aux cibles.",
+  "Mode": "Mode",
+  "Operating mode unavailable": "Mode d'exploitation indisponible",
+  "Failed to load the operating mode: {error}": "Échec du chargement du mode d'exploitation : {error}",
+  "Showing the last successfully loaded operating mode.": "Affichage du dernier mode d'exploitation chargé avec succès."
 }

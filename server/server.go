@@ -4186,6 +4186,9 @@ func (s *Server) settingsPayload() map[string]any {
 		"notify_assets_max_shown":  limits.AssetsShown,
 		// Effective target noise profile (off by default): the stored setting, else ARTEX_NOISE_PROFILE.
 		"noise_profile": egress.CurrentProfile().Name,
+		// Engine operating cadence (default = today's behavior): tunes per-task worker
+		// concurrency and inter-action jitter; read live, so a change applies to running tasks.
+		"operating_mode": string(s.m.OperatingMode()),
 	}
 }
 
@@ -4277,6 +4280,9 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		NotifyAssetsMaxShown  *int `json:"notify_assets_max_shown"`
 		// Target noise profile: off|quiet|balanced|aggressive; null = unchanged. Applies to the next request, no agent rebuild.
 		NoiseProfile *string `json:"noise_profile"`
+		// Engine operating cadence: stealth|default|aggressive; null = unchanged. Read
+		// live by the worker loop, so it applies to running tasks with no restart.
+		OperatingMode *string `json:"operating_mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -4295,6 +4301,20 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		egress.SetProfile(noise)
+	}
+	// Operating cadence, validated before it is written so a bad value changes
+	// nothing. Persist then publish the live atomic, so running tasks pick it up.
+	if req.OperatingMode != nil {
+		mode, ok := parseOperatingMode(*req.OperatingMode)
+		if !ok {
+			writeErr(w, 400, "operating_mode must be stealth, default or aggressive")
+			return
+		}
+		if err := s.m.pg.SetSetting(settingOperatingMode, string(mode)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		setActiveOperatingMode(mode)
 	}
 	// Triage settings are checked before either is stored. A profile id that does
 	// not exist resolves to "off" at run time, which reads as a broken dedup rather

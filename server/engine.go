@@ -1001,7 +1001,12 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 			Summary: "sandbox=off: task running without container sandbox (ARTEX_SANDBOX=off)",
 		})
 	}
-	workers := e.m.Workers()
+	// base is the configured worker count, snapshotted once (unchanged). The
+	// operating mode scales active concurrency off this base live; pool is the
+	// hottest mode's count, so the fixed goroutine pool is large enough for any
+	// mode a mid-run switch could select without respawning. See server/cadence.go.
+	base := e.m.Workers()
+	pool := maxModeWorkers(base)
 	e.deleteMu.RLock()
 	if e.IsDeleting(t.ID) {
 		e.deleteMu.RUnlock()
@@ -1012,7 +1017,7 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 		t.Notify() // already running — just nudge a planning round
 		return
 	}
-	rt := e.registerTaskRoutines(ctx, t.ID, 2+workers)
+	rt := e.registerTaskRoutines(ctx, t.ID, 2+pool)
 	e.deleteMu.RUnlock()
 	if rt == nil {
 		e.started.Delete(t.ID)
@@ -1035,9 +1040,10 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	e.touch(t.ID)
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.plannerLoop(loopCtx, t) })
 	runTaskRoutine(rt, func(loopCtx context.Context) { e.claimSweepLoop(loopCtx, t) })
-	for i := range workers {
+	for i := range pool {
 		name := fmt.Sprintf("work#%d", i+1)
-		runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name) })
+		index := i
+		runTaskRoutine(rt, func(loopCtx context.Context) { e.workerLoop(loopCtx, t, name, index, base) })
 	}
 	e.startDeadlineCoordinator(ctx, t) // task-level timeout timer (only when timeout>0; deduplicated)
 	// Kick the first planning round only when there are no active intents at all
@@ -1378,12 +1384,24 @@ func startClaimHeartbeat(store *db.ExplorationStore, interval time.Duration, lab
 	return func() { close(quit); <-done }
 }
 
-func (e *Engine) workerLoop(ctx context.Context, t *Task, name string) {
+func (e *Engine) workerLoop(ctx context.Context, t *Task, name string, index, base int) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		default:
+		}
+		// Live concurrency (operating mode): the pool is sized to the hottest
+		// mode; a worker whose index is beyond the active mode's desired count
+		// self-parks, so a mode change scales concurrency up or down mid-run with
+		// no restart. Parking before beginTaskOperation keeps parked workers out of
+		// inflight accounting. index 0 never parks (every mode keeps >=1 worker), so
+		// DEFAULT runs exactly the first `base` workers, as before. See cadence.go.
+		if index >= currentOperatingMode().workerCount(base) {
+			if sleepCtx(ctx, workerParkInterval) {
+				return
+			}
+			continue
 		}
 		_, worker := e.snapshotFor(t)
 		if worker == nil {
@@ -1437,6 +1455,14 @@ func (e *Engine) runWorkerStep(ctx context.Context, t *Task, name string, worker
 	intent, token := e.claimNext(t, name)
 	if intent == nil {
 		return false
+	}
+	// Operating-mode jitter: pace each dispatched intent by a mode-derived delay,
+	// sampled only after work was actually claimed (idle spins stay cheap). DEFAULT
+	// and aggressive return 0, so today's timing is unchanged. Read live, so a mode
+	// change applies mid-run. The longest delay stays under db.IntentClaimTTL; if
+	// ctx is cancelled during the wait, runIntent rolls the claim back to "open".
+	if d := currentOperatingMode().dispatchDelay(); d > 0 {
+		sleepCtx(ctx, d)
 	}
 	log.Printf("[worker %s] task %s claimed intent #%d", name, t.ID, intent.ID)
 	return e.runIntent(ctx, t, name, worker, intent, token, "", "")
