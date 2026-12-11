@@ -10,17 +10,29 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// Pure: FindingDTO carries both reasoning fields and omits them when empty.
-func TestFindingDTOReasoningFields(t *testing.T) {
-	d := findingFromDB(&db.DBFinding{ID: 1, Counterevidence: "blocked by WAF", ConfidenceRationale: "row of tenant B returned"}, nil)
-	if d.Counterevidence != "blocked by WAF" || d.ConfidenceRationale != "row of tenant B returned" {
-		t.Fatalf("DTO lost reasoning fields: %+v", d)
+func TestFindingDTOEvidenceAndReasoningFields(t *testing.T) {
+	finding := &db.DBFinding{
+		ID:                  1,
+		Evidence:            "The sample command printed: The sky is blue.\nExit status: 0",
+		Counterevidence:     "An empty input produced no output.",
+		ConfidenceRationale: "Both sample runs matched the expected result.",
 	}
-	raw, _ := json.Marshal(d)
-	if !strings.Contains(string(raw), `"counterevidence":"blocked by WAF"`) || !strings.Contains(string(raw), `"confidence_rationale":"row of tenant B returned"`) {
-		t.Fatalf("JSON missing reasoning fields: %s", raw)
+	raw, err := json.Marshal(findingFromDB(finding, nil))
+	if err != nil {
+		t.Fatal(err)
 	}
-	raw, _ = json.Marshal(findingFromDB(&db.DBFinding{ID: 2}, nil))
+	var got FindingDTO
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Evidence != finding.Evidence || got.Counterevidence != finding.Counterevidence ||
+		got.ConfidenceRationale != finding.ConfidenceRationale {
+		t.Fatalf("finding JSON changed the evidence or reasoning fields: %s", raw)
+	}
+	raw, err = json.Marshal(findingFromDB(&db.DBFinding{ID: 2}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if strings.Contains(string(raw), "counterevidence") || strings.Contains(string(raw), "confidence_rationale") {
 		t.Fatalf("empty reasoning fields should be omitted: %s", raw)
 	}
