@@ -28,8 +28,9 @@ set_env(){
 }
 
 # prompt_bind_addr chooses the host interface docker-compose publishes the web
-# UI on (ARTEX_BIND_ADDR). The default is loopback: the console has no login in
-# front of it, so exposing it beyond this machine is opt-in and warned about.
+# UI on (ARTEX_BIND_ADDR). The default is loopback: the console is reached through
+# a one-time setup token and an admin login, but it drives an offensive tool, so
+# exposing it beyond this machine is opt-in and warned about.
 # Sets the global BIND_ADDR (the menu/warnings print for the user to read, so it
 # cannot return via command substitution).
 BIND_ADDR="127.0.0.1"
@@ -47,7 +48,7 @@ prompt_bind_addr(){
     *) BIND_ADDR="127.0.0.1" ;;
   esac
   if [ "$BIND_ADDR" != "127.0.0.1" ]; then
-    warn "the web UI will listen on ${BIND_ADDR}:8787 — anyone who can reach this host on that port gets the console, which has no login in front of it. Choose this only on a trusted network."
+    warn "the web UI will listen on ${BIND_ADDR}:8787 — anyone who can reach this host on that port reaches the console. It is protected by the setup token and your admin login, but it drives an offensive tool: expose it beyond loopback only on a trusted network."
   fi
   ok "Web UI bind address: ${BIND_ADDR}"
 }

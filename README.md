@@ -381,8 +381,8 @@ worker remains confined to the intent it claimed.
 ### Option 1: one-click install script (recommended)
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/linminer/ARTEX070.git
+cd ARTEX070
 ./install.sh
 ```
 
@@ -393,9 +393,12 @@ panel, runner and sandbox images, starts the stack) or **② local build and run
 Open **http://localhost:8787**; `/setup` asks for the one-time setup token printed at startup
 (`docker compose logs artex | grep "Setup token"`).
 
-The UI listens on `127.0.0.1` by default. To reach it from another machine (or from Windows when
-ARTEX runs inside WSL), set `ARTEX_BIND_ADDR=0.0.0.0` in `.env` (the setup token still protects the
-first-run claim), or keep loopback and use a reverse proxy or SSH tunnel.
+On a fresh all-Docker install the script now **prompts for the web-UI bind address** — localhost
+only (`127.0.0.1`, the default), all interfaces (`0.0.0.0`, reachable from your LAN), or a custom
+IP — and writes the choice to `.env` as `ARTEX_BIND_ADDR`. The setup token and admin login still
+gate the console, but it drives an offensive tool, so expose it beyond loopback only on a trusted
+network. To change it later (or from Windows when ARTEX runs inside WSL), edit `ARTEX_BIND_ADDR` in
+`.env`, or keep loopback and use a reverse proxy or SSH tunnel.
 
 ### Option 2: Docker (Compose checkout build or prebuilt GHCR image)
 

@@ -130,6 +130,43 @@ All notable changes to this project are documented in this file. The format is b
 
 - **The experimental `php2shell` research skill is removed.** It was export-ignored and never part of the release archives, and its vendored exploit PoCs were not shipped in the Docker image, so the skill was not usable there. The three PoC files are exploit code: they triggered Windows Defender and repeated reports that the repository is a trojan on every checkout, while the skill's analysis stays in the git history and the upstream PoC remains available at `ikow/php2shell-poc` for a lab.
 
+## [0.8.0] - 2026-12-11
+
+First checkpoint release of the `linminer/ARTEX070` fork. Versioned 0.8.0 to sit above the
+upstream 0.7.x line and distinguish it from upstream releases. It folds together the UI and
+single-operator improvements developed on the fork and is the build intended for wider testing.
+
+### Added
+
+- **Database backup & restore in the UI.** A new System → Backup & Restore page creates a
+  `pg_dump` of the knowledge graph and restores from one, driven from the console. Large dumps
+  stream straight to disk via the File System Access API (with a Blob fallback for browsers that
+  lack it), so a multi-gigabyte backup never has to fit in a browser tab.
+- **Running backend version badge.** The UI shows the backend's build version (and commit) in a
+  small fixed badge in the bottom-left corner, read from `/health`, so an operator can always tell
+  which build is live.
+- **"Auto-approve agent scope" operator switch** (System → Settings; default **off**). When on,
+  network scope an agent discovers (`root_domain`/`subdomain`/`ip`/`cidr`) is approved on write, so
+  the worker's egress allowlist opens on discovery and the per-task scope-approval banner never
+  leaves an agent blocked. Turning it on also sweeps the pending backlog. Company-wide grants are
+  excluded (their egress still needs the operator-approved snapshot) and `icp`/`keyword` scope
+  never opens egress. Intended for single-operator deployments where the operator is the only
+  reviewer; the egress allowlist is read live, so the switch takes effect without a restart and is
+  reversible.
+- **Interactive bind-address prompt in the Docker installer.** A fresh all-Docker `./install.sh`
+  now asks whether the web UI should listen on localhost (default), all interfaces, or a custom
+  address, and writes the choice to `.env` as `ARTEX_BIND_ADDR`. Re-running the installer never
+  clobbers an existing value.
+
+### Changed
+
+- **Single-operator UI posture.** The agent-isolation-degraded banner and the target-gate posture
+  banner are suppressed, so a single-operator box that intentionally runs without isolation or with
+  target approvals relaxed is not covered in standing warnings.
+- The installer's exposure warning now states accurately that the console is gated by the setup
+  token and admin login (while still advising that it drives an offensive tool and should be
+  exposed beyond loopback only on a trusted network), and the README documents the new prompt.
+
 ## [0.7.1] - 2026-12-01
 
 ### Security
@@ -1464,7 +1501,8 @@ First release of this fork. The engine underneath is still upstream's, but this 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/BaaRai/ARTEX/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/linminer/ARTEX070/compare/v0.7.2...v0.8.0
 [0.7.1]: https://github.com/BaaRai/ARTEX/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/BaaRai/ARTEX/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/BaaRai/ARTEX/compare/v0.5.1...v0.6.0
