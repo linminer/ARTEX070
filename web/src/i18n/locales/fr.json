@@ -2896,5 +2896,6 @@
   "On: approvals of this task are accepted automatically and recorded as Turbo decisions. Block rules and network controls still apply; approvals of persistent changes and of commands a deny rule may match still wait for an operator.": "Activé : les approbations de cette tâche sont acceptées automatiquement et enregistrées comme décisions Turbo. Les règles de blocage et les contrôles réseau s'appliquent toujours ; les approbations de modifications persistantes et des commandes qu'une règle de refus peut cibler attendent toujours un opérateur.",
   "Off: approvals of this task wait for an operator.": "Désactivé : les approbations de cette tâche attendent un opérateur.",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "Le mode Turbo accepte automatiquement les approbations pour {count} tâches inachevées. Les règles de blocage et les autres contrôles réseau s'appliquent toujours.",
-  "Turbo": "Turbo"
+  "Turbo": "Turbo",
+  "ARTEX backend version": "Version du backend ARTEX"
 }

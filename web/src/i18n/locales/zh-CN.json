@@ -2896,5 +2896,6 @@
   "On: approvals of this task are accepted automatically and recorded as Turbo decisions. Block rules and network controls still apply; approvals of persistent changes and of commands a deny rule may match still wait for an operator.": "已开启：此任务的审批会被自动通过并记录为 Turbo 决策。阻止规则和网络控制仍然生效；持久化变更以及可能命中拒绝规则的命令的审批仍需等待操作员处理。",
   "Off: approvals of this task wait for an operator.": "已关闭：此任务的审批需等待操作员处理。",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "Turbo 模式正在为 {count} 个未完成任务自动通过审批。阻止规则和其他网络控制仍然生效。",
-  "Turbo": "Turbo"
+  "Turbo": "Turbo",
+  "ARTEX backend version": "ARTEX 后端版本"
 }
