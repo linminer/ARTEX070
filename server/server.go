@@ -66,6 +66,8 @@ type Server struct {
 
 	chatBridges *chatBridgeRunner // inbound chat bridges (issue #5); nil without PostgreSQL
 
+	backups *backupRegistry // in-flight database backup/restore jobs (db_backup.go)
+
 	// browser is the shared Chromium the operator can watch and take over
 	// (sharedbrowser.go); nil when turned off (-shared-browser=false).
 	browser                  *sharedBrowser
@@ -375,6 +377,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.restoreTaskRuntimes()
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
+	s.backups = newBackupRegistry()
 	s.wireInterceptReviewer() // LLM fallback approval: commands that hit no interception rule go to the model for judgment
 	return s
 }
@@ -880,6 +883,10 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/task-archives/restore/batch", perm.Authenticated, s.restoreTaskArchivesBatch)
 	s.handle(mux, "DELETE /api/task-archives/{id}", perm.Authenticated, s.queueTaskArchiveDelete)
 	s.handle(mux, "POST /api/task-archives/delete/batch", perm.Authenticated, s.deleteTaskArchivesBatch)
+	s.handle(mux, "POST /api/db-backups", perm.Authenticated, s.startDatabaseBackup)
+	s.handle(mux, "GET /api/db-backups/{id}", perm.Authenticated, s.getDatabaseBackup)
+	s.handle(mux, "GET /api/db-backups/{id}/download", perm.Authenticated, s.downloadDatabaseBackup)
+	s.handle(mux, "POST /api/db-backups/restore", perm.Authenticated, s.restoreDatabaseBackup)
 	s.handle(mux, "GET /api/tasks/{id}/coverage", perm.Authenticated, s.taskCoverage)
 	s.handle(mux, "GET /api/tasks/{id}/coverage/frontier", perm.Authenticated, s.taskCoverageFrontier)
 	s.handle(mux, "POST /api/tasks/{id}/coverage/waive", perm.Authenticated, s.waiveTaskCoverageFrontier)

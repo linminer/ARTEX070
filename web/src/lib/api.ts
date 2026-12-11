@@ -323,6 +323,19 @@ export type TaskEgressView = {
   entries_truncated: boolean;
 };
 
+// BackupJob is one in-flight (or finished) database export/restore operation.
+export type BackupJob = {
+  id: string;
+  kind: "export" | "restore";
+  state: "running" | "ready" | "failed";
+  phase: string;
+  error?: string;
+  filename?: string;
+  size: number;
+  created_at: string;
+  updated_at: string;
+};
+
 export const api = {
   previewLLMPolicy: (input: LLMPolicyInput) => post<LLMCachePolicy>("/llm/policy", input),
   // Backend application version (injected via ldflags at release, default "dev").
@@ -784,6 +797,36 @@ export const api = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  },
+  // --- Database backup / restore (system/backup page) ---
+  // startBackup enqueues a pg_dump of the whole database; poll backupStatus until ready.
+  startBackup: () => post<BackupJob>("/db-backups"),
+  backupStatus: (id: string) => get<BackupJob>(`/db-backups/${id}`),
+  // downloadBackup streams a finished export bundle to the browser (blob → anchor click).
+  downloadBackup: async (id: string, filename?: string) => {
+    const r = await apiFetch(`/db-backups/${id}/download`);
+    if (!r.ok) throw new Error(await errorMessage(r, t("Download failed: {error}", { error: r.status })));
+    const blob = await r.blob();
+    const disp = r.headers.get("Content-Disposition") ?? "";
+    const m = disp.match(/filename="?([^"]+)"?/);
+    const name = m?.[1] ?? filename ?? "artex-backup.dump";
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  // restoreBackup uploads a dump (multipart) and enqueues a pg_restore; poll backupStatus.
+  restoreBackup: async (file: File): Promise<BackupJob> => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await apiFetch(`/db-backups/restore`, { method: "POST", body: fd });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body?.error || t("Restore failed: {error}", { error: r.status }));
+    return body as BackupJob;
   },
   getFinding: (id: string, contextTaskId?: string) =>
     get<Finding>(
