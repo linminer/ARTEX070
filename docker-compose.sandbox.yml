@@ -21,7 +21,7 @@ services:
       # Traffic capture in sandbox mode: the chained task egress proxies reach
       # the recording proxy (:8788) here, on an internal network of its own.
       # The panel stays off egress-net, where every task proxy and any
-      # container an operator attaches would reach :8787 and :8788.
+      # container an operator attaches would reach the panel and :8788.
       - capture-net
     depends_on:
       artex-runner:

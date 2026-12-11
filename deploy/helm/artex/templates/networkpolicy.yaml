@@ -108,7 +108,7 @@ spec:
   ingress:
     - ports:
         - protocol: TCP
-          port: 8787
+          port: {{ .Values.panel.service.port }}
       {{- with .Values.networkPolicy.panelIngressFrom }}
       from:
         {{- toYaml . | nindent 8 }}

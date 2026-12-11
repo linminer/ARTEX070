@@ -347,6 +347,7 @@ LABEL org.opencontainers.image.title="ARTEX" \
       org.opencontainers.image.revision="${ARTEX_REVISION}"
 # persistence points: data/ (traffic index, task files, transcripts) and keys/ (jwt.key, secret.key, via ARTEX_JWT_KEY_DIR)
 VOLUME ["/app/data", "/app/keys"]
-EXPOSE 8787 8788
+# Default panel port is 7878; docker-compose overrides -addr from ARTEX_HTTP_PORT.
+EXPOSE 7878 8788
 ENTRYPOINT ["/app/start.sh"]
-CMD ["-addr", ":8787", "-proxy", ":8788"]
+CMD ["-addr", ":7878", "-proxy", ":8788"]

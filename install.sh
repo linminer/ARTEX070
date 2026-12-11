@@ -48,7 +48,7 @@ prompt_bind_addr(){
     *) BIND_ADDR="127.0.0.1" ;;
   esac
   if [ "$BIND_ADDR" != "127.0.0.1" ]; then
-    warn "the web UI will listen on ${BIND_ADDR}:8787 — anyone who can reach this host on that port reaches the console. It is protected by the setup token and your admin login, but it drives an offensive tool: expose it beyond loopback only on a trusted network."
+    warn "the web UI will listen on ${BIND_ADDR}:7878 — anyone who can reach this host on that port reaches the console. It is protected by the setup token and your admin login, but it drives an offensive tool: expose it beyond loopback only on a trusted network."
   fi
   ok "Web UI bind address: ${BIND_ADDR}"
 }
@@ -354,7 +354,7 @@ install_docker(){
   "${COMPOSE_CMD[@]}" --profile build-only build artex-worker artex-egress-proxy
   info "starting..."
   "${COMPOSE_CMD[@]}" up -d
-  ok "started → http://localhost:8787"
+  ok "started → http://localhost:7878"
   info "view logs: ${COMPOSE_CMD[*]} logs -f artex"
 }
 

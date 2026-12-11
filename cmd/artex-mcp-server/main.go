@@ -40,7 +40,7 @@ type apiClient struct {
 func newAPIClient(rawURL, token string) (*apiClient, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
-		return nil, errors.New("ARTEX_URL is required (for example http://127.0.0.1:8787)")
+		return nil, errors.New("ARTEX_URL is required (for example http://127.0.0.1:7878)")
 	}
 	u, err := url.Parse(rawURL)
 	if err != nil {

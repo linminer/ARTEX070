@@ -42,6 +42,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     image: artex:local
+    # Panel listen port: single source of truth ARTEX_HTTP_PORT (.env, default 7878).
+    # Both the published host port and the in-container -addr below derive from it.
+    command: ["-addr", ":${ARTEX_HTTP_PORT:-7878}", "-proxy", ":8788"]
     # Agent processes run as an unprivileged executor (-exec-uid): no setuid program
     # or file capability may raise them back to root.
     security_opt:
@@ -57,7 +60,7 @@ services:
       # Traffic capture in sandbox mode: the chained task egress proxies reach
       # the recording proxy (:8788) here, on an internal network of its own.
       # The panel stays off egress-net, where every task proxy and any
-      # container an operator attaches would reach :8787 and :8788.
+      # container an operator attaches would reach the panel and :8788.
       - capture-net
     environment:
       # Parts, not a pasted URL. PostgresDSN percent-encodes the password, so a
@@ -107,7 +110,7 @@ services:
       ARTEX_RUNNER_URL: ${ARTEX_RUNNER_URL:-http://artex-runner:8789}
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
     ports:
-      - "${ARTEX_BIND_ADDR:-127.0.0.1}:8787:8787"
+      - "${ARTEX_BIND_ADDR:-127.0.0.1}:${ARTEX_HTTP_PORT:-7878}:${ARTEX_HTTP_PORT:-7878}"
       - "127.0.0.1:8788:8788"
     volumes:
       # Bind the runtime data directory (traffic index, task files, transcripts, etc.) to data/ in the project root,
