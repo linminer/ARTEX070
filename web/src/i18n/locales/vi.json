@@ -2897,5 +2897,12 @@
   "Off: approvals of this task wait for an operator.": "Tắt: các phê duyệt của tác vụ này chờ người vận hành.",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "Chế độ Turbo đang tự động chấp nhận phê duyệt cho {count} tác vụ chưa hoàn tất. Quy tắc chặn và các kiểm soát mạng khác vẫn được áp dụng.",
   "Turbo": "Turbo",
-  "ARTEX backend version": "Phiên bản backend ARTEX"
+  "ARTEX backend version": "Phiên bản backend ARTEX",
+  "Auto-approve agent scope": "Tự động duyệt phạm vi của tác nhân",
+  "Auto-approving agent scope — worker egress opens on discovery": "Đang tự động duyệt phạm vi của tác nhân — lối ra của worker mở ngay khi phát hiện",
+  "Disabled auto-approve — new agent scope needs operator approval again": "Đã tắt tự động duyệt — phạm vi mới của tác nhân lại cần sự phê duyệt của người vận hành",
+  "On · agents are never blocked on egress approval": "Bật · các tác nhân không bao giờ bị chặn bởi việc duyệt lối ra",
+  "Off · agent scope needs operator approval": "Tắt · phạm vi của tác nhân cần sự phê duyệt của người vận hành",
+  "Off by default. When on, scope an agent discovers (domains and IP/CIDR ranges) is approved the moment it is added, so the worker's egress allowlist opens immediately and the task's scope-approval banner never leaves an agent waiting. <b>Turning it on also approves scope already pending from earlier.</b>": "Tắt theo mặc định. Khi bật, phạm vi mà tác nhân phát hiện (tên miền và dải IP/CIDR) được duyệt ngay khi được thêm, nên danh sách cho phép lối ra của worker mở ngay lập tức và biểu ngữ duyệt phạm vi của tác vụ không bao giờ để tác nhân phải chờ. <b>Bật nó cũng duyệt phạm vi đang chờ từ trước.</b>",
+  "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.": "Dành cho máy một người vận hành, nơi bạn là người duyệt duy nhất. Các cấp quyền trên toàn công ty bị loại trừ và vẫn cần phê duyệt thủ công. Danh sách cho phép lối ra được đọc trực tiếp nên có hiệu lực ở kết nối tiếp theo; tắt nó sẽ khôi phục việc phê duyệt thủ công cho phạm vi mới phát hiện."
 }

@@ -10,6 +10,40 @@ import (
 	"strings"
 )
 
+// SettingAutoApproveScope is the System Settings key for the global operator
+// switch "Auto-approve agent scope" (default off). When on, agent/auto-discovered
+// network scope (root_domain/subdomain/ip/cidr) is promoted to operator-approved
+// on write, so the worker's egress allowlist opens immediately and the Scope
+// Approval banner never leaves an agent blocked waiting on a manual promotion.
+// Company grants are excluded: their egress needs the frozen snapshot the
+// operator-approval path builds, and widening to an entire company stays a
+// deliberate operator step. icp/keyword rows never open egress. It is a runtime
+// toggle read live by the egress allowlist refresh, so flipping it takes effect
+// on the next connection with no restart.
+const SettingAutoApproveScope = "scope_auto_approve"
+
+// autoApproveScopeKind reports whether a scope kind opens worker egress and is
+// therefore eligible for the auto-approve switch. Keep in sync with
+// TaskEgressGrants / taskSandboxRunInfoChecked, which read these same kinds.
+func autoApproveScopeKind(kind string) bool {
+	switch kind {
+	case "root_domain", "subdomain", "ip", "cidr":
+		return true
+	default:
+		return false
+	}
+}
+
+// autoApproveAgentScope reads the global auto-approve switch. A read happens per
+// scope upsert; GetBool is a single indexed lookup and unset defaults to off, so
+// the switch is inert until an operator turns it on.
+func (s *AssetStore) autoApproveAgentScope() bool {
+	if s.db == nil {
+		return false
+	}
+	return s.db.GetBool(SettingAutoApproveScope, false)
+}
+
 // TaskScope is one row of a task's test scope — coverage scope, not enforced: it is
 // the coverage denominator and the filter for asset queries, and nothing blocks a
 // tool call outside it. Rows come from insertAssets / intent asset_ids (source='auto',
@@ -68,6 +102,16 @@ func ipToHostCIDR(ip string) string {
 func (s *AssetStore) upsertTaskScopeResult(ts TaskScope) (bool, error) {
 	if ts.TaskID <= 0 || ts.Kind == "" {
 		return false, nil
+	}
+	// Global "Auto-approve agent scope" switch: promote an agent/auto-discovered
+	// network row to operator-approved on write (see SettingAutoApproveScope).
+	// This is the single choke point every scope insert passes through, so it
+	// covers both the add_task_scope tool (addScopeInternal) and auto rows
+	// (AddAutoScope). Rows already operator-approved, company grants and
+	// icp/keyword rows are left untouched. Taking the approved insert branch also
+	// clears expanded, exactly as a manual operator approval does.
+	if !ts.ApprovedByOperator && autoApproveScopeKind(ts.Kind) && s.autoApproveAgentScope() {
+		ts.ApprovedByOperator = true
 	}
 	var domainVal, netVal, companyVal, valueVal any
 	if ts.Domain != "" {
@@ -296,6 +340,24 @@ func (s *AssetStore) addScopeInternal(taskID int64, kind, value, reason, source 
 		}
 	}
 	return ts, nil
+}
+
+// ApproveAllPendingAgentScope promotes every pending network scope row
+// (root_domain/subdomain/ip/cidr) across all tasks to operator-approved and
+// clears expanded — the same shape a manual operator approval produces. It is the
+// backlog companion to the SettingAutoApproveScope write-time promotion: when the
+// operator first turns the switch on, rows discovered while it was off are opened
+// too, so no running agent stays blocked. Company/icp/keyword rows are left
+// untouched (see autoApproveScopeKind). Returns the number of rows promoted.
+func (d *DB) ApproveAllPendingAgentScope() (int64, error) {
+	res, err := d.Exec(`UPDATE task_scope
+SET approved_by_operator = TRUE, expanded = FALSE
+WHERE approved_by_operator = FALSE
+  AND kind IN ('root_domain','subdomain','ip','cidr')`)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // isScopeExpansion reports whether adding candidate widens an already-declared

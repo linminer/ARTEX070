@@ -2897,5 +2897,12 @@
   "Off: approvals of this task wait for an operator.": "Desligado: as aprovações desta tarefa aguardam um operador.",
   "Turbo mode accepts approvals automatically for {count} unfinished tasks. Block rules and other network controls still apply.": "O modo Turbo aceita aprovações automaticamente em {count} tarefas não concluídas. Regras de bloqueio e os demais controles de rede continuam valendo.",
   "Turbo": "Turbo",
-  "ARTEX backend version": "Versão do backend ARTEX"
+  "ARTEX backend version": "Versão do backend ARTEX",
+  "Auto-approve agent scope": "Aprovar automaticamente o escopo do agente",
+  "Auto-approving agent scope — worker egress opens on discovery": "Aprovando o escopo do agente automaticamente — a saída do worker abre na descoberta",
+  "Disabled auto-approve — new agent scope needs operator approval again": "Aprovação automática desativada — o novo escopo do agente precisa de aprovação do operador novamente",
+  "On · agents are never blocked on egress approval": "Ativado · os agentes nunca ficam bloqueados pela aprovação de saída",
+  "Off · agent scope needs operator approval": "Desativado · o escopo do agente precisa de aprovação do operador",
+  "Off by default. When on, scope an agent discovers (domains and IP/CIDR ranges) is approved the moment it is added, so the worker's egress allowlist opens immediately and the task's scope-approval banner never leaves an agent waiting. <b>Turning it on also approves scope already pending from earlier.</b>": "Desativado por padrão. Quando ativado, o escopo que um agente descobre (domínios e faixas de IP/CIDR) é aprovado assim que é adicionado, de modo que a lista de permissões de saída do worker abre imediatamente e o banner de aprovação de escopo da tarefa nunca deixa um agente esperando. <b>Ativá-lo também aprova o escopo já pendente de antes.</b>",
+  "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.": "Destinado a uma máquina de operador único em que você é o único revisor. Concessões abrangentes de empresa são excluídas e ainda precisam de aprovação manual. A lista de permissões de saída é lida ao vivo, então entra em vigor na próxima conexão; desativá-lo restaura a aprovação manual para o escopo recém-descoberto."
 }

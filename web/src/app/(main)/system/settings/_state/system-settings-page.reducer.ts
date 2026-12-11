@@ -12,6 +12,8 @@ import type { Settings } from "@/lib/types";
 export type SettingsSwitches = {
   trafficCapture: boolean;
   agentTrafficBinding: boolean;
+  /** Auto-approve agent scope: open worker egress on discovery (off by default). */
+  autoApproveScope: boolean;
   /** Operation constraint injection scope (both on by default). */
   injectPlanner: boolean;
   injectWorker: boolean;
@@ -79,6 +81,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
   switches: {
     trafficCapture: false,
     agentTrafficBinding: false,
+    autoApproveScope: false,
     injectPlanner: true,
     injectWorker: true,
     noaCompaction: false,
@@ -117,6 +120,7 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
     mergePatch(state.switches, {
       trafficCapture: !!s.traffic_capture,
       agentTrafficBinding: !!s.agent_traffic_binding,
+      autoApproveScope: !!s.scope_auto_approve,
       injectPlanner: s.constraints_inject_planner !== false,
       injectWorker: s.constraints_inject_worker !== false,
       noaCompaction: !!s.noa_compaction,
