@@ -960,16 +960,23 @@ export default function FindingsPage() {
         </Tabs>
       </div>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
+        {/* All stat cards stay on a single row at any width: a 9-column grid whose
+            cells (and their contents) shrink with the browser, rather than wrapping. */}
+        <div className="grid grid-cols-9 gap-2 lg:gap-4">
           {statCards.map((stat) => {
             const StatIcon = stat.icon;
             return (
-              <Card key={stat.label} className="gap-1 py-4">
-                <CardHeader className="px-4">
-                  <CardDescription>{stat.label}</CardDescription>
-                  <CardTitle className={cn("flex items-center gap-2 text-2xl tabular-nums", stat.tone)}>
-                    <StatIcon className="size-5" aria-hidden="true" />
-                    {stat.value}
+              <Card key={stat.label} className="min-w-0 gap-1 py-3 lg:py-4">
+                <CardHeader className="min-w-0 px-2 lg:px-4">
+                  <CardDescription className="truncate text-xs">{stat.label}</CardDescription>
+                  <CardTitle
+                    className={cn(
+                      "flex items-center gap-1 text-lg tabular-nums lg:gap-2 lg:text-2xl",
+                      stat.tone,
+                    )}
+                  >
+                    <StatIcon className="hidden size-4 shrink-0 sm:inline lg:size-5" aria-hidden="true" />
+                    <span className="truncate">{stat.value}</span>
                   </CardTitle>
                 </CardHeader>
               </Card>
