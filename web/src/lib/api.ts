@@ -82,6 +82,7 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  RetestFindingLink,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -1491,6 +1492,9 @@ export const api = {
   },
   conversationMsgDetail: (id: number, seq: number) =>
     get<{ detail: string }>(`/conversations/${id}/messages/${seq}`).then((r) => r.detail ?? ""),
+  // The finding a retest conversation targets; rejects (404) for non-retest conversations.
+  conversationRetestFinding: (id: number) =>
+    get<RetestFindingLink>(`/conversations/${id}/retest-finding`),
   sendConversationMessage: (id: number, message: string, attachments?: ChatAttachment[]) =>
     post<{ status: string }>(`/conversations/${id}/messages`, { message, attachments }),
   stopConversation: (id: number) => post<{ status: string }>(`/conversations/${id}/stop`, {}),

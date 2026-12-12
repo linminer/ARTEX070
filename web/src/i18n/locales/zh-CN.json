@@ -1035,6 +1035,8 @@
   "Started retest for {count} findings": "已为 {count} 项发现发起复测",
   "{count} retests failed to start": "{count} 项复测启动失败",
   "No new retests to start": "没有可发起的新复测",
+  "Retest of": "复测对象",
+  "Open the finding this retest verifies": "打开本次复测验证的漏洞",
   "Failed to switch LLM: {error}": "切换 LLM 失败：{error}",
   "Failed to unpin: {error}": "取消置顶失败：{error}",
   "Failed to update category: {error}": "更新分类失败：{error}",

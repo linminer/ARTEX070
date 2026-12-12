@@ -7,6 +7,7 @@ import {
   Bot,
   ChevronDownIcon,
   ChevronRightIcon,
+  ExternalLinkIcon,
   ListChecksIcon,
   Loader2Icon,
   MoreHorizontalIcon,
@@ -15,11 +16,13 @@ import {
   PinIcon,
   PinOffIcon,
   PlusIcon,
+  RotateCcwIcon,
   Square,
   Trash2Icon,
   XIcon,
   ZapIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
@@ -63,7 +66,7 @@ import { formatBytes, formatTokens } from "@/lib/format";
 import { getLocalStorageValue, removeLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { updateQuery } from "@/lib/navigation";
 import { isBtwCommand } from "@/lib/side-questions";
-import type { Activity, Agent, ChatAttachment, Conversation, LLMProfile } from "@/lib/types";
+import type { Activity, Agent, ChatAttachment, Conversation, LLMProfile, RetestFindingLink } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { chatPageReducer, conversationIsPinned, initChatPageState } from "./_state/chat-page.reducer";
@@ -509,6 +512,27 @@ function ChatView({
   const agent = agents.find((a) => a.key === conv.agent_key);
   const currentProfileId = conv.llm_profile_id ?? null;
   const side = useSideQuestions(`/api/conversations/${conv.id}`);
+  // A retest conversation (agent "retester") links back to the finding it verifies,
+  // so the user isn't stranded in the session with no way back to the issue.
+  const [retestFinding, setRetestFinding] = React.useState<RetestFindingLink | null>(null);
+  React.useEffect(() => {
+    if (conv.agent_key !== "retester") {
+      setRetestFinding(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .conversationRetestFinding(conv.id)
+      .then((link) => {
+        if (!cancelled) setRetestFinding(link);
+      })
+      .catch(() => {
+        if (!cancelled) setRetestFinding(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conv.id, conv.agent_key]);
 
   async function changeProfile(id: number | null) {
     try {
@@ -785,6 +809,22 @@ function ChatView({
           )}
         </div>
       </div>
+
+      {retestFinding && (
+        <Link
+          href={`/function/findings/detail?id=${retestFinding.finding_id}`}
+          className="bg-muted/40 hover:bg-muted flex items-center gap-2 border-b px-4 py-2 text-xs"
+          title={t("Open the finding this retest verifies")}
+        >
+          <RotateCcwIcon className="text-muted-foreground size-3.5 shrink-0" />
+          <span className="text-muted-foreground shrink-0">{t("Retest of")}</span>
+          {retestFinding.ref_code && (
+            <code className="shrink-0 font-mono text-[11px]">{retestFinding.ref_code}</code>
+          )}
+          {retestFinding.name && <span className="min-w-0 truncate font-medium">{retestFinding.name}</span>}
+          <ExternalLinkIcon className="text-muted-foreground ml-auto size-3.5 shrink-0" />
+        </Link>
+      )}
 
       <ApprovalExecutionFocus focus={approvalFocus} history={focusHistory} />
 

@@ -71,6 +71,42 @@ func (s *Server) pgListConversations(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"conversations": items})
 }
 
+// convRetestFinding returns the finding a retest conversation targets, so the
+// chat view can link back to the originating finding instead of leaving the
+// user to hunt for it on the Findings page. 404 when the conversation is not a
+// retest.
+func (s *Server) convRetestFinding(w http.ResponseWriter, r *http.Request) {
+	pg, c, ok := s.convByID(w, r)
+	if !ok {
+		return
+	}
+	rt, err := pg.FindingRetestForConversation(r.Context(), c.ID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if rt == nil {
+		writeErr(w, 404, "not a retest conversation")
+		return
+	}
+	f, err := pg.GetFinding(rt.FindingID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if f == nil {
+		writeErr(w, 404, "finding not found")
+		return
+	}
+	// ref_code mirrors the findings.ref_code generated column (ARTEX-F-<id>);
+	// computed inline so this endpoint does not depend on that column.
+	writeJSON(w, 200, map[string]any{
+		"finding_id": f.ID,
+		"ref_code":   fmt.Sprintf("ARTEX-F-%06d", f.ID),
+		"name":       f.Name,
+	})
+}
+
 func (s *Server) pgCreateConversation(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
