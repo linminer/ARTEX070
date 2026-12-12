@@ -2955,5 +2955,9 @@
   "Mode": "Chế độ",
   "Operating mode unavailable": "Chế độ hoạt động không khả dụng",
   "Failed to load the operating mode: {error}": "Không tải được chế độ hoạt động: {error}",
-  "Showing the last successfully loaded operating mode.": "Đang hiển thị chế độ hoạt động được tải thành công gần nhất."
+  "Showing the last successfully loaded operating mode.": "Đang hiển thị chế độ hoạt động được tải thành công gần nhất.",
+  "Retest result": "Kết quả kiểm thử lại",
+  "Any retest result": "Mọi kết quả kiểm thử lại",
+  "Still vulnerable": "Vẫn còn lỗ hổng",
+  "Fixed (retested)": "Đã khắc phục (đã kiểm thử lại)"
 }

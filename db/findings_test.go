@@ -434,6 +434,85 @@ func TestFindingsPageAndStats(t *testing.T) {
 	}
 }
 
+// TestFindingsPageRetestVerdictFilter verifies the RetestVerdict filter selects
+// findings by their MOST RECENT completed retest: "reproduced" (still vulnerable)
+// and "fixed", ignoring inconclusive/running/never-retested, and honouring the
+// latest outcome when a finding was retested more than once.
+func TestFindingsPageRetestVerdictFilter(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	const vc = "__test_vc_retest_filter__"
+	// Deleting the findings cascades to finding_retests (ON DELETE CASCADE).
+	cleanup := func() { _, _ = d.Exec(`DELETE FROM findings WHERE vulnclass=$1`, vc) }
+	cleanup()
+	defer cleanup()
+
+	mk := func(name string) int64 {
+		id, aErr := d.AddFinding(0, 0, vc, name, "high", "summary", "poc", "tester", nil)
+		if aErr != nil {
+			t.Fatalf("AddFinding %s: %v", name, aErr)
+		}
+		return id
+	}
+	// order spaces finished_at apart so "latest completed" is deterministic.
+	retest := func(findingID int64, status, verdict string, order int) {
+		if _, rErr := d.Exec(`INSERT INTO finding_retests(finding_id, status, verdict, snapshot, finished_at)
+			VALUES ($1,$2,$3,'{}'::jsonb, now() + ($4::text || ' seconds')::interval)`, findingID, status, verdict, order); rErr != nil {
+			t.Fatalf("insert retest: %v", rErr)
+		}
+	}
+
+	stillVuln := mk("still-vuln")
+	retest(stillVuln, "completed", "reproduced", 1)
+
+	fixed := mk("fixed")
+	retest(fixed, "completed", "fixed", 1)
+
+	// Older fixed, newer reproduced → latest wins → counts as reproduced.
+	flipped := mk("flipped")
+	retest(flipped, "completed", "fixed", 1)
+	retest(flipped, "completed", "reproduced", 2)
+
+	inconclusive := mk("inconclusive")
+	retest(inconclusive, "completed", "inconclusive", 1)
+
+	// A running (not completed) retest must not match either verdict.
+	running := mk("running")
+	retest(running, "running", "", 1)
+
+	_ = mk("never-retested")
+
+	// reproduced → the two whose latest completed retest reproduced the finding.
+	repro, total, err := d.ListFindingsPage(FindingFilter{VulnClass: vc, RetestVerdict: "reproduced"}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 {
+		t.Fatalf("reproduced total: want 2, got %d", total)
+	}
+	got := map[int64]bool{}
+	for _, f := range repro {
+		got[f.ID] = true
+	}
+	if !got[stillVuln] || !got[flipped] {
+		t.Fatalf("reproduced set: want {stillVuln,flipped}, got %v", got)
+	}
+
+	// fixed → only the finding whose latest completed retest is fixed (flipped's
+	// latest is reproduced, so it is excluded here).
+	fx, total, err := d.ListFindingsPage(FindingFilter{VulnClass: vc, RetestVerdict: "fixed"}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(fx) != 1 || fx[0].ID != fixed {
+		t.Fatalf("fixed filter: want 1 row (fixed id=%d), got total=%d rows=%d", fixed, total, len(fx))
+	}
+}
+
 func TestListFindingsPageUsesStableIDTieBreaker(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {

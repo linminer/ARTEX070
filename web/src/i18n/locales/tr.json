@@ -2955,5 +2955,9 @@
   "Mode": "Mod",
   "Operating mode unavailable": "İşletim modu kullanılamıyor",
   "Failed to load the operating mode: {error}": "İşletim modu yüklenemedi: {error}",
-  "Showing the last successfully loaded operating mode.": "Başarıyla yüklenen son işletim modu gösteriliyor."
+  "Showing the last successfully loaded operating mode.": "Başarıyla yüklenen son işletim modu gösteriliyor.",
+  "Retest result": "Yeniden test sonucu",
+  "Any retest result": "Herhangi bir yeniden test sonucu",
+  "Still vulnerable": "Hâlâ savunmasız",
+  "Fixed (retested)": "Düzeltildi (yeniden test edildi)"
 }

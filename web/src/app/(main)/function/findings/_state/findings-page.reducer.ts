@@ -24,6 +24,7 @@ import type {
   FindingReportState,
   FindingStats,
   FindingStatus,
+  RetestVerdict,
   Severity,
   VerificationStatus,
 } from "@/lib/types";
@@ -94,6 +95,8 @@ export type FindingsFilters = {
   status: "all" | FindingStatus;
   reportState: "all" | FindingReportState;
   verificationStatus: "all" | VerificationStatus;
+  /** Latest completed retest outcome: "reproduced" = still vulnerable, "fixed". */
+  retestVerdict: "all" | RetestVerdict;
   vulnclass: string;
   task: string;
   sort: FindingSort;
@@ -241,6 +244,7 @@ export function createInitialFindingsPageState(): FindingsPageState {
       status: "all",
       reportState: "all",
       verificationStatus: "all",
+      retestVerdict: "all",
       vulnclass: "all",
       task: "all",
       sort: "severity",
@@ -275,6 +279,7 @@ const RESULT_FILTERS: (keyof FindingsFilters)[] = [
   "status",
   "reportState",
   "verificationStatus",
+  "retestVerdict",
   "vulnclass",
   "task",
   "sort",

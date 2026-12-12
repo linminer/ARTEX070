@@ -193,7 +193,12 @@ type FindingFilter struct {
 	Status             string // pending | false_positive | ignored | resolved
 	ReportState        string // none | submitted | accepted | rejected | duplicate
 	VerificationStatus string // verified | unverified | blocked | not_assessed | false_positive
-	VulnClass          string
+	// RetestVerdict filters by the finding's most recent COMPLETED retest outcome:
+	// "reproduced" = tested and still vulnerable, "fixed" = tested and fixed.
+	// Empty = do not filter by retest. Unlike the columns above this is not a
+	// findings column — it reads the latest completed row in finding_retests.
+	RetestVerdict string
+	VulnClass     string
 	TaskID             string // task id (in string form; empty/invalid = do not filter by task)
 	Query              string // fuzzy search keyword over name/class/summary/evidence/report body/ref code
 	Sort               string // "severity" | "time"
@@ -245,6 +250,16 @@ func (f FindingFilter) where() (string, []any) {
 	add("report_state", f.ReportState)
 	add("verification_status", f.VerificationStatus)
 	add("vulnclass", f.VulnClass)
+	// Retest outcome: match the finding's most recent COMPLETED retest verdict.
+	// Not a findings column, so it can't use add() — it reads the latest completed
+	// row in finding_retests (idx_finding_retests_history covers finding_id, id).
+	// finished_at can be null on older rows, so id DESC is the tiebreaker.
+	if f.RetestVerdict != "" {
+		args = append(args, f.RetestVerdict)
+		conds = append(conds, fmt.Sprintf(`(SELECT r.verdict FROM finding_retests r
+		WHERE r.finding_id = f.id AND r.status = 'completed' AND r.verdict <> ''
+		ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1) = $%d`, len(args)))
+	}
 	// task_id is a bigint column, compared as an integer (it cannot go through
 	// the text add above); empty/invalid values are ignored.
 	if f.TaskID == FindingUnassignedTask {
