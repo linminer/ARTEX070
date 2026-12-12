@@ -16,6 +16,7 @@ import {
   SearchIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
+  WrenchIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -816,6 +817,7 @@ export default function FindingsPage() {
     { label: t("Total findings"), value: stats.total, icon: BugIcon },
     { label: t("Pending"), value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
     { label: t("Submitted"), value: stats.submitted, tone: "text-amber-500", icon: FileUpIcon },
+    { label: t("Fixed"), value: stats.fixed, tone: "text-emerald-500", icon: WrenchIcon },
     { label: t("Accepted"), value: stats.accepted, tone: "text-emerald-500", icon: CircleCheckIcon },
     { label: t("Critical"), value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
     { label: t("High"), value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },

@@ -636,6 +636,7 @@ type FindingStats struct {
 	Total       int                 `json:"total"`
 	Pending     int                 `json:"pending"`
 	Submitted   int                 `json:"submitted"`
+	Fixed       int                 `json:"fixed"` // findings a retest verified as fixed (status='fixed')
 	Accepted    int                 `json:"accepted"`
 	Critical    int                 `json:"critical"`
 	High        int                 `json:"high"`
@@ -682,11 +683,12 @@ func (d *DB) FindingStatsForCompany(company string) (*FindingStats, error) {
 		COUNT(*),
 		COUNT(*) FILTER (WHERE f.status = 'pending'),
 		COUNT(*) FILTER (WHERE f.report_state = 'submitted'),
+		COUNT(*) FILTER (WHERE f.status = 'fixed'),
 		COUNT(*) FILTER (WHERE f.report_state = 'accepted'),
 		COUNT(*) FILTER (WHERE f.severity = 'critical'),
 		COUNT(*) FILTER (WHERE f.severity = 'high'),
 		COUNT(*) FILTER (WHERE f.severity = 'medium'),
-		COUNT(*) FILTER (WHERE f.severity = 'low')`+from+where, args...).Scan(&st.Total, &st.Pending, &st.Submitted, &st.Accepted, &st.Critical, &st.High, &st.Medium, &st.Low)
+		COUNT(*) FILTER (WHERE f.severity = 'low')`+from+where, args...).Scan(&st.Total, &st.Pending, &st.Submitted, &st.Fixed, &st.Accepted, &st.Critical, &st.High, &st.Medium, &st.Low)
 	if err != nil {
 		return nil, err
 	}
@@ -742,6 +744,7 @@ func (d *DB) FindingStatsForCompany(company string) (*FindingStats, error) {
 		st.Total += cold.Total
 		st.Pending += cold.Pending
 		st.Submitted += cold.Submitted
+		st.Fixed += cold.Fixed
 		st.Accepted += cold.Accepted
 		st.Critical += cold.Critical
 		st.High += cold.High
