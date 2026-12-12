@@ -1029,6 +1029,8 @@
   "Failed to save policy: {error}": "Politika kaydedilemedi: {error}",
   "Failed to save tool bindings: {error}": "Araç bağlamaları kaydedilemedi: {error}",
   "Failed to start retest: {error}": "Yeniden test başlatılamadı: {error}",
+  "Retest of": "Yeniden test edilen",
+  "Open the finding this retest verifies": "Bu yeniden testin doğruladığı bulguyu aç",
   "Failed to switch LLM: {error}": "LLM değiştirilemedi: {error}",
   "Failed to unpin: {error}": "Sabitleme kaldırılamadı: {error}",
   "Failed to update category: {error}": "Kategori güncellenemedi: {error}",

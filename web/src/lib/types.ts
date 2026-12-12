@@ -827,6 +827,13 @@ export interface Conversation {
   updated_at: string;
 }
 
+// The finding a retest conversation targets, used to link back from the chat view.
+export interface RetestFindingLink {
+  finding_id: number;
+  ref_code?: string;
+  name?: string;
+}
+
 // ---- Backend logs (/logs page) ----
 export interface LogLine {
   seq: number;

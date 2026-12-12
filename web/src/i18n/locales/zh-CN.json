@@ -1029,6 +1029,8 @@
   "Failed to save policy: {error}": "保存策略失败：{error}",
   "Failed to save tool bindings: {error}": "保存工具绑定失败：{error}",
   "Failed to start retest: {error}": "启动复测失败：{error}",
+  "Retest of": "复测对象",
+  "Open the finding this retest verifies": "打开本次复测验证的漏洞",
   "Failed to switch LLM: {error}": "切换 LLM 失败：{error}",
   "Failed to unpin: {error}": "取消置顶失败：{error}",
   "Failed to update category: {error}": "更新分类失败：{error}",

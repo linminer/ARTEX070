@@ -1029,6 +1029,8 @@
   "Failed to save policy: {error}": "Lưu chính sách thất bại: {error}",
   "Failed to save tool bindings: {error}": "Lưu gắn kết công cụ thất bại: {error}",
   "Failed to start retest: {error}": "Bắt đầu kiểm thử lại thất bại: {error}",
+  "Retest of": "Kiểm thử lại cho",
+  "Open the finding this retest verifies": "Mở phát hiện mà lần kiểm thử lại này xác minh",
   "Failed to switch LLM: {error}": "Chuyển LLM thất bại: {error}",
   "Failed to unpin: {error}": "Bỏ ghim thất bại: {error}",
   "Failed to update category: {error}": "Cập nhật danh mục thất bại: {error}",
