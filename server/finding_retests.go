@@ -219,6 +219,7 @@ func (s *Server) seedFindingRetester() error {
 			s.upgradeFindingRetestResultSchema(schema)
 		}
 	}
+	s.upgradeRetesterPrompt()
 	const flag = "finding_retester_seed_v1"
 	tx, err := s.m.pg.Begin()
 	if err != nil {
@@ -286,5 +287,25 @@ func (s *Server) upgradeFindingRetestResultSchema(raw []byte) {
 	if _, err := s.m.pg.Exec(`UPDATE tools SET schema=jsonb_set(schema,ARRAY['properties','negative_control'],$1::jsonb,true),updated_at=now()
 WHERE key='record_finding_retest_result' AND system AND NOT(COALESCE(schema->'properties','{}'::jsonb) ? 'negative_control')`, string(prop)); err != nil {
 		log.Printf("[retest] upgrade record_finding_retest_result.negative_control: %v", err)
+	}
+}
+
+// upgradeRetesterPrompt refreshes the built-in retester instructions on existing
+// installs, replacing a still-default seeded prompt with the current default text.
+// It never touches a prompt an operator has edited: it matches only the system seed
+// (updated_by='system', note='built-in default') whose text is a known earlier
+// default, so a customized prompt — and an already-current one — are both left as is.
+func (s *Server) upgradeRetesterPrompt() {
+	for _, prior := range agent.RetesterPriorDefaults {
+		if prior == agent.RetesterDefaultPrompt {
+			continue
+		}
+		if _, err := s.m.pg.Exec(`UPDATE agent_prompts SET template_text=$1
+WHERE id=(SELECT current_prompt_id FROM agents WHERE key=$2)
+  AND updated_by='system' AND note='built-in default' AND template_text=$3`,
+			agent.RetesterDefaultPrompt, db.FindingRetestAgentKey, prior); err != nil {
+			log.Printf("[retest] upgrade retester prompt: %v", err)
+			return
+		}
 	}
 }
