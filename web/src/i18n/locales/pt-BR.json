@@ -2960,5 +2960,7 @@
   "Retest result": "Resultado do reteste",
   "Any retest result": "Qualquer resultado de reteste",
   "Still vulnerable": "Ainda vulnerável",
-  "Fixed (retested)": "Corrigido (retestado)"
+  "Fixed (retested)": "Corrigido (retestado)",
+  "Any category": "Todas as categorias",
+  "Exfiltration": "Exfiltração"
 }

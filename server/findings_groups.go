@@ -35,6 +35,8 @@ func findingFilterFromQuery(q url.Values) db.FindingFilter {
 		VerificationStatus: normFilter(q.Get("verification_status")),
 		RetestVerdict:      normRetestVerdict(q.Get("retest_verdict")),
 		VulnClass:          normFilter(q.Get("vulnclass")),
+		// category is the recognised-category filter; currently only "exfiltration".
+		ExfiltrationOnly: q.Get("category") == "exfiltration",
 		// task_id (independent of the task param, which switches to the per-task-node branch): filters the global table by task.
 		TaskID:     normFilter(q.Get("task_id")),
 		Query:      q.Get("q"),

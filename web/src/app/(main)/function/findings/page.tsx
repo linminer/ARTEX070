@@ -109,7 +109,19 @@ export default function FindingsPage() {
   }, [urlView]);
   const view = urlView as FindingView;
   const { filters, flat, asset, grouped, exportDialog, deepen, retest, expandedRow, reports, requests } = state;
-  const { severity, status, reportState, verificationStatus, retestVerdict, vulnclass, task, sort, search, query } = filters;
+  const {
+    severity,
+    status,
+    reportState,
+    verificationStatus,
+    retestVerdict,
+    category,
+    vulnclass,
+    task,
+    sort,
+    search,
+    query,
+  } = filters;
   const { page: flatPage, size: flatPageSize } = state.pagination;
   const { tree: assetTree, scope: assetScope } = asset;
   const { groups, groupTotal, expanded: expandedGroups, findings: groupFindings } = grouped;
@@ -135,6 +147,7 @@ export default function FindingsPage() {
     reportState,
     verificationStatus,
     retestVerdict,
+    category,
     vulnclass,
     task,
     sort,
@@ -187,6 +200,7 @@ export default function FindingsPage() {
           reportState?: unknown;
           verificationStatus?: unknown;
           retestVerdict?: unknown;
+          category?: unknown;
           vulnclass?: unknown;
           task?: unknown;
           sort?: unknown;
@@ -207,8 +221,15 @@ export default function FindingsPage() {
         ) {
           restored.verificationStatus = parsed.verificationStatus as "all" | VerificationStatus;
         }
-        if (parsed.retestVerdict === "all" || parsed.retestVerdict === "reproduced" || parsed.retestVerdict === "fixed") {
+        if (
+          parsed.retestVerdict === "all" ||
+          parsed.retestVerdict === "reproduced" ||
+          parsed.retestVerdict === "fixed"
+        ) {
           restored.retestVerdict = parsed.retestVerdict as "all" | RetestVerdict;
+        }
+        if (parsed.category === "all" || parsed.category === "exfiltration") {
+          restored.category = parsed.category as "all" | "exfiltration";
         }
         if (typeof parsed.vulnclass === "string" && parsed.vulnclass) restored.vulnclass = parsed.vulnclass;
         if (typeof parsed.task === "string" && parsed.task) restored.task = parsed.task;
@@ -231,9 +252,32 @@ export default function FindingsPage() {
     if (!preferencesHydrated) return;
     setLocalStorageValue(
       FINDING_LIST_PREFERENCE_KEY,
-      JSON.stringify({ view, severity, status, reportState, verificationStatus, retestVerdict, vulnclass, task, sort }),
+      JSON.stringify({
+        view,
+        severity,
+        status,
+        reportState,
+        verificationStatus,
+        retestVerdict,
+        category,
+        vulnclass,
+        task,
+        sort,
+      }),
     );
-  }, [preferencesHydrated, reportState, retestVerdict, severity, sort, status, task, verificationStatus, view, vulnclass]);
+  }, [
+    preferencesHydrated,
+    reportState,
+    retestVerdict,
+    category,
+    severity,
+    sort,
+    status,
+    task,
+    verificationStatus,
+    view,
+    vulnclass,
+  ]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the reducer reads the latest search; re-arm on every keystroke.
   React.useEffect(() => {
@@ -268,6 +312,7 @@ export default function FindingsPage() {
           reportState,
           verificationStatus,
           retestVerdict,
+          category,
           vulnclass,
           task,
           query,
@@ -317,6 +362,7 @@ export default function FindingsPage() {
         reportState,
         verificationStatus,
         retestVerdict,
+        category,
         vulnclass,
         task,
         query,
@@ -343,6 +389,7 @@ export default function FindingsPage() {
     reportState,
     verificationStatus,
     retestVerdict,
+    category,
     vulnclass,
     task,
     query,
@@ -363,6 +410,7 @@ export default function FindingsPage() {
         reportState,
         verificationStatus,
         retestVerdict,
+        category,
         vulnclass,
         task,
         query,
@@ -382,7 +430,20 @@ export default function FindingsPage() {
       dispatch({ type: "assetTreeLoadFailed" });
       toast.error(t("Failed to load the asset tree: {error}", { error: (e as Error).message }));
     }
-  }, [company, filterFingerprint, reportState, severity, status, verificationStatus, retestVerdict, vulnclass, task, query, sort]);
+  }, [
+    company,
+    filterFingerprint,
+    reportState,
+    severity,
+    status,
+    verificationStatus,
+    retestVerdict,
+    category,
+    vulnclass,
+    task,
+    query,
+    sort,
+  ]);
 
   const refreshGroups = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
@@ -397,6 +458,7 @@ export default function FindingsPage() {
         reportState,
         verificationStatus,
         retestVerdict,
+        category,
         vulnclass,
         task,
         query,
@@ -423,6 +485,7 @@ export default function FindingsPage() {
     status,
     verificationStatus,
     retestVerdict,
+    category,
     vulnclass,
     task,
     query,
@@ -445,6 +508,7 @@ export default function FindingsPage() {
           reportState,
           verificationStatus,
           retestVerdict,
+          category,
           vulnclass,
           task: key,
           query,
@@ -465,7 +529,19 @@ export default function FindingsPage() {
         dispatch({ type: "groupLoadFailed", key, page: groupPage, pageSize: groupPageSize });
       }
     },
-    [company, filterFingerprint, reportState, severity, status, verificationStatus, retestVerdict, vulnclass, query, sort],
+    [
+      company,
+      filterFingerprint,
+      reportState,
+      severity,
+      status,
+      verificationStatus,
+      retestVerdict,
+      category,
+      vulnclass,
+      query,
+      sort,
+    ],
   );
 
   React.useEffect(() => {
@@ -717,9 +793,7 @@ export default function FindingsPage() {
   // here and are attempted (the backend is the final arbiter).
   const applyBulkRetest = React.useCallback(async () => {
     if (selectedIds.size === 0 || bulkBusy) return;
-    const byId = new Map(
-      flat.items.filter((f) => f.finding_id).map((f) => [f.finding_id as string, f] as const),
-    );
+    const byId = new Map(flat.items.filter((f) => f.finding_id).map((f) => [f.finding_id as string, f] as const));
     const targets = [...selectedIds].filter((id) => {
       if (activeRetests[id]) return false;
       const f = byId.get(id);
@@ -981,10 +1055,7 @@ export default function FindingsPage() {
                 <CardHeader className="min-w-0 px-2 lg:px-4">
                   <CardDescription className="truncate text-xs">{stat.label}</CardDescription>
                   <CardTitle
-                    className={cn(
-                      "flex items-center gap-1 text-lg tabular-nums lg:gap-2 lg:text-2xl",
-                      stat.tone,
-                    )}
+                    className={cn("flex items-center gap-1 text-lg tabular-nums lg:gap-2 lg:text-2xl", stat.tone)}
                   >
                     <StatIcon className="hidden size-4 shrink-0 sm:inline lg:size-5" aria-hidden="true" />
                     <span className="truncate">{stat.value}</span>
@@ -1102,6 +1173,19 @@ export default function FindingsPage() {
               <SelectItem value="all">{t("Any retest result")}</SelectItem>
               <SelectItem value="reproduced">{t("Still vulnerable")}</SelectItem>
               <SelectItem value="fixed">{t("Fixed (retested)")}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={category}
+            onValueChange={(v) => dispatch({ type: "filterChanged", patch: { category: v as "all" | "exfiltration" } })}
+          >
+            <SelectTrigger size="sm" className="w-40">
+              <SelectValue placeholder={t("Category")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("Any category")}</SelectItem>
+              <SelectItem value="exfiltration">{t("Exfiltration")}</SelectItem>
             </SelectContent>
           </Select>
 

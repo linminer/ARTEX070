@@ -2960,5 +2960,7 @@
   "Retest result": "Yeniden test sonucu",
   "Any retest result": "Herhangi bir yeniden test sonucu",
   "Still vulnerable": "Hâlâ savunmasız",
-  "Fixed (retested)": "Düzeltildi (yeniden test edildi)"
+  "Fixed (retested)": "Düzeltildi (yeniden test edildi)",
+  "Any category": "Tüm kategoriler",
+  "Exfiltration": "Veri sızdırma"
 }
