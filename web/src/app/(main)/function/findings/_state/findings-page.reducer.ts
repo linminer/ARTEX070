@@ -77,6 +77,7 @@ export const EMPTY_STATS: FindingStats = {
   submitted: 0,
   fixed: 0,
   accepted: 0,
+  resolved: 0,
   critical: 0,
   high: 0,
   medium: 0,

@@ -791,8 +791,12 @@ FROM skill_usage WHERE (task_id=$1 OR exploration_id=$2) AND NOT found GROUP BY 
  'total',count(*),'pending',count(*) FILTER (WHERE status='pending'),
  'submitted',count(*) FILTER (WHERE report_state='submitted'),
  'accepted',count(*) FILTER (WHERE report_state='accepted'),
- 'critical',count(*) FILTER (WHERE severity='critical'),'high',count(*) FILTER (WHERE severity='high'),
- 'medium',count(*) FILTER (WHERE severity='medium'),'low',count(*) FILTER (WHERE severity='low'),
+ 'fixed',count(*) FILTER (WHERE status='fixed'),
+ 'resolved',count(*) FILTER (WHERE status='resolved'),
+ 'critical',count(*) FILTER (WHERE severity='critical' AND status NOT IN ('fixed','resolved')),
+ 'high',count(*) FILTER (WHERE severity='high' AND status NOT IN ('fixed','resolved')),
+ 'medium',count(*) FILTER (WHERE severity='medium' AND status NOT IN ('fixed','resolved')),
+ 'low',count(*) FILTER (WHERE severity='low' AND status NOT IN ('fixed','resolved')),
  'vulnclasses',COALESCE(jsonb_agg(DISTINCT vulnclass) FILTER (WHERE vulnclass<>''),'[]'::jsonb))
 FROM findings WHERE task_id=$1`, []any{taskID}},
 	} {

@@ -632,7 +632,9 @@ export interface FindingStats {
   pending: number;
   submitted: number;
   fixed: number;
-  accepted: number;
+  accepted: number; // report_state='accepted'; kept for the archive/report path, not shown as a stat tile
+  resolved: number; // status='resolved' (closed out after export); shown with fixed in one tile
+  // Severity counts are OPEN findings only (status not in fixed/resolved), so closing a finding out decrements its severity tile 1:1.
   critical: number;
   high: number;
   medium: number;

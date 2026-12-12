@@ -1068,6 +1068,7 @@
   "Fingerprints": "Empreintes",
   "First time using ARTEX? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)": "Première utilisation d'ARTEX ? Saisissez le token de configuration présent dans le journal du serveur, puis définissez un mot de passe de connexion pour le compte (au moins 12 caractères)",
   "Fixed": "Corrigé",
+  "Fixed / Resolved": "Corrigé / Résolu",
   "Fixed {value}": "Fixe {value}",
   "Fixed 3s": "Fixe 3 s",
   "Flags are not constrained: {pattern} also covers {command}.": "Les options ne sont pas contraintes : {pattern} couvre aussi {command}.",
