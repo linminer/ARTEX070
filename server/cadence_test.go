@@ -98,6 +98,42 @@ func TestStealthDelayWithinClaimTTL(t *testing.T) {
 	}
 }
 
+// TestStealthDelayRegimes: stealth mixes all three timing regimes, and every
+// sample lands inside one of their bands (so the cadence is uneven but bounded).
+func TestStealthDelayRegimes(t *testing.T) {
+	var script, typing, quiet int
+	for i := 0; i < 20000; i++ {
+		d := ModeStealth.dispatchDelay()
+		switch {
+		case d > 0 && d <= stealthJitterMax:
+			script++
+		case d >= stealthTypingMin && d <= stealthTypingMax:
+			typing++
+		case d >= stealthQuietMin && d <= stealthQuietMax:
+			quiet++
+		default:
+			t.Fatalf("stealth delay %v fell outside every regime band", d)
+		}
+	}
+	if script == 0 || typing == 0 || quiet == 0 {
+		t.Fatalf("expected all three regimes to appear: script=%d typing=%d quiet=%d", script, typing, quiet)
+	}
+}
+
+// TestSkewedDurationBounds: the human-typing sampler stays within [lo, hi] and
+// its degenerate guard (hi <= lo) returns lo.
+func TestSkewedDurationBounds(t *testing.T) {
+	lo, hi := stealthTypingMin, stealthTypingMax
+	for i := 0; i < 5000; i++ {
+		if d := skewedDuration(lo, hi); d < lo || d > hi {
+			t.Fatalf("skewedDuration = %v, want within [%v, %v]", d, lo, hi)
+		}
+	}
+	if d := skewedDuration(5*time.Second, 2*time.Second); d != 5*time.Second {
+		t.Fatalf("skewedDuration with hi<=lo = %v, want %v", d, 5*time.Second)
+	}
+}
+
 func TestCurrentOperatingModeLiveSwap(t *testing.T) {
 	prev := activeOperatingMode.Load()
 	t.Cleanup(func() { activeOperatingMode.Store(prev) })

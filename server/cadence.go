@@ -23,8 +23,10 @@ import (
 type OperatingMode string
 
 const (
-	// ModeStealth runs a single worker with jittered, non-uniform gaps between
-	// actions and occasional quiet windows, to look less like an automated scanner.
+	// ModeStealth runs a single worker with deliberately uneven gaps between
+	// actions — a mix of tight script-like bursts, longer human-at-a-keyboard
+	// pauses, and occasional quiet windows — to look less like an automated
+	// scanner. See dispatchDelay.
 	ModeStealth OperatingMode = "stealth"
 	// ModeDefault is today's behavior: concurrency = `workers`, no added delay.
 	ModeDefault OperatingMode = "default"
@@ -32,18 +34,30 @@ const (
 	ModeAggressive OperatingMode = "aggressive"
 )
 
-// Stealth-mode jitter bounds. Normal inter-action gap is uniform in
-// [stealthJitterMin, stealthJitterMax]. With probability stealthQuietChance a
-// dispatch instead waits a longer "quiet window" uniform in
-// [stealthQuietMin, stealthQuietMax]. The longest possible wait (stealthQuietMax)
-// stays well under db.IntentClaimTTL so a just-claimed intent cannot go stale
-// before runIntent starts its claim heartbeat.
+// Stealth-mode jitter bounds. Each dispatch picks one of three regimes so the
+// cadence is deliberately uneven rather than a single recognizable distribution:
+//
+//   - script burst (the common case): a tight, uniform gap in
+//     [stealthJitterMin, stealthJitterMax], like a tool firing calls back to back.
+//   - human typing (probability stealthTypingChance): a longer, heavy-tailed gap
+//     in [stealthTypingMin, stealthTypingMax] skewed toward the short end — a
+//     person composing a command at the keyboard, mostly quick but sometimes
+//     pausing to think.
+//   - quiet window (probability stealthQuietChance): a long idle gap in
+//     [stealthQuietMin, stealthQuietMax], like stepping away from the console.
+//
+// The longest possible wait (stealthQuietMax) stays well under db.IntentClaimTTL
+// so a just-claimed intent cannot go stale before runIntent starts its claim
+// heartbeat.
 const (
-	stealthJitterMin   = 500 * time.Millisecond
-	stealthJitterMax   = 3 * time.Second
-	stealthQuietChance = 0.05
-	stealthQuietMin    = 10 * time.Second
-	stealthQuietMax    = 30 * time.Second
+	stealthJitterMin    = 500 * time.Millisecond
+	stealthJitterMax    = 3 * time.Second
+	stealthTypingChance = 0.35
+	stealthTypingMin    = 1500 * time.Millisecond
+	stealthTypingMax    = 12 * time.Second
+	stealthQuietChance  = 0.05
+	stealthQuietMin     = 10 * time.Second
+	stealthQuietMax     = 30 * time.Second
 )
 
 // workerParkInterval is how long an over-provisioned worker sleeps before it
@@ -95,17 +109,37 @@ func maxModeWorkers(base int) int {
 	)
 }
 
+// skewedDuration returns a duration in [lo, hi] concentrated near lo with a long
+// tail toward hi, modeling human timing: most gaps are short, a few are much
+// longer. Squaring a uniform sample pulls the mass toward lo while still
+// occasionally reaching hi.
+func skewedDuration(lo, hi time.Duration) time.Duration {
+	if hi <= lo {
+		return lo
+	}
+	f := rand.Float64()
+	return lo + time.Duration(f*f*float64(hi-lo))
+}
+
 // dispatchDelay samples the delay to wait before dispatching one claimed intent.
-// Default and aggressive return 0 (no delay); only stealth adds a wait, which is
-// non-uniform across dispatches and occasionally a longer quiet window.
+// Default and aggressive return 0 (no delay); only stealth adds a wait. Stealth
+// mixes three regimes per dispatch (script burst / human typing / quiet window)
+// so the gaps between actions are deliberately inconsistent — see the const block.
 func (m OperatingMode) dispatchDelay() time.Duration {
 	if m != ModeStealth {
 		return 0
 	}
-	if rand.Float64() < stealthQuietChance {
+	switch r := rand.Float64(); {
+	case r < stealthQuietChance:
+		// Stepped away from the console: an occasional long idle gap.
 		return stealthQuietMin + rand.N(stealthQuietMax-stealthQuietMin+1)
+	case r < stealthQuietChance+stealthTypingChance:
+		// A person typing at the keyboard: longer, heavy-tailed, short-skewed.
+		return skewedDuration(stealthTypingMin, stealthTypingMax)
+	default:
+		// Script-like burst: tight, uniform gaps.
+		return stealthJitterMin + rand.N(stealthJitterMax-stealthJitterMin+1)
 	}
-	return stealthJitterMin + rand.N(stealthJitterMax-stealthJitterMin+1)
 }
 
 // activeOperatingMode is the live mode, published lock-free (mirrors the egress
