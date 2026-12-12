@@ -139,6 +139,13 @@ type Server struct {
 	// Includes retest sandbox cleanup before shutdown.
 	conversationWG sync.WaitGroup
 
+	// retestSem bounds how many retest conversations run their LLM turn at once.
+	// A bulk "Retest selected" fans out many starts; without this they would all
+	// reach the provider together and trip its concurrent-request limit (429).
+	// Excess retests keep their 'pending' row and wait for a slot. Sized by
+	// ARTEX_RETEST_CONCURRENCY (default 3); nil (in tests) means no cap.
+	retestSem chan struct{}
+
 	// triggerQ buffers P3 trigger fires PER AGENT. A per-agent "pump" launches runs up
 	// to a concurrency limit derived from the agent's policy: serial → limit 1 (+ optional
 	// merge); parallel → limit = trigger_max_parallel (0=∞), no merge. triggerActive
@@ -216,6 +223,19 @@ type triggeredRun struct {
 	targetGate bool
 }
 
+// retestConcurrencyLimit is the max number of retest LLM turns allowed to run at
+// once. Default 3; override with ARTEX_RETEST_CONCURRENCY (a positive integer).
+// Keeping this small leaves provider concurrency headroom for running tasks.
+func retestConcurrencyLimit() int {
+	n := 3
+	if v := os.Getenv("ARTEX_RETEST_CONCURRENCY"); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
+			n = parsed
+		}
+	}
+	return n
+}
+
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, opts ...Option) *Server {
 	key, err := loadOrCreateJWTKey(keyDir, dataDir)
 	if err != nil {
@@ -227,6 +247,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		profChatAgents: map[int64]*agent.ChatAgent{},
 		provByProfile:  map[int64]*provEntry{},
 		taskAgents:     map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1),
+		retestSem:  make(chan struct{}, retestConcurrencyLimit()),
 		loginLimit: newLoginLimiter(time.Now), pwdLimit: newLoginLimiter(time.Now)}
 	s.llmHealth, s.llmHealthSync = newLLMHealthRegistry(ctx, m.pg)
 	for _, o := range opts {
