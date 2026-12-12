@@ -22,6 +22,7 @@ import {
   systemSettingsPageReducer,
 } from "./_state/system-settings-page.reducer";
 import { NoiseProfileCard } from "./noise-profile-card";
+import { OperatingModeCard } from "./operating-mode-card";
 
 // Renders a translated string, turning <b>…</b> and <code>…</code> spans into elements, so a sentence with emphasis stays one key.
 function rich(s: string): React.ReactNode[] {
@@ -374,6 +375,7 @@ export default function SystemSettingsPage() {
           </CardContent>
         </Card>
 
+        <OperatingModeCard />
         <NoiseProfileCard />
         <DNSLogCard />
 

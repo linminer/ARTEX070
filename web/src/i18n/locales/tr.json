@@ -2924,5 +2924,17 @@
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Veritabanını yukarıda oluşturulan bir yedek dosyasından geri yükleyin. Bu, mevcut tüm verileri yedeğin içeriğiyle değiştirir.",
   "Restoring overwrites the entire current database. This cannot be undone.": "Geri yükleme, mevcut veritabanının tamamının üzerine yazar. Bu işlem geri alınamaz.",
   "Restoring…": "Geri yükleniyor…",
-  "Downloading…": "İndiriliyor…"
+  "Downloading…": "İndiriliyor…",
+  "Stealthy": "Gizli",
+  "One worker, randomized 0.5–3 s gaps between actions and occasional 10–30 s quiet windows. Slowest, but looks least like an automated scanner.": "Tek bir çalışan, eylemler arasında rastgele 0,5–3 sn aralıklar ve zaman zaman 10–30 sn sessiz pencereler. En yavaş olanı, ancak otomatik bir tarayıcıya en az benzeyeni.",
+  "Today's behavior exactly: concurrency equals the worker count, with no added delay between actions.": "Tam olarak bugünkü davranış: eşzamanlılık çalışan sayısına eşittir, eylemler arasında ek gecikme yoktur.",
+  "Double the worker count and no delay between actions. Fastest, and the noisiest.": "Çalışan sayısını iki katına çıkarır ve eylemler arasında gecikme yoktur. En hızlısı ve en gürültülüsü.",
+  "Invalid operating mode in settings.": "Ayarlarda geçersiz işletim modu.",
+  "Operating mode set to {mode}": "İşletim modu {mode} olarak ayarlandı",
+  "Operating cadence": "İşletim temposu",
+  "Tunes how the engine paces its own work: how many workers run at once per task, and the randomized delay inserted before each agent action. Default reproduces the current behavior exactly. This is read live, so a change applies to running tasks with no restart. It is separate from the target noise profile, which paces the requests ARTEX sends to targets.": "Motorun kendi işini nasıl tempoladığını ayarlar: görev başına aynı anda kaç çalışanın çalışacağı ve her aracı eyleminden önce eklenen rastgele gecikme. Varsayılan, mevcut davranışı tam olarak yeniden üretir. Bu, canlı olarak okunur, böylece bir değişiklik yeniden başlatma olmadan çalışan görevlere uygulanır. Bu, ARTEX'in hedeflere gönderdiği istekleri tempolayan hedef gürültü profilinden ayrıdır.",
+  "Mode": "Mod",
+  "Operating mode unavailable": "İşletim modu kullanılamıyor",
+  "Failed to load the operating mode: {error}": "İşletim modu yüklenemedi: {error}",
+  "Showing the last successfully loaded operating mode.": "Başarıyla yüklenen son işletim modu gösteriliyor."
 }

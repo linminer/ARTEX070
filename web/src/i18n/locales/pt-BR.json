@@ -2924,5 +2924,17 @@
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Restaure o banco de dados a partir de um arquivo de backup criado acima. Isso substitui todos os dados atuais pelo conteúdo do backup.",
   "Restoring overwrites the entire current database. This cannot be undone.": "A restauração sobrescreve todo o banco de dados atual. Isso não pode ser desfeito.",
   "Restoring…": "Restaurando…",
-  "Downloading…": "Baixando…"
+  "Downloading…": "Baixando…",
+  "Stealthy": "Furtivo",
+  "One worker, randomized 0.5–3 s gaps between actions and occasional 10–30 s quiet windows. Slowest, but looks least like an automated scanner.": "Um único worker, intervalos aleatórios de 0,5–3 s entre as ações e janelas de silêncio ocasionais de 10–30 s. O mais lento, mas que menos se parece com um scanner automatizado.",
+  "Today's behavior exactly: concurrency equals the worker count, with no added delay between actions.": "O comportamento atual exatamente: a concorrência é igual à contagem de workers, sem atraso adicional entre as ações.",
+  "Double the worker count and no delay between actions. Fastest, and the noisiest.": "Dobra a contagem de workers e nenhum atraso entre as ações. O mais rápido e o mais barulhento.",
+  "Invalid operating mode in settings.": "Modo de operação inválido nas configurações.",
+  "Operating mode set to {mode}": "Modo de operação definido como {mode}",
+  "Operating cadence": "Cadência de operação",
+  "Tunes how the engine paces its own work: how many workers run at once per task, and the randomized delay inserted before each agent action. Default reproduces the current behavior exactly. This is read live, so a change applies to running tasks with no restart. It is separate from the target noise profile, which paces the requests ARTEX sends to targets.": "Ajusta o ritmo de trabalho do mecanismo: quantos workers são executados ao mesmo tempo por tarefa e o atraso aleatório inserido antes de cada ação do agente. O padrão reproduz exatamente o comportamento atual. Isto é lido ao vivo, portanto uma alteração se aplica às tarefas em execução sem reinicialização. É separado do perfil de ruído de destino, que regula as requisições que o ARTEX envia aos alvos.",
+  "Mode": "Modo",
+  "Operating mode unavailable": "Modo de operação indisponível",
+  "Failed to load the operating mode: {error}": "Falha ao carregar o modo de operação: {error}",
+  "Showing the last successfully loaded operating mode.": "Exibindo o último modo de operação carregado com sucesso."
 }

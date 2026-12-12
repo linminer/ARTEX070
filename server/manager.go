@@ -354,6 +354,11 @@ const (
 	// Target noise profile (off|quiet|balanced|aggressive). When stored it wins over
 	// ARTEX_NOISE_PROFILE, which stays the fallback; applied at startup and on PUT.
 	settingNoiseProfile = "noise_profile"
+	// Engine operating cadence (stealth|default|aggressive): tunes per-task worker
+	// concurrency and the jitter delay before each dispatched intent. Default =
+	// today's exact behavior. Read live by the worker loop, so a change applies to
+	// running tasks; applied at startup and on PUT. Distinct from noise_profile.
+	settingOperatingMode = "operating_mode"
 	// settingTriageProfile names an llm_profiles row that serves the decision-model
 	// (/v1/systemone) contract: the triage client for closed-list judgements such as
 	// the duplicate check in report_finding. Empty or 0 = triage off (main model
@@ -414,6 +419,13 @@ func (m *Manager) Workers() int {
 		return defaultWorkers
 	}
 	return n
+}
+
+// OperatingMode returns the live engine cadence (default when unset/invalid).
+// It reads the lock-free published value, so the worker loop can call it every
+// iteration; putSettings and startup keep it in step with the stored setting.
+func (m *Manager) OperatingMode() OperatingMode {
+	return currentOperatingMode()
 }
 
 // SetWorkers persists the concurrent work-agent count. Values <=0 are rejected.
@@ -488,6 +500,7 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		return nil, fmt.Errorf("recover finding retests: %w", err)
 	}
 	egress.SetProfile(startupNoiseProfile(pg))
+	setActiveOperatingMode(startupOperatingMode(pg))
 	if err := pg.EnsureLLMRecordsTable(); err != nil {
 		log.Printf("[llmrec] create table: %v", err)
 	}

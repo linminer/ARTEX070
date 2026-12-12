@@ -2924,5 +2924,17 @@
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "Khôi phục cơ sở dữ liệu từ tệp sao lưu đã tạo ở trên. Thao tác này thay thế toàn bộ dữ liệu hiện tại bằng nội dung của bản sao lưu.",
   "Restoring overwrites the entire current database. This cannot be undone.": "Việc khôi phục sẽ ghi đè toàn bộ cơ sở dữ liệu hiện tại. Không thể hoàn tác.",
   "Restoring…": "Đang khôi phục…",
-  "Downloading…": "Đang tải xuống…"
+  "Downloading…": "Đang tải xuống…",
+  "Stealthy": "Lén lút",
+  "One worker, randomized 0.5–3 s gaps between actions and occasional 10–30 s quiet windows. Slowest, but looks least like an automated scanner.": "Một worker duy nhất, khoảng cách ngẫu nhiên 0,5–3 giây giữa các hành động và thỉnh thoảng có các khoảng lặng 10–30 giây. Chậm nhất, nhưng ít giống máy quét tự động nhất.",
+  "Today's behavior exactly: concurrency equals the worker count, with no added delay between actions.": "Chính xác hành vi hiện tại: số lượng đồng thời bằng số worker, không có độ trễ thêm giữa các hành động.",
+  "Double the worker count and no delay between actions. Fastest, and the noisiest.": "Nhân đôi số worker và không có độ trễ giữa các hành động. Nhanh nhất và ồn ào nhất.",
+  "Invalid operating mode in settings.": "Chế độ hoạt động không hợp lệ trong cài đặt.",
+  "Operating mode set to {mode}": "Đã đặt chế độ hoạt động thành {mode}",
+  "Operating cadence": "Nhịp độ hoạt động",
+  "Tunes how the engine paces its own work: how many workers run at once per task, and the randomized delay inserted before each agent action. Default reproduces the current behavior exactly. This is read live, so a change applies to running tasks with no restart. It is separate from the target noise profile, which paces the requests ARTEX sends to targets.": "Điều chỉnh cách công cụ điều tiết công việc của chính nó: bao nhiêu worker chạy cùng lúc cho mỗi tác vụ, và độ trễ ngẫu nhiên được chèn trước mỗi hành động của tác nhân. Chế độ mặc định tái tạo chính xác hành vi hiện tại. Giá trị này được đọc trực tiếp, nên thay đổi sẽ áp dụng cho các tác vụ đang chạy mà không cần khởi động lại. Nó tách biệt với hồ sơ nhiễu mục tiêu, vốn điều tiết các yêu cầu mà ARTEX gửi đến mục tiêu.",
+  "Mode": "Chế độ",
+  "Operating mode unavailable": "Chế độ hoạt động không khả dụng",
+  "Failed to load the operating mode: {error}": "Không tải được chế độ hoạt động: {error}",
+  "Showing the last successfully loaded operating mode.": "Đang hiển thị chế độ hoạt động được tải thành công gần nhất."
 }

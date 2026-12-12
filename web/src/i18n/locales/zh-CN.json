@@ -2924,5 +2924,17 @@
   "Restore the database from a backup file created above. This replaces all current data with the backup's contents.": "从上面创建的备份文件恢复数据库。这将用备份的内容替换当前所有数据。",
   "Restoring overwrites the entire current database. This cannot be undone.": "恢复将覆盖当前整个数据库。此操作无法撤销。",
   "Restoring…": "正在恢复…",
-  "Downloading…": "正在下载…"
+  "Downloading…": "正在下载…",
+  "Stealthy": "隐蔽",
+  "One worker, randomized 0.5–3 s gaps between actions and occasional 10–30 s quiet windows. Slowest, but looks least like an automated scanner.": "单个工作线程，操作之间有 0.5–3 秒的随机间隔，并偶尔出现 10–30 秒的静默窗口。最慢，但最不像自动化扫描器。",
+  "Today's behavior exactly: concurrency equals the worker count, with no added delay between actions.": "与当前行为完全一致：并发数等于工作线程数，操作之间不添加延迟。",
+  "Double the worker count and no delay between actions. Fastest, and the noisiest.": "将工作线程数加倍，操作之间无延迟。最快，也最嗧。",
+  "Invalid operating mode in settings.": "设置中的操作模式无效。",
+  "Operating mode set to {mode}": "操作模式已设置为 {mode}",
+  "Operating cadence": "操作节奏",
+  "Tunes how the engine paces its own work: how many workers run at once per task, and the randomized delay inserted before each agent action. Default reproduces the current behavior exactly. This is read live, so a change applies to running tasks with no restart. It is separate from the target noise profile, which paces the requests ARTEX sends to targets.": "调节引擎自身的工作节奏：每个任务同时运行多少个工作线程，以及在每个代理操作之前插入的随机延迟。默认模式完全复现当前行为。该设置为实时读取，因此更改会应用于正在运行的任务，无需重启。它独立于目标噪声配置（后者用于调节 ARTEX 向目标发送的请求）。",
+  "Mode": "模式",
+  "Operating mode unavailable": "操作模式不可用",
+  "Failed to load the operating mode: {error}": "加载操作模式失败：{error}",
+  "Showing the last successfully loaded operating mode.": "正在显示上次成功加载的操作模式。"
 }
