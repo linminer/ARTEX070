@@ -40,7 +40,7 @@ export type TaskArchivesPanelAction =
 
 export const initialTaskArchivesPanelState: TaskArchivesPanelState = {
   filters: { query: "", state: "all" },
-  pagination: createPagination(20, 1),
+  pagination: createPagination(100, 1),
   list: createList(),
   selected: new Set(),
 };

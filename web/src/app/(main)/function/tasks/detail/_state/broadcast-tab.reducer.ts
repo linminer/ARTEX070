@@ -9,7 +9,7 @@ import {
 import { setSlice } from "@/lib/reducers/slice";
 import type { Edge, ExploreKind, FindingAsset, TaskNode } from "@/lib/types";
 
-export const DEFAULT_PAGE_SIZE = 20;
+export const DEFAULT_PAGE_SIZE = 100;
 
 export type BroadcastOrder = "asc" | "desc";
 

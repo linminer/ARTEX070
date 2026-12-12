@@ -10,7 +10,7 @@ import {
 import { setSlice } from "@/lib/reducers/slice";
 import type { NotificationDelivery } from "@/lib/types";
 
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = 100;
 
 export type DeliveryFilters = {
   /** undefined = all channels. */

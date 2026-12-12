@@ -66,7 +66,7 @@ export function initTasksPageState(nowSec: number): TasksPageState {
     tasks: [],
     categories: { items: [], loaded: false },
     filters: { query: "", status: "all", category: "all", hydrated: false },
-    pagination: createPagination(20, 1),
+    pagination: createPagination(100, 1),
     nowSec,
     selectedIds: new Set(),
     bulk: createRequests(["pause", "resume", "moveCategory"]),

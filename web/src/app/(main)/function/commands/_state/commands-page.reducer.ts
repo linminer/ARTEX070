@@ -10,7 +10,7 @@ import {
 import { setSlice } from "@/lib/reducers/slice";
 import type { CommandRecord, ToolStat } from "@/lib/types";
 
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = 100;
 
 export type CommandsFilters = {
   /** Raw search box value, updated on every keystroke. */

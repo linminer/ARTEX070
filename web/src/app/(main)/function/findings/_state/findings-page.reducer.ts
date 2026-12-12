@@ -247,7 +247,7 @@ export function createInitialFindingsPageState(): FindingsPageState {
       query: "",
     },
     flat: EMPTY_FLAT_STATE,
-    pagination: createPagination(20, 1),
+    pagination: createPagination(100, 1),
     asset: { tree: EMPTY_ASSET_TREE, scope: null },
     grouped: {
       groups: [],
