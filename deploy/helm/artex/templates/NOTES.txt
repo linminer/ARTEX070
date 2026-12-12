@@ -3,9 +3,9 @@ ARTEX is deployed in namespace {{ .Release.Namespace }}.
 
 1. Open the console:
 
-   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $full }}-panel 8787:{{ .Values.panel.service.port }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $full }}-panel 7878:{{ .Values.panel.service.port }}
 
-   then browse to http://127.0.0.1:8787
+   then browse to http://127.0.0.1:7878
 
 2. First start only: the one-time setup token for the /setup page is in the panel log:
 

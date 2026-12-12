@@ -72,7 +72,9 @@ panel:
       memory: 4Gi
   service:
     type: ClusterIP
-    port: 8787
+    # Single source of truth for the panel port: the container -addr, the
+    # containerPort and this Service port all derive from it (see panel.yaml).
+    port: 7878
   # The traffic recording proxy listens on 127.0.0.1:8788 in the panel pod.
   # enabled: it listens on the pod address too and the Service gets port 8788,
   # reachable only from networkPolicy.recordingProxyFrom.
@@ -190,7 +192,7 @@ networkPolicy:
   # need. The task pods' default-deny and the runner's policy (only the API
   # server) do not depend on this switch.
   enabled: true
-  # NetworkPolicy "from" peers that may reach the panel on 8787 (an ingress
+  # NetworkPolicy "from" peers that may reach the panel on its service port (an ingress
   # controller, for example). Empty: any source.
   panelIngressFrom: []
   # Peers that may reach the recording proxy. Empty: none.

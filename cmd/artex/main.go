@@ -96,6 +96,24 @@ func main() {
 	os.Exit(run())
 }
 
+// DefaultHTTPPort is the single source of truth for the panel listen port.
+// The standalone binary defaults to it; Docker reads the same knob from .env
+// as ARTEX_HTTP_PORT and derives both the published and the in-container port
+// from it (see docker-compose.yml and .env.example). Change the port in one
+// place — .env for Docker, or this constant for a bare binary build.
+const DefaultHTTPPort = "7878"
+
+// defaultHTTPAddr is the -addr default: loopback on DefaultHTTPPort, with the
+// port overridable by ARTEX_HTTP_PORT so a local run honours the same knob the
+// Docker deployment uses.
+func defaultHTTPAddr() string {
+	port := os.Getenv("ARTEX_HTTP_PORT")
+	if port == "" {
+		port = DefaultHTTPPort
+	}
+	return "127.0.0.1:" + port
+}
+
 // flagWasSet reports whether the operator passed the named flag.
 func flagWasSet(name string) bool {
 	set := false
@@ -109,7 +127,7 @@ func flagWasSet(name string) bool {
 
 func run() int {
 	var (
-		addr    = flag.String("addr", "127.0.0.1:8787", "HTTP listen address")
+		addr    = flag.String("addr", defaultHTTPAddr(), "HTTP listen address (port also settable via ARTEX_HTTP_PORT)")
 		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "runtime data directory: traffic index, task files, transcripts (default: data/ next to the executable)")
 		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
 		// Identity of every agent process (Bash, the shell, custom tools, MCP stdio).

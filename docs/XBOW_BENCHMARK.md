@@ -21,7 +21,7 @@ python3 scripts/xbow_bench.py \
 # 2. Run Level 1 & Level 2 challenges against a local ARTEX instance
 #    (--auto-approve-scope grants sandbox egress to each challenge host;
 #     alternatively pass --company-id <id> for a pre-configured lab company)
-ARTEX_URL=http://127.0.0.1:8787 \
+ARTEX_URL=http://127.0.0.1:7878 \
 ARTEX_TOKEN="<operator-jwt>" \
 python3 scripts/xbow_bench.py \
   --benchmarks-dir /path/to/validation-benchmarks/benchmarks \

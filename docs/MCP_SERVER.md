@@ -12,7 +12,7 @@ go build -trimpath -o artex-mcp-server ./cmd/artex-mcp-server
 
 | Environment variable | Required | Description |
 | --- | --- | --- |
-| `ARTEX_URL` | Yes | Base `http://` or `https://` URL of the ARTEX server (for example `http://127.0.0.1:8787`). Credentials embedded in the URL are rejected. |
+| `ARTEX_URL` | Yes | Base `http://` or `https://` URL of the ARTEX server (for example `http://127.0.0.1:7878`). Credentials embedded in the URL are rejected. |
 | `ARTEX_TOKEN` | Recommended | Operator Bearer JWT sent in `Authorization: Bearer <token>`. Never logged or echoed in errors. |
 
 ## Security Boundaries

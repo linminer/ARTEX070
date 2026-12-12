@@ -230,7 +230,7 @@ is refused by the direct leg. If the recording proxy cannot be reached, an allow
 `502` rather than being sent unrecorded.
 
 The panel is not on `egress-net`: every task's proxy is there, with any container an operator
-attaches, and the recording proxy (`:8788`) and the panel (`:8787`) would be reachable from all of
+attaches, and the recording proxy (`:8788`) and the panel (`:7878`) would be reachable from all of
 them. A task's proxy joins `capture-net` only while it is chained, and the subnet of `capture-net`
 is on every proxy's never-list, so no scope lets a worker reach the panel through its proxy. A
 deployment that keeps an older compose file still attaches the panel to `egress-net`: take the new

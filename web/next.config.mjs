@@ -31,9 +31,9 @@ const nextConfig = {
           images: { unoptimized: true },
         }
       : {
-          // Dev: reverse-proxy /api/* to the Go backend (default :8787, override with AUTOPENTEST_API).
+          // Dev: reverse-proxy /api/* to the Go backend (default :7878, override with AUTOPENTEST_API).
           async rewrites() {
-            const backend = process.env.AUTOPENTEST_API ?? "http://localhost:8787";
+            const backend = process.env.AUTOPENTEST_API ?? "http://localhost:7878";
             return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
           },
         }),

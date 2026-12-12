@@ -10,7 +10,7 @@ User=artex
 Group=artex
 WorkingDirectory=/opt/artex
 Environment=ARTEX_JWT_KEY_DIR=/opt/artex/keys
-ExecStart=/opt/artex/artex -addr 127.0.0.1:8787 -proxy 127.0.0.1:8788
+ExecStart=/opt/artex/artex -addr 127.0.0.1:7878 -proxy 127.0.0.1:8788
 Restart=on-failure
 RestartSec=5s
 TimeoutStopSec=30s
