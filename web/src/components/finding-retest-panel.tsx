@@ -37,11 +37,15 @@ export function FindingRetestPanel({
   findingName,
   readOnly = false,
   onCompleted,
+  onActiveRetest,
 }: {
   findingId: string;
   findingName?: string;
   readOnly?: boolean;
   onCompleted?: () => void;
+  // Reports the conversation id of the running/pending retest (or null when none),
+  // so a parent can surface a prominent "back to the retest" link of its own.
+  onActiveRetest?: (conversationId: number | null) => void;
 }) {
   const [items, setItems] = React.useState<FindingRetest[] | null>(null);
   const [error, setError] = React.useState("");
@@ -80,6 +84,10 @@ export function FindingRetestPanel({
   }, [error, items, load]);
 
   const running = items?.find(active);
+  const runningConvId = running?.conversation_id ?? null;
+  React.useEffect(() => {
+    onActiveRetest?.(runningConvId);
+  }, [runningConvId, onActiveRetest]);
 
   return (
     <Card>
