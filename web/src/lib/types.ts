@@ -817,6 +817,32 @@ export interface FindingRetest {
   finished_at: string | null;
 }
 
+// RetestListItem is one row of the global Retesting page: a retest joined with
+// the finding it verifies, with the finding's display reference pre-formatted.
+export interface RetestListItem {
+  id: number;
+  finding_id: number;
+  conversation_id: number | null;
+  status: FindingRetest["status"];
+  verdict: FindingRetest["verdict"];
+  created_at: string;
+  finished_at: string | null;
+  finding_name: string;
+  vulnclass: string;
+  severity: Severity;
+  finding_status: FindingStatus;
+  task_id: number | null;
+  ref_code: string;
+}
+
+// RetestsPage is the server-side paginated response of the global retest list.
+export interface RetestsPage {
+  items: RetestListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export interface Conversation {
   id: number;
   running?: boolean; // live server state, returned with the conversation list
