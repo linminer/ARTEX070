@@ -74,6 +74,72 @@ func (d *DB) ListActiveFindingRetests(ctx context.Context) ([]ActiveFindingRetes
 	return items, rows.Err()
 }
 
+// RetestListItem is one row of the global Retesting page: a retest joined with
+// the finding it verifies, so the page can render and link without a second call.
+type RetestListItem struct {
+	ID             int64      `json:"id"`
+	FindingID      int64      `json:"finding_id"`
+	ConversationID *int64     `json:"conversation_id"`
+	Status         string     `json:"status"`
+	Verdict        string     `json:"verdict"`
+	CreatedAt      time.Time  `json:"created_at"`
+	FinishedAt     *time.Time `json:"finished_at"`
+	FindingName    string     `json:"finding_name"`
+	VulnClass      string     `json:"vulnclass"`
+	Severity       string     `json:"severity"`
+	FindingStatus  string     `json:"finding_status"`
+	TaskID         *int64     `json:"task_id"`
+}
+
+// RetestScope filters the global retest list by run state.
+type RetestScope string
+
+const (
+	RetestScopeAll    RetestScope = ""
+	RetestScopeActive RetestScope = "active"
+	RetestScopeDone   RetestScope = "done"
+)
+
+// ListFindingRetestsPage returns every retest (newest first) joined with its
+// finding, paginated, optionally narrowed to active or completed runs.
+func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, page, pageSize int) ([]RetestListItem, int, error) {
+	where := ""
+	switch scope {
+	case RetestScopeActive:
+		where = ` WHERE r.status IN ('pending','running')`
+	case RetestScopeDone:
+		where = ` WHERE r.status NOT IN ('pending','running')`
+	}
+	var total int
+	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM finding_retests r`+where).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	if pageSize <= 0 {
+		pageSize = 100
+	}
+	if page < 1 {
+		page = 1
+	}
+	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.created_at, r.finished_at,
+	COALESCE(f.name,''), COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''), f.task_id
+	FROM finding_retests r LEFT JOIN findings f ON f.id = r.finding_id`+where+`
+	ORDER BY r.id DESC LIMIT $1 OFFSET $2`, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	items := []RetestListItem{}
+	for rows.Next() {
+		var it RetestListItem
+		if err := rows.Scan(&it.ID, &it.FindingID, &it.ConversationID, &it.Status, &it.Verdict,
+			&it.CreatedAt, &it.FinishedAt, &it.FindingName, &it.VulnClass, &it.Severity, &it.FindingStatus, &it.TaskID); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, it)
+	}
+	return items, total, rows.Err()
+}
+
 func scanRetest(row interface{ Scan(...any) error }) (*FindingRetest, error) {
 	r := &FindingRetest{}
 	err := row.Scan(&r.ID, &r.FindingID, &r.ConversationID, &r.Status, &r.Verdict, &r.Notes,

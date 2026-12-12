@@ -82,6 +82,7 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  RetestsPage,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -971,6 +972,12 @@ export const api = {
     ),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
+  // Global retest list for the Retesting page: every retest across tasks, newest first.
+  retestsPage: (params: { scope?: "active" | "done"; page: number; pageSize: number }) => {
+    const p = new URLSearchParams({ page: String(params.page), limit: String(params.pageSize) });
+    if (params.scope) p.set("scope", params.scope);
+    return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
+  },
   startFindingRetest: (id: string, notes: string) =>
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,

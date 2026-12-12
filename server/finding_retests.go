@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"slices"
@@ -29,6 +30,42 @@ func (s *Server) listActiveFindingRetests(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 200, map[string]any{"retests": items})
+}
+
+// retestListDTO is a global-retest-list row with the finding's display reference
+// formatted in (ARTEX-F-NNNNNN), computed from the finding id so it does not
+// depend on the stored ref_code column.
+type retestListDTO struct {
+	db.RetestListItem
+	RefCode string `json:"ref_code"`
+}
+
+// listRetests powers the tier-1 Retesting page: every retest across all tasks,
+// newest first, optionally narrowed by ?scope=active|done, paginated.
+func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	q := r.URL.Query()
+	page := findingPaginationParam(q.Get("page"), 1, 0)
+	limit := findingPaginationParam(q.Get("limit"), 100, 500)
+	scope := db.RetestScope(q.Get("scope"))
+	switch scope {
+	case db.RetestScopeAll, db.RetestScopeActive, db.RetestScopeDone:
+	default:
+		scope = db.RetestScopeAll
+	}
+	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, page, limit)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	out := make([]retestListDTO, 0, len(items))
+	for _, it := range items {
+		out = append(out, retestListDTO{RetestListItem: it, RefCode: fmt.Sprintf("ARTEX-F-%06d", it.FindingID)})
+	}
+	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit})
 }
 
 func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
