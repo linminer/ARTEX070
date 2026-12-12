@@ -213,6 +213,10 @@ func TestFindingTrafficAPIAndExport(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}
+	// A single-finding zip export is named after its ARTEX reference.
+	if cd := w.Header().Get("Content-Disposition"); !strings.Contains(cd, fmt.Sprintf("ARTEX-F-%06d-", f.FindingID)) || !strings.Contains(cd, `.zip"`) {
+		t.Fatalf("single-finding zip export filename not ARTEX-ref based: %q", cd)
+	}
 	archive, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
 	if err != nil {
 		t.Fatal(err)
@@ -492,6 +496,11 @@ func TestFindingTrafficUTF8SegmentsAndInheritedWrites(t *testing.T) {
 		}
 		if !strings.Contains(w.Body.String(), fmt.Sprint(list.Bindings[0].ID)) {
 			t.Fatal("export omitted evidence ID", format)
+		}
+		// A single-finding export is named after its ARTEX reference.
+		ext := map[string]string{"md-single": "md", "json": "json", "csv": "csv"}[format]
+		if cd := w.Header().Get("Content-Disposition"); !strings.Contains(cd, fmt.Sprintf("ARTEX-F-%06d-", f.FindingID)) || !strings.Contains(cd, "."+ext+`"`) {
+			t.Fatalf("export %s filename not ARTEX-ref based: %q", format, cd)
 		}
 	}
 }
