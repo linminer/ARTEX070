@@ -350,14 +350,25 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		// A proven fix also moves the finding into the report workflow when it has
 		// not entered it yet: mark it Submitted. A finding already submitted,
 		// accepted, rejected or marked duplicate keeps that later stage — the
-		// retest never downgrades the report state.
+		// retest never downgrades the report state. This writes report_state
+		// directly (not via setFindingReportStateTx) so the path stays independent
+		// of that helper's signature, and mirrors the new stage into the
+		// originating exploration node exactly as the helper would.
 		var reportState string
 		if err := tx.QueryRow(`SELECT COALESCE(report_state,'none') FROM findings WHERE id=$1`, findingID).Scan(&reportState); err != nil {
 			return err
 		}
 		if reportState == FindingReportNone {
-			if _, _, _, _, err := setFindingReportStateTx(context.Background(), tx, findingID, FindingReportSubmitted); err != nil {
+			var nodeID sql.NullInt64
+			if err := tx.QueryRow(`UPDATE findings SET report_state=$2 WHERE id=$1 RETURNING node_id`, findingID, FindingReportSubmitted).Scan(&nodeID); err != nil {
 				return err
+			}
+			if nodeID.Valid {
+				if _, err := tx.Exec(`UPDATE exploration_nodes
+				SET payload = jsonb_set(payload, '{report_state}', to_jsonb($1::text))
+				WHERE id = $2`, FindingReportSubmitted, nodeID.Int64); err != nil {
+					return err
+				}
 			}
 		}
 	}
