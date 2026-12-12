@@ -627,6 +627,7 @@ export interface FindingStats {
   total: number;
   pending: number;
   submitted: number;
+  fixed: number;
   accepted: number;
   critical: number;
   high: number;
