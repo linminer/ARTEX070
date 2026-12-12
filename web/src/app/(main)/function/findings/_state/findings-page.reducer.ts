@@ -337,8 +337,23 @@ export function findingsPageReducer(state: FindingsPageState, action: FindingsPa
       const restored = withFilters(state, action.filters);
       return { ...restored, view: action.view ?? restored.view, preferencesHydrated: true };
     }
-    case "filterChanged":
-      return withFilters(state, action.patch);
+    case "filterChanged": {
+      let patch = action.patch;
+      // Picking a concrete retest verdict (e.g. "Still vulnerable") clears the
+      // triage / report / verification status filters, so it shows every finding
+      // in that retest state regardless of where it sits in the workflow — a
+      // still-vulnerable finding can be pending, submitted, etc. Severity,
+      // vuln class and task are scoping dimensions, not statuses, so they stay.
+      // An explicit status in the same patch still wins (spread last).
+      if (
+        patch.retestVerdict !== undefined &&
+        patch.retestVerdict !== "all" &&
+        patch.retestVerdict !== state.filters.retestVerdict
+      ) {
+        patch = { status: "all", reportState: "all", verificationStatus: "all", ...patch };
+      }
+      return withFilters(state, patch);
+    }
     case "searchDebounced":
       return withFilters(state, { query: state.filters.search.trim() });
     case "companyChanged":
