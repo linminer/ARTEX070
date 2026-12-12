@@ -13,9 +13,11 @@ import {
   DownloadIcon,
   FileUpIcon,
   InfoIcon,
+  RotateCcwIcon,
   SearchIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
+  WrenchIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -672,7 +674,12 @@ export default function FindingsPage() {
         const r = await api.bulkSetFindingReportState([...selectedIds], next);
         dispatch({ type: "selection/cleared" });
         const label = REPORT_STATE_META[next].label;
-        toast.success(t('Set report stage of {count} findings to "{label}"', { count: r.updated, label }));
+        if (r.updated > 0) {
+          toast.success(t('Set report stage of {count} findings to "{label}"', { count: r.updated, label }));
+        }
+        if (r.blocked > 0) {
+          toast.warning(t("{count} findings were already submitted and left unchanged", { count: r.blocked }));
+        }
         void loadFlat();
         if (view === "asset") void loadAssetTree();
         api
@@ -689,6 +696,58 @@ export default function FindingsPage() {
     },
     [bulkBusy, loadAssetTree, loadFlat, selectedIds, view, company],
   );
+
+  // applyBulkRetest starts a retest for every selected finding that is eligible:
+  // it has a finding id, is not inherited, and is not already being retested.
+  // There is no bulk retest endpoint, so this fans one request out per finding;
+  // each only enqueues a session that then runs asynchronously. Rows selected on
+  // other pages aren't in flat.items, so they can't be checked for inheritance
+  // here and are attempted (the backend is the final arbiter).
+  const applyBulkRetest = React.useCallback(async () => {
+    if (selectedIds.size === 0 || bulkBusy) return;
+    const byId = new Map(
+      flat.items.filter((f) => f.finding_id).map((f) => [f.finding_id as string, f] as const),
+    );
+    const targets = [...selectedIds].filter((id) => {
+      if (activeRetests[id]) return false;
+      const f = byId.get(id);
+      return !f || !f.inherited;
+    });
+    if (targets.length === 0) {
+      toast.info(t("No new retests to start"));
+      return;
+    }
+    dispatch({ type: "request/started", key: "bulkUpdate" });
+    try {
+      const results = await Promise.allSettled(targets.map((id) => api.startFindingRetest(id, "")));
+      retestRefreshVersion.current++;
+      let started = 0;
+      let failed = 0;
+      results.forEach((r, i) => {
+        if (r.status === "rejected") {
+          failed++;
+          return;
+        }
+        const { created, retest } = r.value;
+        if (created) started++;
+        if (retest.conversation_id != null && ["pending", "running"].includes(retest.status)) {
+          const active: ActiveFindingRetest = {
+            id: retest.id,
+            finding_id: targets[i],
+            conversation_id: retest.conversation_id,
+            status: retest.status === "pending" ? "pending" : "running",
+          };
+          dispatch({ type: "retestStarted", retest: active });
+        }
+      });
+      dispatch({ type: "selection/cleared" });
+      if (started > 0) toast.success(t("Started retest for {count} findings", { count: started }));
+      else if (failed === 0) toast.info(t("No new retests to start"));
+      if (failed > 0) toast.error(t("{count} retests failed to start", { count: failed }));
+    } finally {
+      dispatch({ type: "request/finished", key: "bulkUpdate" });
+    }
+  }, [bulkBusy, selectedIds, flat.items, activeRetests]);
 
   // The inline expanded detailed-report cache is keyed by the globally stable row key. report is long-form
   // Markdown the list query doesn't include, so it is fetched once by finding_id on expand; done with empty text = no report yet.
@@ -816,6 +875,7 @@ export default function FindingsPage() {
     { label: t("Total findings"), value: stats.total, icon: BugIcon },
     { label: t("Pending"), value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
     { label: t("Submitted"), value: stats.submitted, tone: "text-amber-500", icon: FileUpIcon },
+    { label: t("Fixed"), value: stats.fixed, tone: "text-emerald-500", icon: WrenchIcon },
     { label: t("Accepted"), value: stats.accepted, tone: "text-emerald-500", icon: CircleCheckIcon },
     { label: t("Critical"), value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
     { label: t("High"), value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
@@ -900,16 +960,23 @@ export default function FindingsPage() {
         </Tabs>
       </div>
       <div className="flex flex-1 flex-col gap-4 md:gap-6">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-8">
+        {/* All stat cards stay on a single row at any width: a 9-column grid whose
+            cells (and their contents) shrink with the browser, rather than wrapping. */}
+        <div className="grid grid-cols-9 gap-2 lg:gap-4">
           {statCards.map((stat) => {
             const StatIcon = stat.icon;
             return (
-              <Card key={stat.label} className="gap-1 py-4">
-                <CardHeader className="px-4">
-                  <CardDescription>{stat.label}</CardDescription>
-                  <CardTitle className={cn("flex items-center gap-2 text-2xl tabular-nums", stat.tone)}>
-                    <StatIcon className="size-5" aria-hidden="true" />
-                    {stat.value}
+              <Card key={stat.label} className="min-w-0 gap-1 py-3 lg:py-4">
+                <CardHeader className="min-w-0 px-2 lg:px-4">
+                  <CardDescription className="truncate text-xs">{stat.label}</CardDescription>
+                  <CardTitle
+                    className={cn(
+                      "flex items-center gap-1 text-lg tabular-nums lg:gap-2 lg:text-2xl",
+                      stat.tone,
+                    )}
+                  >
+                    <StatIcon className="hidden size-4 shrink-0 sm:inline lg:size-5" aria-hidden="true" />
+                    <span className="truncate">{stat.value}</span>
                   </CardTitle>
                 </CardHeader>
               </Card>
@@ -1111,6 +1178,15 @@ export default function FindingsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void applyBulkRetest()}
+                  disabled={bulkBusy}
+                  aria-label={t("Start a retest for the selected findings")}
+                >
+                  <RotateCcwIcon /> {t("Retest selected")}
+                </Button>
               </div>
             )}
             <Button size="sm" variant="outline" onClick={() => dispatch({ type: "exportOpened" })}>

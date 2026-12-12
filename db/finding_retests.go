@@ -74,6 +74,104 @@ func (d *DB) ListActiveFindingRetests(ctx context.Context) ([]ActiveFindingRetes
 	return items, rows.Err()
 }
 
+// RetestListItem is one row of the global Retesting page: a retest joined with
+// the finding it verifies, so the page can render and link without a second call.
+type RetestListItem struct {
+	ID             int64      `json:"id"`
+	FindingID      int64      `json:"finding_id"`
+	ConversationID *int64     `json:"conversation_id"`
+	Status         string     `json:"status"`
+	Verdict        string     `json:"verdict"`
+	CreatedAt      time.Time  `json:"created_at"`
+	FinishedAt     *time.Time `json:"finished_at"`
+	FindingName    string     `json:"finding_name"`
+	VulnClass      string     `json:"vulnclass"`
+	Severity       string     `json:"severity"`
+	FindingStatus  string     `json:"finding_status"`
+	TaskID         *int64     `json:"task_id"`
+}
+
+// RetestScope filters the global retest list by run state.
+type RetestScope string
+
+const (
+	RetestScopeAll    RetestScope = ""
+	RetestScopeActive RetestScope = "active"
+	RetestScopeDone   RetestScope = "done"
+)
+
+// RetestSort names a sortable column of the global retest list.
+type RetestSort string
+
+const (
+	RetestSortStarted  RetestSort = "started" // created_at (default)
+	RetestSortFinding  RetestSort = "finding"
+	RetestSortSeverity RetestSort = "severity"
+	RetestSortRetest   RetestSort = "retest" // run state / verdict
+)
+
+// retestOrderBy maps a whitelisted sort column and direction to a safe ORDER BY
+// clause. Only fixed column expressions and a constant ASC/DESC are interpolated
+// (never request text), so it is injection-free. The retest id is always the
+// final tiebreaker so equal rows keep a stable order across pages.
+func retestOrderBy(sort RetestSort, asc bool) string {
+	dir := "DESC"
+	if asc {
+		dir = "ASC"
+	}
+	switch sort {
+	case RetestSortFinding:
+		return "r.finding_id " + dir + ", r.id " + dir
+	case RetestSortSeverity:
+		return "CASE f.severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END " + dir + ", r.id DESC"
+	case RetestSortRetest:
+		return "r.status " + dir + ", r.verdict " + dir + ", r.id DESC"
+	default: // RetestSortStarted
+		return "r.created_at " + dir + ", r.id " + dir
+	}
+}
+
+// ListFindingRetestsPage returns every retest joined with its finding, paginated,
+// optionally narrowed to active or completed runs and ordered by the given
+// column (defaults to newest-started first).
+func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort RetestSort, asc bool, page, pageSize int) ([]RetestListItem, int, error) {
+	where := ""
+	switch scope {
+	case RetestScopeActive:
+		where = ` WHERE r.status IN ('pending','running')`
+	case RetestScopeDone:
+		where = ` WHERE r.status NOT IN ('pending','running')`
+	}
+	var total int
+	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM finding_retests r`+where).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	if pageSize <= 0 {
+		pageSize = 100
+	}
+	if page < 1 {
+		page = 1
+	}
+	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.created_at, r.finished_at,
+	COALESCE(f.name,''), COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''), f.task_id
+	FROM finding_retests r LEFT JOIN findings f ON f.id = r.finding_id`+where+`
+	ORDER BY `+retestOrderBy(sort, asc)+` LIMIT $1 OFFSET $2`, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	items := []RetestListItem{}
+	for rows.Next() {
+		var it RetestListItem
+		if err := rows.Scan(&it.ID, &it.FindingID, &it.ConversationID, &it.Status, &it.Verdict,
+			&it.CreatedAt, &it.FinishedAt, &it.FindingName, &it.VulnClass, &it.Severity, &it.FindingStatus, &it.TaskID); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, it)
+	}
+	return items, total, rows.Err()
+}
+
 func scanRetest(row interface{ Scan(...any) error }) (*FindingRetest, error) {
 	r := &FindingRetest{}
 	err := row.Scan(&r.ID, &r.FindingID, &r.ConversationID, &r.Status, &r.Verdict, &r.Notes,
@@ -280,6 +378,30 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		// and several tests, beyond the scope of this change.
 		if _, _, _, _, err := SetFindingStatusTx(context.Background(), tx, findingID, FindingFixed); err != nil {
 			return err
+		}
+		// A proven fix also moves the finding into the report workflow when it has
+		// not entered it yet: mark it Submitted. A finding already submitted,
+		// accepted, rejected or marked duplicate keeps that later stage — the
+		// retest never downgrades the report state. This writes report_state
+		// directly (not via setFindingReportStateTx) so the path stays independent
+		// of that helper's signature, and mirrors the new stage into the
+		// originating exploration node exactly as the helper would.
+		var reportState string
+		if err := tx.QueryRow(`SELECT COALESCE(report_state,'none') FROM findings WHERE id=$1`, findingID).Scan(&reportState); err != nil {
+			return err
+		}
+		if reportState == FindingReportNone {
+			var nodeID sql.NullInt64
+			if err := tx.QueryRow(`UPDATE findings SET report_state=$2 WHERE id=$1 RETURNING node_id`, findingID, FindingReportSubmitted).Scan(&nodeID); err != nil {
+				return err
+			}
+			if nodeID.Valid {
+				if _, err := tx.Exec(`UPDATE exploration_nodes
+				SET payload = jsonb_set(payload, '{report_state}', to_jsonb($1::text))
+				WHERE id = $2`, FindingReportSubmitted, nodeID.Int64); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	if finalStatus == "completed" {

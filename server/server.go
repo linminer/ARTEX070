@@ -957,6 +957,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/findings/{id}/deepen", perm.Authenticated, s.deepenFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/retests", perm.Authenticated, s.listFindingRetests)
 	s.handle(mux, "GET /api/exploration/findings/retests/active", perm.Authenticated, s.listActiveFindingRetests)
+	s.handle(mux, "GET /api/exploration/retests", perm.Authenticated, s.listRetests)
 	s.handle(mux, "POST /api/exploration/findings/{id}/retests", perm.Authenticated, s.startFindingRetest)
 	s.handle(mux, "PATCH /api/exploration/findings/{id}", perm.Authenticated, s.patchFinding)
 	s.handle(mux, "POST /api/exploration/findings/bulk-status", perm.Authenticated, s.bulkPatchFindingStatus)
@@ -1041,6 +1042,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/conversations/{id}/messages", perm.Authenticated, s.pgSendConversationMessage)
 	s.handle(mux, "POST /api/conversations/{id}/stop", perm.Authenticated, s.pgStopConversation)
 	s.handle(mux, "GET /api/conversations/{id}/messages/{seq}", perm.Authenticated, s.pgConversationMsgDetail)
+	s.handle(mux, "GET /api/conversations/{id}/retest-finding", perm.Authenticated, s.convRetestFinding)
 	s.handle(mux, "GET /api/conversations/{id}/target-pins", perm.Authenticated, s.convListTargetPins)
 	s.handle(mux, "POST /api/conversations/{id}/target-pins/{pid}/revoke", perm.Authenticated, s.convRevokeTargetPin)
 
@@ -2736,6 +2738,13 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	stamp := now.Format("20060102-150405")
+	// Name a single-finding export after its ARTEX reference, so the downloaded
+	// file is itself traceable to the finding (e.g. ARTEX-F-000007-20060102-150405.md).
+	// A multi-finding export keeps the generic "findings-<stamp>" name.
+	base := "findings-" + stamp
+	if len(fs) == 1 {
+		base = fmt.Sprintf("ARTEX-F-%06d-%s", fs[0].ID, stamp)
+	}
 	setDownload := func(contentType, filename string) {
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
@@ -2743,7 +2752,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 
 	switch format {
 	case "md-single":
-		setDownload("text/markdown; charset=utf-8", "findings-"+stamp+".md")
+		setDownload("text/markdown; charset=utf-8", base+".md")
 		_, _ = w.Write([]byte(report.FindingsMarkdown(fs, now)))
 	case "md-zip":
 		path := filepath.Join(stage, "findings.zip")
@@ -2757,10 +2766,10 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer file.Close()
-		setDownload("application/zip", "findings-"+stamp+".zip")
+		setDownload("application/zip", base+".zip")
 		http.ServeContent(w, r, "findings.zip", now, file)
 	case "csv":
-		setDownload("text/csv; charset=utf-8", "findings-"+stamp+".csv")
+		setDownload("text/csv; charset=utf-8", base+".csv")
 		_, _ = w.Write(report.FindingsCSV(fs))
 	case "json":
 		assets := s.resolveFindingAssets(fs)
@@ -2772,7 +2781,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			}
 			out = append(out, findingFromDB(f, assets))
 		}
-		setDownload("application/json; charset=utf-8", "findings-"+stamp+".json")
+		setDownload("application/json; charset=utf-8", base+".json")
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(out)
@@ -3034,7 +3043,7 @@ func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Requ
 		writeErr(w, 500, err.Error())
 		return
 	}
-	updated, missing := 0, 0
+	updated, missing, blocked := 0, 0, 0
 	for _, res := range results {
 		if res.Changed {
 			updated++
@@ -3042,8 +3051,11 @@ func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Requ
 		if !res.Found {
 			missing++
 		}
+		if res.Blocked {
+			blocked++
+		}
 	}
-	writeJSON(w, 200, map[string]any{"updated": updated, "missing": missing, "results": results})
+	writeJSON(w, 200, map[string]any{"updated": updated, "missing": missing, "blocked": blocked, "results": results})
 }
 
 // deleteFinding removes a finding (findings row + originating exploration node).

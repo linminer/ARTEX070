@@ -567,6 +567,7 @@ export interface Finding {
   confidence_rationale?: string; // why the conclusion holds; optional, omitted when empty
   id: string;
   finding_id?: string; // row id in the standalone findings table, the handle for status updates (may be missing for old in-task nodes)
+  ref_code?: string; // stable human-readable id "ARTEX-F-000123" for downstream linkage (derived from the findings-table id)
   vulnclass: string;
   name?: string; // vulnerability name; display falls back to vulnclass when empty
   severity: Severity;
@@ -626,6 +627,7 @@ export interface FindingStats {
   total: number;
   pending: number;
   submitted: number;
+  fixed: number;
   accepted: number;
   critical: number;
   high: number;
@@ -815,6 +817,32 @@ export interface FindingRetest {
   finished_at: string | null;
 }
 
+// RetestListItem is one row of the global Retesting page: a retest joined with
+// the finding it verifies, with the finding's display reference pre-formatted.
+export interface RetestListItem {
+  id: number;
+  finding_id: number;
+  conversation_id: number | null;
+  status: FindingRetest["status"];
+  verdict: FindingRetest["verdict"];
+  created_at: string;
+  finished_at: string | null;
+  finding_name: string;
+  vulnclass: string;
+  severity: Severity;
+  finding_status: FindingStatus;
+  task_id: number | null;
+  ref_code: string;
+}
+
+// RetestsPage is the server-side paginated response of the global retest list.
+export interface RetestsPage {
+  items: RetestListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export interface Conversation {
   id: number;
   running?: boolean; // live server state, returned with the conversation list
@@ -825,6 +853,13 @@ export interface Conversation {
   pinned_at?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+// The finding a retest conversation targets, used to link back from the chat view.
+export interface RetestFindingLink {
+  finding_id: number;
+  ref_code?: string;
+  name?: string;
 }
 
 // ---- Backend logs (/logs page) ----

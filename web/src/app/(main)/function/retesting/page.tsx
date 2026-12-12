@@ -1,0 +1,418 @@
+"use client";
+
+import * as React from "react";
+
+import Link from "next/link";
+
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCcwIcon } from "lucide-react";
+import { toast } from "sonner";
+
+import { StatusBadge } from "@/components/status-badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TablePagination } from "@/components/table-pagination";
+import { intlLocale, t } from "@/i18n";
+import { api } from "@/lib/api";
+import type { RetestListItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+// Reuse the retest panel's wording so a verdict/status reads the same everywhere.
+const statusLabels: Record<RetestListItem["status"], string> = {
+  pending: t("Waiting to start"),
+  running: t("Retesting"),
+  completed: t("Completed"),
+  failed: t("Retest failed"),
+  stopped: t("Stopped"),
+};
+const verdictLabels: Record<"reproduced" | "fixed" | "inconclusive", string> = {
+  reproduced: t("Still reproducible"),
+  fixed: t("Fixed"),
+  inconclusive: t("Inconclusive"),
+};
+
+type Scope = "all" | "active" | "done";
+type SortField = "started" | "finding" | "severity" | "retest";
+type SortDirection = "asc" | "desc";
+
+function isActive(r: RetestListItem) {
+  return r.status === "pending" || r.status === "running";
+}
+
+// isEligible marks a retest the user can re-run from this page: it has finished
+// but did NOT verify a fix. Fixed (resolved) and in-progress runs are excluded.
+function isEligible(r: RetestListItem) {
+  if (isActive(r)) return false;
+  if (r.status === "completed" && r.verdict === "fixed") return false;
+  return true;
+}
+
+// retestBadge shows the completed verdict when there is one, otherwise the run state.
+function retestBadge(r: RetestListItem) {
+  if (r.status === "completed" && r.verdict) {
+    return (
+      <Badge variant={r.verdict === "reproduced" ? "destructive" : r.verdict === "fixed" ? "default" : "secondary"}>
+        {verdictLabels[r.verdict]}
+      </Badge>
+    );
+  }
+  return <Badge variant={isActive(r) ? "outline" : "secondary"}>{statusLabels[r.status]}</Badge>;
+}
+
+export default function RetestingPage() {
+  const [scope, setScope] = React.useState<Scope>("all");
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(100);
+  const [sort, setSort] = React.useState<SortField>("started");
+  const [dir, setDir] = React.useState<SortDirection>("desc");
+  const [data, setData] = React.useState<{ items: RetestListItem[]; total: number; page: number } | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  // Selection is keyed by finding id so it survives paging/sorting and maps
+  // straight onto the per-finding retest action.
+  const [selected, setSelected] = React.useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = React.useState(false);
+  const [refreshKey, setRefreshKey] = React.useState(0);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [scope, pageSize, sort, dir]);
+
+  // Dropping the scope filter changes which rows are even eligible, so clear a
+  // stale selection rather than carry hidden picks across filters.
+  React.useEffect(() => {
+    setSelected(new Set());
+  }, [scope]);
+
+  React.useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const result = await api.retestsPage({
+          scope: scope === "all" ? undefined : scope,
+          sort,
+          dir,
+          page,
+          pageSize,
+        });
+        if (disposed) return;
+        const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setData({ items: result.items, total: result.total, page: result.page });
+        setError(null);
+      } catch (e) {
+        if (!disposed) setError((e as Error).message);
+      } finally {
+        // Poll so in-progress retests update their verdict without a manual refresh.
+        if (!disposed) timer = setTimeout(() => void load(), 5000);
+      }
+    }
+    void load();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [scope, page, pageSize, sort, dir, refreshKey]);
+
+  const loaded = data?.page === page;
+  const items = React.useMemo(() => (loaded ? data.items : []), [loaded, data]);
+
+  const onSort = React.useCallback(
+    (field: SortField) => {
+      if (field === sort) setDir((d) => (d === "asc" ? "desc" : "asc"));
+      else {
+        setSort(field);
+        setDir("desc");
+      }
+    },
+    [sort],
+  );
+
+  // Eligible finding ids on the current page drive the header "select all" box.
+  const pageEligibleFindingIds = React.useMemo(
+    () => Array.from(new Set(items.filter(isEligible).map((r) => r.finding_id))),
+    [items],
+  );
+  const selectedOnPage = pageEligibleFindingIds.filter((id) => selected.has(id));
+  let headerChecked: boolean | "indeterminate" = false;
+  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length) headerChecked = true;
+  else if (selectedOnPage.length > 0) headerChecked = "indeterminate";
+
+  const toggleOne = React.useCallback((findingId: number, checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(findingId);
+      else next.delete(findingId);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectedPage = React.useCallback(
+    (checked: boolean) => {
+      setSelected((prev) => {
+        const next = new Set(prev);
+        for (const id of pageEligibleFindingIds) {
+          if (checked) next.add(id);
+          else next.delete(id);
+        }
+        return next;
+      });
+    },
+    [pageEligibleFindingIds],
+  );
+
+  // applyBulkRetest fans one retest request out per selected finding (there is no
+  // bulk endpoint); the backend dedupes an already-running retest, so re-selecting
+  // one that is in flight is harmless.
+  const applyBulkRetest = React.useCallback(async () => {
+    if (selected.size === 0 || bulkBusy) return;
+    const targets = [...selected];
+    setBulkBusy(true);
+    try {
+      const results = await Promise.allSettled(targets.map((id) => api.startFindingRetest(String(id), "")));
+      let started = 0;
+      let failed = 0;
+      for (const res of results) {
+        if (res.status === "rejected") {
+          failed++;
+          continue;
+        }
+        if (res.value.created) started++;
+      }
+      setSelected(new Set());
+      setRefreshKey((k) => k + 1);
+      if (started > 0) toast.success(t("Started retest for {count} findings", { count: started }));
+      else if (failed === 0) toast.info(t("No new retests to start"));
+      if (failed > 0) toast.error(t("{count} retests failed to start", { count: failed }));
+    } finally {
+      setBulkBusy(false);
+    }
+  }, [selected, bulkBusy]);
+
+  const scopes: { id: Scope; label: string }[] = [
+    { id: "all", label: t("All") },
+    { id: "active", label: t("In progress") },
+    { id: "done", label: t("Completed") },
+  ];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <RotateCcwIcon className="size-5 text-muted-foreground" />
+        <h1 className="font-semibold text-xl tracking-tight">{t("Retesting")}</h1>
+      </div>
+      <p className="text-muted-foreground text-sm">
+        {t("Every retest across all tasks — follow verification in progress and jump to each finding or session.")}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {scopes.map((s) => (
+          <Button
+            key={s.id}
+            variant={scope === s.id ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={scope === s.id}
+            onClick={() => setScope(s.id)}
+          >
+            {s.label}
+          </Button>
+        ))}
+        {data ? <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span> : null}
+      </div>
+
+      {selected.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
+          <span className="text-muted-foreground text-xs tabular-nums">{t("{count} selected", { count: selected.size })}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void applyBulkRetest()}
+            disabled={bulkBusy}
+            aria-label={t("Start a retest for the selected findings")}
+          >
+            <RotateCcwIcon /> {bulkBusy ? t("Updating…") : t("Retest selected")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={bulkBusy}>
+            {t("Clear selection")}
+          </Button>
+        </div>
+      ) : null}
+
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("Failed to load retests: {error}", { error })}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
+        <div className="min-h-0 flex-1 overflow-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10">
+                  {pageEligibleFindingIds.length > 0 ? (
+                    <Checkbox
+                      checked={headerChecked}
+                      onCheckedChange={(checked) => toggleSelectedPage(checked === true)}
+                      aria-label={t("Select all retests on this page")}
+                    />
+                  ) : null}
+                </TableHead>
+                <SortableHead field="finding" label={t("Finding")} activeField={sort} direction={dir} onSort={onSort} />
+                <SortableHead field="severity" label={t("Severity")} activeField={sort} direction={dir} onSort={onSort} />
+                <SortableHead field="retest" label={t("Retest")} activeField={sort} direction={dir} onSort={onSort} />
+                <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
+                <TableHead className="text-right">{t("Session")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {!loaded && !error
+                ? Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={6}>
+                        <Skeleton className="h-6 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                : null}
+              {items.map((r) => {
+                const eligible = isEligible(r);
+                return (
+                  <TableRow key={r.id} data-state={eligible && selected.has(r.finding_id) ? "selected" : undefined}>
+                    <TableCell>
+                      {eligible ? (
+                        <Checkbox
+                          checked={selected.has(r.finding_id)}
+                          onCheckedChange={(checked) => toggleOne(r.finding_id, checked === true)}
+                          aria-label={t("Select retest {ref}", { ref: r.ref_code })}
+                        />
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="min-w-0 max-w-[28rem]">
+                      <Link
+                        href={`/function/findings/detail?id=${r.finding_id}`}
+                        className="group flex min-w-0 flex-col gap-0.5"
+                        title={t("Open the finding this retest verifies")}
+                      >
+                        <span className="flex items-center gap-1 font-mono text-muted-foreground text-xs">
+                          {r.ref_code}
+                          <ArrowUpRightIcon className="size-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                        </span>
+                        <span className="truncate text-sm group-hover:underline">
+                          {r.finding_name || r.vulnclass || t("Uncategorized")}
+                        </span>
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge domain="severity" value={r.severity} dot />
+                    </TableCell>
+                    <TableCell>{retestBadge(r)}</TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
+                      {new Date(r.created_at).toLocaleString(intlLocale)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {r.conversation_id != null ? (
+                        <Button asChild variant="ghost" size="sm">
+                          <Link href={`/chat?c=${r.conversation_id}`}>{t("View session")}</Link>
+                        </Button>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">{t("Conversation deleted")}</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {loaded && items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6}>
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>{t("No retests yet")}</EmptyTitle>
+                        <EmptyDescription>
+                          {t("Start a retest from a finding to verify whether a fix holds; it will appear here.")}
+                        </EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </div>
+        {data && data.total > 0 ? (
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            total={data.total}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[10, 20, 50, 100]}
+          />
+        ) : null}
+      </Card>
+    </div>
+  );
+}
+
+function sortIcon(active: boolean, direction: SortDirection) {
+  if (!active) {
+    return <ArrowUpDownIcon className="size-3.5 opacity-40 transition-opacity group-hover/sort:opacity-100" />;
+  }
+  if (direction === "asc") return <ArrowUpIcon className="size-3.5" />;
+  return <ArrowDownIcon className="size-3.5" />;
+}
+
+function SortableHead({
+  field,
+  label,
+  activeField,
+  direction,
+  align = "left",
+  className,
+  onSort,
+}: {
+  field: SortField;
+  label: string;
+  activeField: SortField;
+  direction: SortDirection;
+  align?: "left" | "right";
+  className?: string;
+  onSort: (field: SortField) => void;
+}) {
+  const active = activeField === field;
+  let ariaSort: React.AriaAttributes["aria-sort"] = "none";
+  if (active) ariaSort = direction === "asc" ? "ascending" : "descending";
+
+  let actionLabel = t("Sort by {label} descending", { label });
+  if (active) {
+    actionLabel =
+      direction === "asc"
+        ? t("{label} is currently ascending; click to toggle sort direction", { label })
+        : t("{label} is currently descending; click to toggle sort direction", { label });
+  }
+
+  return (
+    <TableHead className={className} aria-sort={ariaSort}>
+      <button
+        type="button"
+        className={cn(
+          "group/sort inline-flex h-full w-full items-center gap-1 outline-none focus-visible:underline",
+          align === "right" && "justify-end",
+        )}
+        aria-label={actionLabel}
+        onClick={() => onSort(field)}
+      >
+        <span>{label}</span>
+        {sortIcon(active, direction)}
+      </button>
+    </TableHead>
+  );
+}

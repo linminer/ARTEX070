@@ -249,6 +249,19 @@ func TestFindingReportState(t *testing.T) {
 		t.Fatalf("bulk report_state=%q", one.ReportState)
 	}
 
+	// Safety guard: a bulk move to "none" must not un-submit a finding already
+	// past "none"; it is kept unchanged and reported as blocked.
+	guard, err := d.SetFindingReportStates(context.Background(), []int64{fid}, FindingReportNone)
+	if err != nil || len(guard) != 1 {
+		t.Fatalf("guard batch: %v %v", guard, err)
+	}
+	if guard[0].Changed || !guard[0].Blocked || guard[0].From != FindingReportAccepted {
+		t.Fatalf("un-submit must be blocked, not applied: %+v", guard[0])
+	}
+	if one, _ = d.GetFinding(fid); one.ReportState != FindingReportAccepted {
+		t.Fatalf("blocked un-submit still changed state to %q", one.ReportState)
+	}
+
 	st, err = d.FindingStats()
 	if err != nil || st.Accepted < 2 {
 		t.Fatalf("stats accepted undercount: %+v err=%v", st, err)
@@ -398,6 +411,11 @@ func TestFindingsPageAndStats(t *testing.T) {
 	matches, searchTotal, err := d.ListFindingsPage(FindingFilter{VulnClass: vc, Query: "%_"}, 1, 20)
 	if err != nil || searchTotal != 1 || len(matches) != 1 || matches[0].ID != ids[1] {
 		t.Fatalf("query wildcards must be literal: matches=%+v total=%d err=%v", matches, searchTotal, err)
+	}
+	// ref_code is searchable: a finding's full ARTEX-F-###### code matches only its own row.
+	ref := FindingRefCode(ids[0])
+	if m, total, rErr := d.ListFindingsPage(FindingFilter{VulnClass: vc, Query: ref}, 1, 20); rErr != nil || total != 1 || len(m) != 1 || m[0].ID != ids[0] {
+		t.Fatalf("ref_code search %q: matches=%d total=%d err=%v, want finding %d", ref, len(m), total, rErr, ids[0])
 	}
 	if miss, err := d.GetFinding(-1); err != nil || miss != nil {
 		t.Fatalf("GetFinding(-1): want nil,nil got %+v,%v", miss, err)

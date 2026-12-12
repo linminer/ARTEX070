@@ -82,6 +82,8 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  RetestFindingLink,
+  RetestsPage,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -947,10 +949,12 @@ export const api = {
       { ids: ids.map(Number), status },
     ),
   bulkSetFindingReportState: (ids: string[], report_state: FindingReportState) =>
-    post<{ updated: number; missing: number; results: { id: number; found: boolean; changed: boolean }[] }>(
-      "/exploration/findings/bulk-report-state",
-      { ids: ids.map(Number), report_state },
-    ),
+    post<{
+      updated: number;
+      missing: number;
+      blocked: number;
+      results: { id: number; found: boolean; changed: boolean; blocked: boolean }[];
+    }>("/exploration/findings/bulk-report-state", { ids: ids.map(Number), report_state }),
   setFindingSeverity: (id: string, severity: Severity) => patch<Finding>(`/exploration/findings/${id}`, { severity }),
   // Save a vulnerability's name/class/severity in one call (inline edit in the findings list); only present fields are sent.
   updateFinding: (
@@ -971,6 +975,20 @@ export const api = {
     ),
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
+  // Global retest list for the Retesting page: every retest across tasks, newest first.
+  retestsPage: (params: {
+    scope?: "active" | "done";
+    sort?: "started" | "finding" | "severity" | "retest";
+    dir?: "asc" | "desc";
+    page: number;
+    pageSize: number;
+  }) => {
+    const p = new URLSearchParams({ page: String(params.page), limit: String(params.pageSize) });
+    if (params.scope) p.set("scope", params.scope);
+    if (params.sort) p.set("sort", params.sort);
+    if (params.dir) p.set("dir", params.dir);
+    return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
+  },
   startFindingRetest: (id: string, notes: string) =>
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,
@@ -1489,6 +1507,9 @@ export const api = {
   },
   conversationMsgDetail: (id: number, seq: number) =>
     get<{ detail: string }>(`/conversations/${id}/messages/${seq}`).then((r) => r.detail ?? ""),
+  // The finding a retest conversation targets; rejects (404) for non-retest conversations.
+  conversationRetestFinding: (id: number) =>
+    get<RetestFindingLink>(`/conversations/${id}/retest-finding`),
   sendConversationMessage: (id: number, message: string, attachments?: ChatAttachment[]) =>
     post<{ status: string }>(`/conversations/${id}/messages`, { message, attachments }),
   stopConversation: (id: number) => post<{ status: string }>(`/conversations/${id}/stop`, {}),

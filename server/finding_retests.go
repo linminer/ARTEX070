@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"slices"
@@ -29,6 +30,50 @@ func (s *Server) listActiveFindingRetests(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 200, map[string]any{"retests": items})
+}
+
+// retestListDTO is a global-retest-list row with the finding's display reference
+// formatted in (ARTEX-F-NNNNNN), computed from the finding id so it does not
+// depend on the stored ref_code column.
+type retestListDTO struct {
+	db.RetestListItem
+	RefCode string `json:"ref_code"`
+}
+
+// listRetests powers the tier-1 Retesting page: every retest across all tasks,
+// optionally narrowed by ?scope=active|done, sorted by ?sort + ?dir (defaults to
+// newest-started first), paginated.
+func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	q := r.URL.Query()
+	page := findingPaginationParam(q.Get("page"), 1, 0)
+	limit := findingPaginationParam(q.Get("limit"), 100, 500)
+	scope := db.RetestScope(q.Get("scope"))
+	switch scope {
+	case db.RetestScopeAll, db.RetestScopeActive, db.RetestScopeDone:
+	default:
+		scope = db.RetestScopeAll
+	}
+	sort := db.RetestSort(q.Get("sort"))
+	switch sort {
+	case db.RetestSortStarted, db.RetestSortFinding, db.RetestSortSeverity, db.RetestSortRetest:
+	default:
+		sort = db.RetestSortStarted
+	}
+	asc := q.Get("dir") == "asc"
+	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, sort, asc, page, limit)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	out := make([]retestListDTO, 0, len(items))
+	for _, it := range items {
+		out = append(out, retestListDTO{RetestListItem: it, RefCode: fmt.Sprintf("ARTEX-F-%06d", it.FindingID)})
+	}
+	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit})
 }
 
 func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +264,7 @@ func (s *Server) seedFindingRetester() error {
 			s.upgradeFindingRetestResultSchema(schema)
 		}
 	}
+	s.upgradeRetesterPrompt()
 	const flag = "finding_retester_seed_v1"
 	tx, err := s.m.pg.Begin()
 	if err != nil {
@@ -286,5 +332,25 @@ func (s *Server) upgradeFindingRetestResultSchema(raw []byte) {
 	if _, err := s.m.pg.Exec(`UPDATE tools SET schema=jsonb_set(schema,ARRAY['properties','negative_control'],$1::jsonb,true),updated_at=now()
 WHERE key='record_finding_retest_result' AND system AND NOT(COALESCE(schema->'properties','{}'::jsonb) ? 'negative_control')`, string(prop)); err != nil {
 		log.Printf("[retest] upgrade record_finding_retest_result.negative_control: %v", err)
+	}
+}
+
+// upgradeRetesterPrompt refreshes the built-in retester instructions on existing
+// installs, replacing a still-default seeded prompt with the current default text.
+// It never touches a prompt an operator has edited: it matches only the system seed
+// (updated_by='system', note='built-in default') whose text is a known earlier
+// default, so a customized prompt — and an already-current one — are both left as is.
+func (s *Server) upgradeRetesterPrompt() {
+	for _, prior := range agent.RetesterPriorDefaults {
+		if prior == agent.RetesterDefaultPrompt {
+			continue
+		}
+		if _, err := s.m.pg.Exec(`UPDATE agent_prompts SET template_text=$1
+WHERE id=(SELECT current_prompt_id FROM agents WHERE key=$2)
+  AND updated_by='system' AND note='built-in default' AND template_text=$3`,
+			agent.RetesterDefaultPrompt, db.FindingRetestAgentKey, prior); err != nil {
+			log.Printf("[retest] upgrade retester prompt: %v", err)
+			return
+		}
 	}
 }

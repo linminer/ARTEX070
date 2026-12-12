@@ -23,7 +23,7 @@ export type Dimension = "project" | "task";
 export type SyncResultData = Awaited<ReturnType<typeof api.ssSync>>;
 
 /** The upstream list endpoints take a fixed page size of 50. */
-export const SYNC_PAGE_SIZE = 50;
+export const SYNC_PAGE_SIZE = 100;
 
 /** What the list shows: dimension and search text. */
 export type SyncBrowse = {

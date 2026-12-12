@@ -21,6 +21,16 @@ import (
 // directly from DTOs at the server layer, not here.
 
 // sortFindingsForExport sorts by severity descending, then by time descending, consistent with the summary report's grouping.
+// findingRef returns the stable human-readable reference code for a finding,
+// falling back to deriving it from the id when the stored column is empty
+// (e.g. a row written before the ref_code column existed).
+func findingRef(f *db.DBFinding) string {
+	if f.RefCode != "" {
+		return f.RefCode
+	}
+	return db.FindingRefCode(f.ID)
+}
+
 func sortFindingsForExport(fs []*db.DBFinding) {
 	sort.SliceStable(fs, func(i, j int) bool {
 		ri, rj := severityRank(fs[i].Severity), severityRank(fs[j].Severity)
@@ -69,6 +79,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 	b.WriteString("## Vulnerability Details\n\n")
 	for i, f := range items {
 		fmt.Fprintf(&b, "### %d. [%s] %s\n\n", i+1, strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
+		fmt.Fprintf(&b, "- **Reference**: %s\n", findingRef(f))
 		if f.VulnClass != "" {
 			fmt.Fprintf(&b, "- **Class**: %s\n", f.VulnClass)
 		}
@@ -98,6 +109,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# [%s] %s\n\n", strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
+	fmt.Fprintf(&b, "- **Reference**: %s\n", findingRef(f))
 	if f.VulnClass != "" {
 		fmt.Fprintf(&b, "- **Class**: %s\n", f.VulnClass)
 	}
@@ -207,9 +219,10 @@ func FindingsCSV(fs []*db.DBFinding) []byte {
 	var buf bytes.Buffer
 	buf.WriteString("\xEF\xBB\xBF") // UTF-8 BOM
 	w := csv.NewWriter(&buf)
-	_ = w.Write([]string{"ID", "Name", "Class", "Severity", "Status", "Report Stage", "Task", "Found At", "Summary", "Traffic Evidence Count", "Traffic Evidence IDs"})
+	_ = w.Write([]string{"Reference", "ID", "Name", "Class", "Severity", "Status", "Report Stage", "Task", "Found At", "Summary", "Traffic Evidence Count", "Traffic Evidence IDs"})
 	for _, f := range items {
 		_ = w.Write([]string{
+			csvCell(findingRef(f)),
 			fmt.Sprintf("%d", f.ID),
 			csvCell(findingTitle(f)),
 			csvCell(f.VulnClass),

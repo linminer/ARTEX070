@@ -66,6 +66,9 @@ function Row({
           <StatusBadge domain="severity" value={f.severity} dot />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex min-w-0 items-center gap-2">
+              {f.ref_code && (
+                <code className="shrink-0 font-mono text-[10px] leading-none text-muted-foreground">{f.ref_code}</code>
+              )}
               <span className="truncate font-medium">{findingLabel(f)}</span>
               {f.inherited && f.source_task_id && (
                 <Badge variant="outline" className="shrink-0">

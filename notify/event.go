@@ -30,10 +30,13 @@ type Snapshot struct {
 // Item is a single vulnerability to be pushed, rendered by channels.
 type Item struct {
 	FindingID int64
-	Name      string
-	VulnClass string
-	Severity  string
-	Summary   string
+	// FindingRef is the stable human-readable id (ARTEX-F-000123), filled by the
+	// server layer; this package never looks it up.
+	FindingRef string
+	Name       string
+	VulnClass  string
+	Severity   string
+	Summary    string
 	// Assets holds the resolved display names of the assets (e.g. domain/IP).
 	// Filled by the server layer — this package never touches the database
 	// and has no way to look up names.

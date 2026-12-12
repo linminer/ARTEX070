@@ -11,7 +11,7 @@ import { isSelectionAction, type SelectionAction, selectionReducer } from "@/lib
 import { mergePatch, setSlice } from "@/lib/reducers/slice";
 import type { Asset, Company } from "@/lib/types";
 
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = 100;
 
 /** A new value, or an updater applied to the current one (the shape of a React state setter argument). */
 export type NumberUpdate = number | ((prev: number) => number);
