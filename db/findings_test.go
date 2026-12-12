@@ -249,6 +249,19 @@ func TestFindingReportState(t *testing.T) {
 		t.Fatalf("bulk report_state=%q", one.ReportState)
 	}
 
+	// Safety guard: a bulk move to "none" must not un-submit a finding already
+	// past "none"; it is kept unchanged and reported as blocked.
+	guard, err := d.SetFindingReportStates(context.Background(), []int64{fid}, FindingReportNone)
+	if err != nil || len(guard) != 1 {
+		t.Fatalf("guard batch: %v %v", guard, err)
+	}
+	if guard[0].Changed || !guard[0].Blocked || guard[0].From != FindingReportAccepted {
+		t.Fatalf("un-submit must be blocked, not applied: %+v", guard[0])
+	}
+	if one, _ = d.GetFinding(fid); one.ReportState != FindingReportAccepted {
+		t.Fatalf("blocked un-submit still changed state to %q", one.ReportState)
+	}
+
 	st, err = d.FindingStats()
 	if err != nil || st.Accepted < 2 {
 		t.Fatalf("stats accepted undercount: %+v err=%v", st, err)

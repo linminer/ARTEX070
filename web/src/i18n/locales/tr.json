@@ -97,6 +97,7 @@
   "{count} requests": "{count} istek",
   "Unapproved scope entries: {count}. Worker egress is deny-by-default, and an unapproved entry grants nothing until an operator approves it.": "Onaylanmamış kapsam kaydı: {count}. Worker çıkışı varsayılan olarak reddedilir ve onaylanmamış bir kayıt, bir operatör onaylayana kadar hiçbir şey tanımaz.",
   "{count} selected": "{count} seçili",
+  "{count} findings were already submitted and left unchanged": "{count} bulgu zaten gönderilmiş, değiştirilmedi",
   "{count} selected request(s) were not decided and stay pending:": "Seçili {count} istek karara bağlanmadı ve beklemede kalıyor:",
   "{count} tasks": "{count} görev",
   "{count} tasks are not yet categorized.": "{count} görev henüz kategorilendirilmedi.",
