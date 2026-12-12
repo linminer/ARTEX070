@@ -2738,6 +2738,13 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	stamp := now.Format("20060102-150405")
+	// Name a single-finding export after its ARTEX reference, so the downloaded
+	// file is itself traceable to the finding (e.g. ARTEX-F-000007-20060102-150405.md).
+	// A multi-finding export keeps the generic "findings-<stamp>" name.
+	base := "findings-" + stamp
+	if len(fs) == 1 {
+		base = fmt.Sprintf("ARTEX-F-%06d-%s", fs[0].ID, stamp)
+	}
 	setDownload := func(contentType, filename string) {
 		w.Header().Set("Content-Type", contentType)
 		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
@@ -2745,7 +2752,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 
 	switch format {
 	case "md-single":
-		setDownload("text/markdown; charset=utf-8", "findings-"+stamp+".md")
+		setDownload("text/markdown; charset=utf-8", base+".md")
 		_, _ = w.Write([]byte(report.FindingsMarkdown(fs, now)))
 	case "md-zip":
 		path := filepath.Join(stage, "findings.zip")
@@ -2759,10 +2766,10 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer file.Close()
-		setDownload("application/zip", "findings-"+stamp+".zip")
+		setDownload("application/zip", base+".zip")
 		http.ServeContent(w, r, "findings.zip", now, file)
 	case "csv":
-		setDownload("text/csv; charset=utf-8", "findings-"+stamp+".csv")
+		setDownload("text/csv; charset=utf-8", base+".csv")
 		_, _ = w.Write(report.FindingsCSV(fs))
 	case "json":
 		assets := s.resolveFindingAssets(fs)
@@ -2774,7 +2781,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 			}
 			out = append(out, findingFromDB(f, assets))
 		}
-		setDownload("application/json; charset=utf-8", "findings-"+stamp+".json")
+		setDownload("application/json; charset=utf-8", base+".json")
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(out)
