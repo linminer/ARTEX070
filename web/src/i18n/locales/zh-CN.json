@@ -1336,6 +1336,7 @@
   "Looking for something more?": "还需要其他功能？",
   "Low": "低危",
   "Low {count}": "低危 {count}",
+  "Fixed {count}": "已修复 {count}",
   "Low and above": "低危及以上",
   "Lowercase letters / digits / hyphens, 1–64 characters": "小写字母 / 数字 / 连字符，1–64 字符",
   "Main Agent": "主智能体",
