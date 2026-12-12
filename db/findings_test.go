@@ -399,6 +399,11 @@ func TestFindingsPageAndStats(t *testing.T) {
 	if err != nil || searchTotal != 1 || len(matches) != 1 || matches[0].ID != ids[1] {
 		t.Fatalf("query wildcards must be literal: matches=%+v total=%d err=%v", matches, searchTotal, err)
 	}
+	// ref_code is searchable: a finding's full ARTEX-F-###### code matches only its own row.
+	ref := FindingRefCode(ids[0])
+	if m, total, rErr := d.ListFindingsPage(FindingFilter{VulnClass: vc, Query: ref}, 1, 20); rErr != nil || total != 1 || len(m) != 1 || m[0].ID != ids[0] {
+		t.Fatalf("ref_code search %q: matches=%d total=%d err=%v, want finding %d", ref, len(m), total, rErr, ids[0])
+	}
 	if miss, err := d.GetFinding(-1); err != nil || miss != nil {
 		t.Fatalf("GetFinding(-1): want nil,nil got %+v,%v", miss, err)
 	}

@@ -567,6 +567,7 @@ export interface Finding {
   confidence_rationale?: string; // why the conclusion holds; optional, omitted when empty
   id: string;
   finding_id?: string; // row id in the standalone findings table, the handle for status updates (may be missing for old in-task nodes)
+  ref_code?: string; // stable human-readable id "ARTEX-F-000123" for downstream linkage (derived from the findings-table id)
   vulnclass: string;
   name?: string; // vulnerability name; display falls back to vulnclass when empty
   severity: Severity;

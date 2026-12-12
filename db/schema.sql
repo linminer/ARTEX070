@@ -1302,6 +1302,12 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS confidence_rationale TEXT NOT NULL
 -- lessons still read status. Server whitelist, no CHECK (same as status).
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report_state TEXT NOT NULL DEFAULT 'none';
 CREATE INDEX IF NOT EXISTS idx_findings_report_state ON findings (report_state, created_at DESC);
+-- Stable human-readable reference code for downstream linkage, e.g. ARTEX-F-000123.
+-- STORED generated column derived from the serial id: auto-backfills existing rows
+-- on ALTER, immutable, one per finding. db.FindingRefCode mirrors it in Go for the
+-- notify/export paths that hold only the numeric id.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS ref_code TEXT GENERATED ALWAYS AS ('ARTEX-F-' || lpad(id::text, 6, '0')) STORED;
+CREATE INDEX IF NOT EXISTS idx_findings_ref_code ON findings (ref_code);
 
 CREATE TABLE IF NOT EXISTS traffic_evidence_snapshots (
     id TEXT PRIMARY KEY,

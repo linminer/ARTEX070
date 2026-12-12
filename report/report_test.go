@@ -279,6 +279,7 @@ func TestFindingsExportsCarryQuality(t *testing.T) {
 		"single finding": SingleFindingMarkdown(f, time.Unix(0, 0)),
 	} {
 		for _, want := range []string{
+			"- **Reference**: ARTEX-F-000007",
 			"- **Finding record**: #7",
 			"- **PoE level**: 2",
 			"- **Verification**: Unverified",
@@ -340,19 +341,23 @@ func TestFindingsCSVNeutralizesFormulas(t *testing.T) {
 		t.Fatalf("rows=%d, want header+1", len(records))
 	}
 	row := records[1]
+	// Column order: Reference, ID, Name, Class, Severity, Status, Report Stage, Task, Found At, Summary, ...
+	if row[0] != "ARTEX-F-000007" {
+		t.Errorf("reference col = %q, want %q", row[0], "ARTEX-F-000007")
+	}
 	want := map[int]string{
-		1: `'=HYPERLINK("http://evil.example/x","x")`,
-		2: `'+cmd`,
-		6: `'@SUM(1+1)`,
-		8: `'-2+3`,
+		2: `'=HYPERLINK("http://evil.example/x","x")`,
+		3: `'+cmd`,
+		7: `'@SUM(1+1)`,
+		9: `'-2+3`,
 	}
 	for i, prefix := range want {
 		if row[i] != prefix {
 			t.Errorf("col %d = %q, want %q", i, row[i], prefix)
 		}
 	}
-	if strings.HasPrefix(row[3], "'") {
-		t.Errorf("plain severity %q should not be prefixed", row[3])
+	if strings.HasPrefix(row[4], "'") {
+		t.Errorf("plain severity %q should not be prefixed", row[4])
 	}
 }
 

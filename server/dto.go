@@ -365,6 +365,7 @@ type FindingDTO struct {
 
 	ID          string `json:"id"`
 	FindingID   string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	RefCode     string `json:"ref_code,omitempty"`   // stable human-readable id "ARTEX-F-000123" for downstream linkage
 	VulnClass   string `json:"vulnclass"`
 	Name        string `json:"name,omitempty"` // vulnerability name; the frontend falls back to displaying vulnclass when empty
 	Severity    string `json:"severity"`       // critical | high | medium | low
@@ -470,6 +471,7 @@ func findingDTOsForOwner(taskID, description string, in []*db.Node, meta map[int
 		d.TaskDescription = description
 		if m, ok := meta[n.ID]; ok {
 			d.FindingID = i64s(m.ID)
+			d.RefCode = m.RefCode
 			d.Status = m.Status
 			d.TrafficCount = m.TrafficCount
 			d.Assets = findingAssetDTOs(m.AssetIDs, assets)
@@ -505,6 +507,7 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 	d := FindingDTO{
 		ID:           i64s(f.ID),
 		FindingID:    i64s(f.ID),
+		RefCode:      f.RefCode,
 		TrafficCount: f.TrafficCount, EvidenceVersion: f.EvidenceVersion, ReportEvidenceVersion: f.ReportEvidenceVersion,
 		ReportStale: f.Report != "" && f.EvidenceVersion != f.ReportEvidenceVersion, TrafficBindings: f.TrafficBindings,
 		PoELevel: f.PoELevel, VerificationStatus: f.VerificationStatus, VerificationNote: f.VerificationNote,
