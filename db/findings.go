@@ -875,11 +875,13 @@ func (d *DB) SetFindingReportState(id int64, state string) (int64, error) {
 }
 
 // FindingReportStateBatchResult is one id's outcome in a bulk report-stage update.
+// Blocked is set when the safety guard refused the change (see setFindingReportStateTx).
 type FindingReportStateBatchResult struct {
 	ID      int64  `json:"id"`
 	From    string `json:"from,omitempty"`
 	Found   bool   `json:"found"`
 	Changed bool   `json:"changed"`
+	Blocked bool   `json:"blocked,omitempty"`
 }
 
 // SetFindingReportStates updates several findings to the same report stage in
@@ -890,11 +892,11 @@ func (d *DB) SetFindingReportStates(ctx context.Context, ids []int64, state stri
 	out := make([]FindingReportStateBatchResult, 0, len(ids))
 	err := d.WithEvidenceTx(ctx, func(tx *sql.Tx) error {
 		for _, id := range ids {
-			from, found, changed, err := setFindingReportStateTx(ctx, tx, id, state)
+			from, found, changed, blocked, err := setFindingReportStateTx(ctx, tx, id, state)
 			if err != nil {
 				return err
 			}
-			out = append(out, FindingReportStateBatchResult{ID: id, From: from, Found: found, Changed: changed})
+			out = append(out, FindingReportStateBatchResult{ID: id, From: from, Found: found, Changed: changed, Blocked: blocked})
 		}
 		return nil
 	})
@@ -904,31 +906,39 @@ func (d *DB) SetFindingReportStates(ctx context.Context, ids []int64, state stri
 	return out, nil
 }
 
-func setFindingReportStateTx(ctx context.Context, tx *sql.Tx, id int64, state string) (from string, found bool, changed bool, err error) {
+// setFindingReportStateTx moves one finding to state. blocked is set (and no
+// write happens) when the safety guard refuses the change: a bulk "Set report
+// stage" to "none" that would un-submit a finding already submitted (or further)
+// is almost always an accidental select-all, so the finding keeps its stage and
+// the caller reports it as blocked rather than silently discarding the stage.
+func setFindingReportStateTx(ctx context.Context, tx *sql.Tx, id int64, state string) (from string, found bool, changed bool, blocked bool, err error) {
 	var nodeID sql.NullInt64
 	scanErr := tx.QueryRowContext(ctx, `SELECT COALESCE(report_state,'none'), node_id
 FROM findings WHERE id=$1 FOR UPDATE`, id).Scan(&from, &nodeID)
 	if scanErr == sql.ErrNoRows {
-		return "", false, false, nil
+		return "", false, false, false, nil
 	}
 	if scanErr != nil {
-		return "", false, false, scanErr
+		return "", false, false, false, scanErr
 	}
 	found = true
 	if from == state {
-		return from, true, false, nil
+		return from, true, false, false, nil
+	}
+	if state == FindingReportNone && from != FindingReportNone {
+		return from, true, false, true, nil
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE findings SET report_state=$2 WHERE id=$1`, id, state); err != nil {
-		return from, true, false, err
+		return from, true, false, false, err
 	}
 	if nodeID.Valid {
 		if _, err := tx.ExecContext(ctx, `UPDATE exploration_nodes
 			SET payload = jsonb_set(payload, '{report_state}', to_jsonb($1::text))
 			WHERE id = $2`, state, nodeID.Int64); err != nil {
-			return from, true, false, err
+			return from, true, false, false, err
 		}
 	}
-	return from, true, true, nil
+	return from, true, true, false, nil
 }
 
 // SetFindingReportByNodeID sets the Markdown report on the standalone finding row

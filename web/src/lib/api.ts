@@ -947,10 +947,12 @@ export const api = {
       { ids: ids.map(Number), status },
     ),
   bulkSetFindingReportState: (ids: string[], report_state: FindingReportState) =>
-    post<{ updated: number; missing: number; results: { id: number; found: boolean; changed: boolean }[] }>(
-      "/exploration/findings/bulk-report-state",
-      { ids: ids.map(Number), report_state },
-    ),
+    post<{
+      updated: number;
+      missing: number;
+      blocked: number;
+      results: { id: number; found: boolean; changed: boolean; blocked: boolean }[];
+    }>("/exploration/findings/bulk-report-state", { ids: ids.map(Number), report_state }),
   setFindingSeverity: (id: string, severity: Severity) => patch<Finding>(`/exploration/findings/${id}`, { severity }),
   // Save a vulnerability's name/class/severity in one call (inline edit in the findings list); only present fields are sent.
   updateFinding: (

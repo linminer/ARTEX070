@@ -3034,7 +3034,7 @@ func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Requ
 		writeErr(w, 500, err.Error())
 		return
 	}
-	updated, missing := 0, 0
+	updated, missing, blocked := 0, 0, 0
 	for _, res := range results {
 		if res.Changed {
 			updated++
@@ -3042,8 +3042,11 @@ func (s *Server) bulkPatchFindingReportState(w http.ResponseWriter, r *http.Requ
 		if !res.Found {
 			missing++
 		}
+		if res.Blocked {
+			blocked++
+		}
 	}
-	writeJSON(w, 200, map[string]any{"updated": updated, "missing": missing, "results": results})
+	writeJSON(w, 200, map[string]any{"updated": updated, "missing": missing, "blocked": blocked, "results": results})
 }
 
 // deleteFinding removes a finding (findings row + originating exploration node).
