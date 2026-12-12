@@ -137,6 +137,37 @@ test("typing in the search box does not reset; the debounced query does", () => 
   assert.equal(debounced.pagination.page, 1);
 });
 
+test("picking a retest verdict clears the status filters but keeps severity scoping", () => {
+  // Narrow by the three status-type filters, plus a severity scope.
+  const narrowed = reduce([
+    { type: "filterChanged", patch: { status: "pending" } },
+    { type: "filterChanged", patch: { reportState: "submitted" } },
+    { type: "filterChanged", patch: { verificationStatus: "unverified" } },
+    { type: "filterChanged", patch: { severity: "high" } },
+  ]);
+  // Selecting "Still vulnerable" clears the status-type filters so every finding
+  // in that retest state shows, but keeps severity (a scoping dimension).
+  const s = findingsPageReducer(narrowed, { type: "filterChanged", patch: { retestVerdict: "reproduced" } });
+  assert.equal(s.filters.retestVerdict, "reproduced");
+  assert.equal(s.filters.status, "all");
+  assert.equal(s.filters.reportState, "all");
+  assert.equal(s.filters.verificationStatus, "all");
+  assert.equal(s.filters.severity, "high");
+
+  // Clearing the verdict back to "all" must NOT wipe a status the user then sets.
+  const withStatus = findingsPageReducer(s, { type: "filterChanged", patch: { status: "fixed" } });
+  const cleared = findingsPageReducer(withStatus, { type: "filterChanged", patch: { retestVerdict: "all" } });
+  assert.equal(cleared.filters.status, "fixed");
+
+  // An explicit status in the same patch wins over the auto-clear.
+  const explicit = reduce([
+    { type: "filterChanged", patch: { status: "pending" } },
+    { type: "filterChanged", patch: { retestVerdict: "fixed", status: "submitted" } },
+  ]);
+  assert.equal(explicit.filters.status, "submitted");
+  assert.equal(explicit.filters.reportState, "all");
+});
+
 test("a company switch resets the views; the same company keeps the state", () => {
   const s = reduce([...browsed({})]);
   assert.equal(reduce([{ type: "companyChanged", company: undefined }], s), s);
