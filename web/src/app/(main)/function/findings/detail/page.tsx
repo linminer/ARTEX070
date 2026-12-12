@@ -5,7 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
-import { ArrowLeftIcon, ArrowUpRightIcon, ShieldAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, RotateCcwIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/copy-button";
@@ -71,6 +71,9 @@ function FindingDetailInner() {
   const contextTaskId = searchParams.get("context_task") ?? "";
   const [finding, setFinding] = React.useState<Finding | null>(null);
   const [loaded, setLoaded] = React.useState(false);
+  // Conversation id of a running/pending retest for this finding, surfaced by the
+  // retest panel so the header can offer a prominent jump back to that session.
+  const [retestConvId, setRetestConvId] = React.useState<number | null>(null);
   const [tab, setTab] = useQueryState("tab", "overview", ["overview", "lineage"]);
 
   const load = React.useCallback(() => {
@@ -180,6 +183,13 @@ function FindingDetailInner() {
           {finding.inherited && finding.source_task_id && (
             <Badge variant="outline">{t("Source task #{id} · read-only", { id: finding.source_task_id })}</Badge>
           )}
+          {retestConvId != null && (
+            <Button asChild variant="outline" size="sm" className="ml-auto h-7">
+              <Link href={`/chat?c=${retestConvId}`} title={t("View the running retest session")}>
+                <RotateCcwIcon /> {t("Retesting")}
+              </Link>
+            </Button>
+          )}
         </div>
         <TabsList>
           <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
@@ -202,7 +212,13 @@ function FindingDetailInner() {
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.summary || t("(no digest)")}</p>
                 </CardContent>
               </Card>
-              <FindingRetestPanel key={id} findingId={id} readOnly={finding.inherited} onCompleted={load} />
+              <FindingRetestPanel
+                key={id}
+                findingId={id}
+                readOnly={finding.inherited}
+                onCompleted={load}
+                onActiveRetest={setRetestConvId}
+              />
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">{t("Evidence / PoC")}</CardTitle>
