@@ -2960,5 +2960,7 @@
   "Retest result": "Kết quả kiểm thử lại",
   "Any retest result": "Mọi kết quả kiểm thử lại",
   "Still vulnerable": "Vẫn còn lỗ hổng",
-  "Fixed (retested)": "Đã khắc phục (đã kiểm thử lại)"
+  "Fixed (retested)": "Đã khắc phục (đã kiểm thử lại)",
+  "Any category": "Mọi danh mục",
+  "Exfiltration": "Rò rỉ dữ liệu"
 }

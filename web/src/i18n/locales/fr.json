@@ -2960,5 +2960,7 @@
   "Retest result": "Résultat du nouveau test",
   "Any retest result": "Tout résultat de nouveau test",
   "Still vulnerable": "Toujours vulnérable",
-  "Fixed (retested)": "Corrigé (nouveau test)"
+  "Fixed (retested)": "Corrigé (nouveau test)",
+  "Any category": "Toutes les catégories",
+  "Exfiltration": "Exfiltration"
 }

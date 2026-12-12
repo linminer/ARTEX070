@@ -363,17 +363,18 @@ type FindingDTO struct {
 	Counterevidence       string                     `json:"counterevidence,omitempty"`      // what was tested and did not work; optional
 	ConfidenceRationale   string                     `json:"confidence_rationale,omitempty"` // why the conclusion holds; optional
 
-	ID          string `json:"id"`
-	FindingID   string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
-	RefCode     string `json:"ref_code,omitempty"`   // stable human-readable id "ARTEX-F-000123" for downstream linkage
-	VulnClass   string `json:"vulnclass"`
-	Name        string `json:"name,omitempty"` // vulnerability name; the frontend falls back to displaying vulnclass when empty
-	Severity    string `json:"severity"`       // critical | high | medium | low
-	Status      string `json:"status"`         // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
-	ReportState string `json:"report_state"`   // none | submitted | accepted | rejected | duplicate; workflow stage, not a triage verdict
-	Summary     string `json:"summary"`
-	Evidence    string `json:"evidence"`
-	Report      string `json:"report,omitempty"` // detailed report (Markdown); returned only by the detail endpoint, empty in lists
+	ID           string `json:"id"`
+	FindingID    string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	RefCode      string `json:"ref_code,omitempty"`   // stable human-readable id "ARTEX-F-000123" for downstream linkage
+	VulnClass    string `json:"vulnclass"`
+	Name         string `json:"name,omitempty"`         // vulnerability name; the frontend falls back to displaying vulnclass when empty
+	Exfiltration bool   `json:"exfiltration,omitempty"` // true = recognised as a data-exfiltration issue (from vulnclass/name); drives the category badge+filter
+	Severity     string `json:"severity"`               // critical | high | medium | low
+	Status       string `json:"status"`                 // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
+	ReportState  string `json:"report_state"`           // none | submitted | accepted | rejected | duplicate; workflow stage, not a triage verdict
+	Summary      string `json:"summary"`
+	Evidence     string `json:"evidence"`
+	Report       string `json:"report,omitempty"` // detailed report (Markdown); returned only by the detail endpoint, empty in lists
 
 	IntentID        string            `json:"intent_id,omitempty"`
 	ParamID         string            `json:"param_id,omitempty"`
@@ -437,14 +438,15 @@ func findingDTO(n *db.Node) FindingDTO {
 	var p findingPayload
 	_ = json.Unmarshal(n.Payload, &p)
 	d := FindingDTO{
-		ID:        i64s(n.ID),
-		VulnClass: p.VulnClass,
-		Name:      p.Name,
-		Severity:  p.Severity,
-		Status:    db.FindingPending,
-		Summary:   p.Summary,
-		Evidence:  rawString(p.Evidence),
-		TS:        rfc3339(n.CreatedAt),
+		ID:           i64s(n.ID),
+		VulnClass:    p.VulnClass,
+		Name:         p.Name,
+		Exfiltration: db.IsExfiltrationFinding(p.VulnClass, p.Name),
+		Severity:     p.Severity,
+		Status:       db.FindingPending,
+		Summary:      p.Summary,
+		Evidence:     rawString(p.Evidence),
+		TS:           rfc3339(n.CreatedAt),
 	}
 	if n.SourceTaskID > 0 {
 		d.SourceTaskID = i64s(n.SourceTaskID)
@@ -512,15 +514,16 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		ReportStale: f.Report != "" && f.EvidenceVersion != f.ReportEvidenceVersion, TrafficBindings: f.TrafficBindings,
 		PoELevel: f.PoELevel, VerificationStatus: f.VerificationStatus, VerificationNote: f.VerificationNote,
 		Counterevidence: f.Counterevidence, ConfidenceRationale: f.ConfidenceRationale,
-		VulnClass:   f.VulnClass,
-		Name:        f.Name,
-		Severity:    f.Severity,
-		Status:      status,
-		ReportState: reportState,
-		Summary:     f.Summary,
-		Evidence:    f.Evidence,
-		Report:      f.Report,
-		TS:          rfc3339(f.CreatedAt),
+		VulnClass:    f.VulnClass,
+		Name:         f.Name,
+		Exfiltration: db.IsExfiltrationFinding(f.VulnClass, f.Name),
+		Severity:     f.Severity,
+		Status:       status,
+		ReportState:  reportState,
+		Summary:      f.Summary,
+		Evidence:     f.Evidence,
+		Report:       f.Report,
+		TS:           rfc3339(f.CreatedAt),
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {

@@ -98,6 +98,8 @@ export type FindingsFilters = {
   verificationStatus: "all" | VerificationStatus;
   /** Latest completed retest outcome: "reproduced" = still vulnerable, "fixed". */
   retestVerdict: "all" | RetestVerdict;
+  /** Recognised category filter; currently only "exfiltration". */
+  category: "all" | "exfiltration";
   vulnclass: string;
   task: string;
   sort: FindingSort;
@@ -246,6 +248,7 @@ export function createInitialFindingsPageState(): FindingsPageState {
       reportState: "all",
       verificationStatus: "all",
       retestVerdict: "all",
+      category: "all",
       vulnclass: "all",
       task: "all",
       sort: "severity",
@@ -281,6 +284,7 @@ const RESULT_FILTERS: (keyof FindingsFilters)[] = [
   "reportState",
   "verificationStatus",
   "retestVerdict",
+  "category",
   "vulnclass",
   "task",
   "sort",

@@ -263,6 +263,7 @@ function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSea
   if (q.reportState && q.reportState !== "all") p.set("report_state", q.reportState);
   if (q.verificationStatus && q.verificationStatus !== "all") p.set("verification_status", q.verificationStatus);
   if (q.retestVerdict && q.retestVerdict !== "all") p.set("retest_verdict", q.retestVerdict);
+  if (q.category && q.category !== "all") p.set("category", q.category);
   if (q.vulnclass && q.vulnclass !== "all") p.set("vulnclass", q.vulnclass);
   if (q.task && q.task !== "all") p.set("task_id", q.task);
   if (q.query?.trim()) p.set("q", q.query.trim());
@@ -1509,8 +1510,7 @@ export const api = {
   conversationMsgDetail: (id: number, seq: number) =>
     get<{ detail: string }>(`/conversations/${id}/messages/${seq}`).then((r) => r.detail ?? ""),
   // The finding a retest conversation targets; rejects (404) for non-retest conversations.
-  conversationRetestFinding: (id: number) =>
-    get<RetestFindingLink>(`/conversations/${id}/retest-finding`),
+  conversationRetestFinding: (id: number) => get<RetestFindingLink>(`/conversations/${id}/retest-finding`),
   sendConversationMessage: (id: number, message: string, attachments?: ChatAttachment[]) =>
     post<{ status: string }>(`/conversations/${id}/messages`, { message, attachments }),
   stopConversation: (id: number) => post<{ status: string }>(`/conversations/${id}/stop`, {}),

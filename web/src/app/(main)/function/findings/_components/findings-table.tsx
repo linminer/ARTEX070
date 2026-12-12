@@ -268,7 +268,9 @@ export function FindingsTable({
                 <TableCell className="max-w-md">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     {f.ref_code && (
-                      <code className="w-fit font-mono text-[10px] leading-none text-muted-foreground">{f.ref_code}</code>
+                      <code className="w-fit font-mono text-[10px] leading-none text-muted-foreground">
+                        {f.ref_code}
+                      </code>
                     )}
                     {f.finding_id ? (
                       <Link
@@ -284,6 +286,11 @@ export function FindingsTable({
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
                     <div className="flex flex-wrap items-center gap-1">
+                      {f.exfiltration && (
+                        <Badge variant="outline" className="border-rose-500/40 text-rose-600">
+                          {t("Exfiltration")}
+                        </Badge>
+                      )}
                       <Badge variant="outline">{t("Traffic evidence: {count}", { count: f.traffic_count ?? 0 })}</Badge>
                       <VerificationBadge finding={f} />
                     </div>
