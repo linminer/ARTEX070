@@ -281,6 +281,19 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 		if _, _, _, _, err := SetFindingStatusTx(context.Background(), tx, findingID, FindingFixed); err != nil {
 			return err
 		}
+		// A proven fix also moves the finding into the report workflow when it has
+		// not entered it yet: mark it Submitted. A finding already submitted,
+		// accepted, rejected or marked duplicate keeps that later stage — the
+		// retest never downgrades the report state.
+		var reportState string
+		if err := tx.QueryRow(`SELECT COALESCE(report_state,'none') FROM findings WHERE id=$1`, findingID).Scan(&reportState); err != nil {
+			return err
+		}
+		if reportState == FindingReportNone {
+			if _, _, _, err := setFindingReportStateTx(context.Background(), tx, findingID, FindingReportSubmitted); err != nil {
+				return err
+			}
+		}
 	}
 	if finalStatus == "completed" {
 		if err := syncLessonsForFindingTx(context.Background(), tx, findingID); err != nil {

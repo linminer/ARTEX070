@@ -60,6 +60,32 @@ func TestRetestFixedVerifiesAndKeepsFixedStatus(t *testing.T) {
 	if f.Status != FindingFixed {
 		t.Fatalf("human status after fixed retest = %q, want %q", f.Status, FindingFixed)
 	}
+	// A proven fix also moves a not-yet-reported finding into the report workflow.
+	if rs := reportStateOf(t, d, fid); rs != FindingReportSubmitted {
+		t.Fatalf("report state after fixed retest = %q, want %q", rs, FindingReportSubmitted)
+	}
+}
+
+func reportStateOf(t *testing.T, d *DB, fid int64) string {
+	t.Helper()
+	var rs string
+	if err := d.QueryRow(`SELECT COALESCE(report_state,'none') FROM findings WHERE id=$1`, fid).Scan(&rs); err != nil {
+		t.Fatal(err)
+	}
+	return rs
+}
+
+// A fixed retest promotes a not-yet-reported finding to Submitted, but must never
+// pull a finding that already reached a later report stage back down.
+func TestRetestFixedDoesNotDowngradeReportState(t *testing.T) {
+	d, fid := retestDB(t)
+	if _, err := d.SetFindingReportState(fid, FindingReportAccepted); err != nil {
+		t.Fatal(err)
+	}
+	runRetest(t, d, fid, "fixed", "fix confirmed, control still works", "completed")
+	if rs := reportStateOf(t, d, fid); rs != FindingReportAccepted {
+		t.Fatalf("report state after fixed retest on an accepted finding = %q, want %q", rs, FindingReportAccepted)
+	}
 }
 
 func TestRetestInconclusiveDoesNotDowngradeVerified(t *testing.T) {
