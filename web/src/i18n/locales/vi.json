@@ -1068,6 +1068,7 @@
   "Fingerprints": "Dấu vân tay",
   "First time using ARTEX? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)": "Lần đầu dùng ARTEX? Nhập token thiết lập từ log máy chủ, rồi đặt mật khẩu đăng nhập cho tài khoản (ít nhất 12 ký tự)",
   "Fixed": "Đã sửa",
+  "Fixed / Resolved": "Đã sửa / Đã xử lý",
   "Fixed {value}": "Cố định {value}",
   "Fixed 3s": "Cố định 3s",
   "Flags are not constrained: {pattern} also covers {command}.": "Các flag không bị giới hạn: {pattern} cũng bao phủ {command}.",

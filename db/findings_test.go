@@ -357,11 +357,37 @@ func TestFindingsPageAndStats(t *testing.T) {
 	if st.Critical < 1 {
 		t.Fatalf("stats critical undercount: %+v", st)
 	}
-	if st.Total < 6 || st.High < 3 || st.Low < 2 || st.Pending < 2 {
+	// Severity tiles count OPEN findings only (status not fixed/resolved). Of the 6
+	// seeded rows only the critical and one high are open; the 2 resolved high and 2
+	// resolved low drop out of their severity counts and into Resolved instead.
+	if st.Total < 6 || st.High < 1 || st.Pending < 2 {
 		t.Fatalf("stats undercount: %+v", st)
+	}
+	if st.Resolved < 4 {
+		t.Fatalf("stats resolved undercount (want >=4 from seed): %+v", st)
 	}
 	if !slices.Contains(st.VulnClasses, vc) {
 		t.Fatalf("stats vulnclasses missing %q", vc)
+	}
+
+	// Closing a finding out must move it from its severity tile to Resolved 1:1.
+	// ids[3] is the still-open ("pending") high from the seed.
+	before, err := d.FindingStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SetFindingStatus(ids[3], FindingResolved); err != nil {
+		t.Fatal(err)
+	}
+	after, err := d.FindingStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.High != before.High-1 {
+		t.Fatalf("resolving an open high must drop High by 1: before=%d after=%d", before.High, after.High)
+	}
+	if after.Resolved != before.Resolved+1 {
+		t.Fatalf("resolving must raise Resolved by 1: before=%d after=%d", before.Resolved, after.Resolved)
 	}
 
 	// GetFinding: single-row fetch round-trips id/name/severity.

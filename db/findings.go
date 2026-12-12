@@ -199,9 +199,9 @@ type FindingFilter struct {
 	// findings column — it reads the latest completed row in finding_retests.
 	RetestVerdict string
 	VulnClass     string
-	TaskID             string // task id (in string form; empty/invalid = do not filter by task)
-	Query              string // fuzzy search keyword over name/class/summary/evidence/report body/ref code
-	Sort               string // "severity" | "time"
+	TaskID        string // task id (in string form; empty/invalid = do not filter by task)
+	Query         string // fuzzy search keyword over name/class/summary/evidence/report body/ref code
+	Sort          string // "severity" | "time"
 	// AssetScope is a node key of the asset tree (a:<id> / c:<id> / r:<domain> /
 	// __none__); selecting a node means selecting its whole subtree.
 	// Empty = do not filter by asset.
@@ -658,11 +658,14 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 // cards and vuln-class filter — computed server-side so it stays exact
 // regardless of pagination.
 type FindingStats struct {
-	Total       int                 `json:"total"`
-	Pending     int                 `json:"pending"`
-	Submitted   int                 `json:"submitted"`
-	Fixed       int                 `json:"fixed"` // findings a retest verified as fixed (status='fixed')
-	Accepted    int                 `json:"accepted"`
+	Total     int `json:"total"`
+	Pending   int `json:"pending"`
+	Submitted int `json:"submitted"`
+	Fixed     int `json:"fixed"`    // triaged fixed (status='fixed'), e.g. a retest verified the fix
+	Accepted  int `json:"accepted"` // report_state='accepted' (retained for the archive snapshot/report path; not a stat tile)
+	Resolved  int `json:"resolved"` // triaged resolved/closed out (status='resolved'), e.g. after exporting findings to the teams
+	// Severity counts are OPEN findings only: status not in (fixed, resolved).
+	// So closing a finding out (fixed or resolved) decrements its severity tile 1:1.
 	Critical    int                 `json:"critical"`
 	High        int                 `json:"high"`
 	Medium      int                 `json:"medium"`
@@ -710,10 +713,11 @@ func (d *DB) FindingStatsForCompany(company string) (*FindingStats, error) {
 		COUNT(*) FILTER (WHERE f.report_state = 'submitted'),
 		COUNT(*) FILTER (WHERE f.status = 'fixed'),
 		COUNT(*) FILTER (WHERE f.report_state = 'accepted'),
-		COUNT(*) FILTER (WHERE f.severity = 'critical'),
-		COUNT(*) FILTER (WHERE f.severity = 'high'),
-		COUNT(*) FILTER (WHERE f.severity = 'medium'),
-		COUNT(*) FILTER (WHERE f.severity = 'low')`+from+where, args...).Scan(&st.Total, &st.Pending, &st.Submitted, &st.Fixed, &st.Accepted, &st.Critical, &st.High, &st.Medium, &st.Low)
+		COUNT(*) FILTER (WHERE f.status = 'resolved'),
+		COUNT(*) FILTER (WHERE f.severity = 'critical' AND f.status NOT IN ('fixed','resolved')),
+		COUNT(*) FILTER (WHERE f.severity = 'high' AND f.status NOT IN ('fixed','resolved')),
+		COUNT(*) FILTER (WHERE f.severity = 'medium' AND f.status NOT IN ('fixed','resolved')),
+		COUNT(*) FILTER (WHERE f.severity = 'low' AND f.status NOT IN ('fixed','resolved'))`+from+where, args...).Scan(&st.Total, &st.Pending, &st.Submitted, &st.Fixed, &st.Accepted, &st.Resolved, &st.Critical, &st.High, &st.Medium, &st.Low)
 	if err != nil {
 		return nil, err
 	}
@@ -771,6 +775,7 @@ func (d *DB) FindingStatsForCompany(company string) (*FindingStats, error) {
 		st.Submitted += cold.Submitted
 		st.Fixed += cold.Fixed
 		st.Accepted += cold.Accepted
+		st.Resolved += cold.Resolved
 		st.Critical += cold.Critical
 		st.High += cold.High
 		st.Medium += cold.Medium

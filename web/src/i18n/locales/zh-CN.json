@@ -1068,6 +1068,7 @@
   "Fingerprints": "指纹",
   "First time using ARTEX? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)": "首次使用 ARTEX？请输入服务器日志中的初始化令牌，然后设置账号登录密码（至少 12 个字符）",
   "Fixed": "已修复",
+  "Fixed / Resolved": "已修复 / 已解决",
   "Fixed {value}": "固定值 {value}",
   "Fixed 3s": "固定 3s",
   "Flags are not constrained: {pattern} also covers {command}.": "不限制选项参数：{pattern} 也会覆盖 {command}。",

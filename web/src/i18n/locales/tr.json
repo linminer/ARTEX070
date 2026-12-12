@@ -1068,6 +1068,7 @@
   "Fingerprints": "Parmak izleri",
   "First time using ARTEX? Enter the setup token from the server log, then set a login password for the account (at least 12 characters)": "ARTEX'i ilk kez mi kullanıyorsunuz? Sunucu günlüğündeki kurulum token'ını girin, ardından hesap için bir giriş parolası belirleyin (en az 12 karakter)",
   "Fixed": "Düzeltildi",
+  "Fixed / Resolved": "Düzeltildi / Çözüldü",
   "Fixed {value}": "Sabit {value}",
   "Fixed 3s": "Sabit 3 sn",
   "Flags are not constrained: {pattern} also covers {command}.": "Bayraklar kısıtlanmaz: {pattern}, {command} komutunu da kapsar.",
