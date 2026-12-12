@@ -17,7 +17,7 @@ import {
 import { mergePatch, setSlice } from "@/lib/reducers/slice";
 import type { Asset, NewAssetType } from "@/lib/types";
 
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = 100;
 
 export type AssetsFilters = {
   /** Asset type tab. */

@@ -1312,7 +1312,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
             total={total}
             onPageChange={(next) => dispatch({ type: "pagination/pageChanged", page: next })}
             onPageSizeChange={(size) => dispatch({ type: "pagination/sizeChanged", size })}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={[10, 20, 50, 100]}
           />
         ) : null}
       </section>

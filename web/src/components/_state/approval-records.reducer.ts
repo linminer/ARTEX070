@@ -18,7 +18,7 @@ import { isSelectionAction, type SelectionAction, selectionReducer } from "@/lib
 import { mergePatch, setSlice } from "@/lib/reducers/slice";
 import type { InterceptApprovalFilter, InterceptApprovalRow, InterceptPending } from "@/lib/types";
 
-export const DEFAULT_PAGE_SIZE = 20;
+export const DEFAULT_PAGE_SIZE = 100;
 
 export type ApprovalDecision = "allowed" | "denied";
 export type BatchFailure = { id: number; error: string };

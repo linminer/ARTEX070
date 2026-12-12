@@ -8,7 +8,7 @@ import {
 import { setSlice } from "@/lib/reducers/slice";
 import type { FindingsPage } from "@/lib/types";
 
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 100;
 
 export type RetestsList = {
   /** Last loaded page; may belong to a different page number while the next one loads. */
