@@ -539,6 +539,29 @@ func (s *Server) runConversation(c *db.Conversation, msg, busyKey string, userMe
 	}()
 }
 
+// runRetestConversation dispatches a retest turn like runConversation, but first
+// acquires a slot from retestSem so a bulk "Retest selected" does not launch every
+// retest's LLM turn at once and trip the provider's concurrent-request limit (429).
+// A queued retest keeps its 'pending' row until a slot frees; a stop or shutdown
+// while it waits is sealed by runConversationTurn's own ctx check.
+func (s *Server) runRetestConversation(c *db.Conversation, msg, busyKey string) {
+	ctx, cancel := s.conversationRunContext(c.ID, busyKey)
+	s.conversationWG.Add(1)
+	go func() {
+		defer s.conversationWG.Done()
+		if s.retestSem != nil {
+			select {
+			case s.retestSem <- struct{}{}:
+				defer func() { <-s.retestSem }()
+			case <-ctx.Done():
+				// Cancelled/shut down before a slot freed: fall through so the turn
+				// seals the pending retest instead of leaking it as 'pending'.
+			}
+		}
+		s.runConversationTurn(ctx, cancel, c, msg, busyKey)
+	}()
+}
+
 // runConversationSync runs ONE agent turn on a conversation and BLOCKS until the
 // run ends (clearing busyKey). runConversation wraps it in a goroutine for the
 // fire-and-forget chat path; the P3 trigger queue calls it directly so it can wait

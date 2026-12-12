@@ -177,7 +177,22 @@ export default function RetestingPage() {
     const targets = [...selected];
     setBulkBusy(true);
     try {
-      const results = await Promise.allSettled(targets.map((id) => api.startFindingRetest(String(id), "")));
+      // Fire with bounded concurrency so a large selection doesn't hit the server
+      // (and the LLM provider) in one burst; the server caps retest runs too.
+      const CONCURRENCY = 4;
+      type RetestResult = Awaited<ReturnType<typeof api.startFindingRetest>>;
+      const results: PromiseSettledResult<RetestResult>[] = new Array(targets.length);
+      let next = 0;
+      const worker = async () => {
+        for (let i = next++; i < targets.length; i = next++) {
+          try {
+            results[i] = { status: "fulfilled", value: await api.startFindingRetest(String(targets[i]), "") };
+          } catch (reason) {
+            results[i] = { status: "rejected", reason };
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
       let started = 0;
       let failed = 0;
       for (const res of results) {
