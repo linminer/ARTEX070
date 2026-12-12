@@ -13,6 +13,7 @@ import {
   DownloadIcon,
   FileUpIcon,
   InfoIcon,
+  RotateCcwIcon,
   SearchIcon,
   ShieldAlertIcon,
   TriangleAlertIcon,
@@ -690,6 +691,58 @@ export default function FindingsPage() {
     [bulkBusy, loadAssetTree, loadFlat, selectedIds, view, company],
   );
 
+  // applyBulkRetest starts a retest for every selected finding that is eligible:
+  // it has a finding id, is not inherited, and is not already being retested.
+  // There is no bulk retest endpoint, so this fans one request out per finding;
+  // each only enqueues a session that then runs asynchronously. Rows selected on
+  // other pages aren't in flat.items, so they can't be checked for inheritance
+  // here and are attempted (the backend is the final arbiter).
+  const applyBulkRetest = React.useCallback(async () => {
+    if (selectedIds.size === 0 || bulkBusy) return;
+    const byId = new Map(
+      flat.items.filter((f) => f.finding_id).map((f) => [f.finding_id as string, f] as const),
+    );
+    const targets = [...selectedIds].filter((id) => {
+      if (activeRetests[id]) return false;
+      const f = byId.get(id);
+      return !f || !f.inherited;
+    });
+    if (targets.length === 0) {
+      toast.info(t("No new retests to start"));
+      return;
+    }
+    dispatch({ type: "request/started", key: "bulkUpdate" });
+    try {
+      const results = await Promise.allSettled(targets.map((id) => api.startFindingRetest(id, "")));
+      retestRefreshVersion.current++;
+      let started = 0;
+      let failed = 0;
+      results.forEach((r, i) => {
+        if (r.status === "rejected") {
+          failed++;
+          return;
+        }
+        const { created, retest } = r.value;
+        if (created) started++;
+        if (retest.conversation_id != null && ["pending", "running"].includes(retest.status)) {
+          const active: ActiveFindingRetest = {
+            id: retest.id,
+            finding_id: targets[i],
+            conversation_id: retest.conversation_id,
+            status: retest.status === "pending" ? "pending" : "running",
+          };
+          dispatch({ type: "retestStarted", retest: active });
+        }
+      });
+      dispatch({ type: "selection/cleared" });
+      if (started > 0) toast.success(t("Started retest for {count} findings", { count: started }));
+      else if (failed === 0) toast.info(t("No new retests to start"));
+      if (failed > 0) toast.error(t("{count} retests failed to start", { count: failed }));
+    } finally {
+      dispatch({ type: "request/finished", key: "bulkUpdate" });
+    }
+  }, [bulkBusy, selectedIds, flat.items, activeRetests]);
+
   // The inline expanded detailed-report cache is keyed by the globally stable row key. report is long-form
   // Markdown the list query doesn't include, so it is fetched once by finding_id on expand; done with empty text = no report yet.
   // Inline editable buffer: the expanded row's name/category/severity, initialized from the row on expand and cleared on collapse.
@@ -1111,6 +1164,15 @@ export default function FindingsPage() {
                     ))}
                   </SelectContent>
                 </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void applyBulkRetest()}
+                  disabled={bulkBusy}
+                  aria-label={t("Start a retest for the selected findings")}
+                >
+                  <RotateCcwIcon /> {t("Retest selected")}
+                </Button>
               </div>
             )}
             <Button size="sm" variant="outline" onClick={() => dispatch({ type: "exportOpened" })}>
