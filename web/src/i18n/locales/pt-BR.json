@@ -97,6 +97,7 @@
   "{count} requests": "{count} solicitações",
   "Unapproved scope entries: {count}. Worker egress is deny-by-default, and an unapproved entry grants nothing until an operator approves it.": "Entradas de escopo não aprovadas: {count}. A saída do worker é negada por padrão, e uma entrada não aprovada não concede nada até que um operador a aprove.",
   "{count} selected": "{count} selecionados",
+  "{count} findings were already submitted and left unchanged": "{count} achados já enviados foram mantidos inalterados",
   "{count} selected request(s) were not decided and stay pending:": "{count} solicitação(ões) selecionada(s) não foi(ram) decidida(s) e permanece(m) pendente(s):",
   "{count} tasks": "{count} tarefas",
   "{count} tasks are not yet categorized.": "{count} tarefas ainda não estão categorizadas.",

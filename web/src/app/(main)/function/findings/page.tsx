@@ -672,7 +672,12 @@ export default function FindingsPage() {
         const r = await api.bulkSetFindingReportState([...selectedIds], next);
         dispatch({ type: "selection/cleared" });
         const label = REPORT_STATE_META[next].label;
-        toast.success(t('Set report stage of {count} findings to "{label}"', { count: r.updated, label }));
+        if (r.updated > 0) {
+          toast.success(t('Set report stage of {count} findings to "{label}"', { count: r.updated, label }));
+        }
+        if (r.blocked > 0) {
+          toast.warning(t("{count} findings were already submitted and left unchanged", { count: r.blocked }));
+        }
         void loadFlat();
         if (view === "asset") void loadAssetTree();
         api

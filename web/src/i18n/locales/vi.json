@@ -97,6 +97,7 @@
   "{count} requests": "{count} yêu cầu",
   "Unapproved scope entries: {count}. Worker egress is deny-by-default, and an unapproved entry grants nothing until an operator approves it.": "Mục phạm vi chưa được phê duyệt: {count}. Lối ra của worker bị từ chối theo mặc định và một mục chưa được phê duyệt không cấp quyền gì cho đến khi người vận hành phê duyệt nó.",
   "{count} selected": "Đã chọn {count} mục",
+  "{count} findings were already submitted and left unchanged": "{count} phát hiện đã nộp được giữ nguyên",
   "{count} selected request(s) were not decided and stay pending:": "{count} yêu cầu đã chọn chưa được quyết định và vẫn đang chờ:",
   "{count} tasks": "{count} tác vụ",
   "{count} tasks are not yet categorized.": "Còn {count} tác vụ chưa được phân loại.",
