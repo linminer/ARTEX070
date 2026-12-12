@@ -98,6 +98,11 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# [%s] %s\n\n", strings.ToUpper(nz(f.Severity, "info")), findingTitle(f))
+	ref := f.RefCode
+	if ref == "" {
+		ref = db.FindingRefCode(f.ID)
+	}
+	fmt.Fprintf(&b, "- **Reference**: %s\n", ref)
 	if f.VulnClass != "" {
 		fmt.Fprintf(&b, "- **Class**: %s\n", f.VulnClass)
 	}

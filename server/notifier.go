@@ -502,6 +502,7 @@ func (n *Notifier) itemFor(ctx context.Context, snap notify.Snapshot, baseURL st
 	}
 	item := notify.Item{
 		FindingID:  snap.FindingID,
+		FindingRef: db.FindingRefCode(snap.FindingID),
 		Name:       snap.Name,
 		VulnClass:  snap.VulnClass,
 		Severity:   snap.Severity,

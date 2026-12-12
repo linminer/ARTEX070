@@ -267,6 +267,9 @@ export function FindingsTable({
                 </TableCell>
                 <TableCell className="max-w-md">
                   <div className="flex min-w-0 flex-col gap-0.5">
+                    {f.ref_code && (
+                      <code className="w-fit font-mono text-[10px] leading-none text-muted-foreground">{f.ref_code}</code>
+                    )}
                     {f.finding_id ? (
                       <Link
                         href={`/function/findings/detail?id=${f.finding_id}`}
