@@ -2955,5 +2955,9 @@
   "Mode": "模式",
   "Operating mode unavailable": "操作模式不可用",
   "Failed to load the operating mode: {error}": "加载操作模式失败：{error}",
-  "Showing the last successfully loaded operating mode.": "正在显示上次成功加载的操作模式。"
+  "Showing the last successfully loaded operating mode.": "正在显示上次成功加载的操作模式。",
+  "Retest result": "复测结果",
+  "Any retest result": "任意复测结果",
+  "Still vulnerable": "仍可利用",
+  "Fixed (retested)": "已修复（已复测）"
 }

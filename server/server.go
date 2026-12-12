@@ -2618,6 +2618,18 @@ func normFilter(v string) string {
 	return v
 }
 
+// normRetestVerdict constrains the retest-outcome filter to the two verdicts a
+// completed retest can prove on a finding ("reproduced" = still vulnerable,
+// "fixed"). Anything else (incl. "all", "inconclusive", blank) means no filter.
+func normRetestVerdict(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "reproduced", "fixed":
+		return strings.ToLower(strings.TrimSpace(v))
+	default:
+		return ""
+	}
+}
+
 // resolveFindingAssets loads every asset anchored by the given findings, keyed by
 // id, so each finding DTO can render its assets' labels.
 func (s *Server) resolveFindingAssets(fs []*db.DBFinding) map[int64]*db.Asset {

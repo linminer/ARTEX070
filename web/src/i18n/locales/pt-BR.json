@@ -2955,5 +2955,9 @@
   "Mode": "Modo",
   "Operating mode unavailable": "Modo de operação indisponível",
   "Failed to load the operating mode: {error}": "Falha ao carregar o modo de operação: {error}",
-  "Showing the last successfully loaded operating mode.": "Exibindo o último modo de operação carregado com sucesso."
+  "Showing the last successfully loaded operating mode.": "Exibindo o último modo de operação carregado com sucesso.",
+  "Retest result": "Resultado do reteste",
+  "Any retest result": "Qualquer resultado de reteste",
+  "Still vulnerable": "Ainda vulnerável",
+  "Fixed (retested)": "Corrigido (retestado)"
 }

@@ -548,6 +548,10 @@ export type VerificationStatus = "verified" | "unverified" | "blocked" | "not_as
 // Report stage after triage: a finding can be confirmed and submitted at the same time.
 export type FindingReportState = "none" | "submitted" | "accepted" | "rejected" | "duplicate";
 
+// Retest outcome used to filter findings by their most recent completed retest:
+// "reproduced" = tested and still vulnerable, "fixed" = tested and fixed.
+export type RetestVerdict = "reproduced" | "fixed";
+
 // FindingAsset is an asset bound to a vulnerability (label pre-rendered by the backend).
 export interface FindingAsset {
   id: string;
@@ -654,6 +658,8 @@ export interface FindingQuery {
   status?: "all" | FindingStatus;
   reportState?: "all" | FindingReportState;
   verificationStatus?: "all" | VerificationStatus;
+  // latest completed retest outcome; "all"/empty = no retest filter
+  retestVerdict?: "all" | RetestVerdict;
   vulnclass?: string;
   task?: string; // task id; "all"/empty = no task filter
   query?: string;
