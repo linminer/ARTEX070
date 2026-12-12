@@ -2113,6 +2113,8 @@
   "Select all on this page in this group": "Bu gruptaki bu sayfanın tümünü seç",
   "Select all pending approvals on this page": "Bu sayfadaki tüm bekleyen onayları seç",
   "Select all tasks on this page": "Bu sayfadaki tüm görevleri seç",
+  "Select all retests on this page": "Bu sayfadaki tüm yeniden testleri seç",
+  "Select retest {ref}": "{ref} yeniden testini seç",
   "Select an agent…": "Bir ajan seçin…",
   "Select an LLM profile": "Bir LLM profili seçin",
   "Select approval #{id}": "#{id} onayını seç",

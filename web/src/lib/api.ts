@@ -976,9 +976,17 @@ export const api = {
   activeFindingRetests: () =>
     get<{ retests: ActiveFindingRetest[] }>("/exploration/findings/retests/active").then((r) => arr(r.retests)),
   // Global retest list for the Retesting page: every retest across tasks, newest first.
-  retestsPage: (params: { scope?: "active" | "done"; page: number; pageSize: number }) => {
+  retestsPage: (params: {
+    scope?: "active" | "done";
+    sort?: "started" | "finding" | "severity" | "retest";
+    dir?: "asc" | "desc";
+    page: number;
+    pageSize: number;
+  }) => {
     const p = new URLSearchParams({ page: String(params.page), limit: String(params.pageSize) });
     if (params.scope) p.set("scope", params.scope);
+    if (params.sort) p.set("sort", params.sort);
+    if (params.dir) p.set("dir", params.dir);
     return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
   },
   startFindingRetest: (id: string, notes: string) =>

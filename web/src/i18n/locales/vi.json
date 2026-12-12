@@ -2113,6 +2113,8 @@
   "Select all on this page in this group": "Chọn tất cả trên trang này trong nhóm này",
   "Select all pending approvals on this page": "Chọn mọi phê duyệt đang chờ trên trang này",
   "Select all tasks on this page": "Chọn mọi tác vụ trên trang này",
+  "Select all retests on this page": "Chọn tất cả lần kiểm thử lại trên trang này",
+  "Select retest {ref}": "Chọn lần kiểm thử lại {ref}",
   "Select an agent…": "Chọn một agent…",
   "Select an LLM profile": "Chọn một hồ sơ LLM",
   "Select approval #{id}": "Chọn phê duyệt #{id}",

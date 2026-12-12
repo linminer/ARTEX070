@@ -100,9 +100,41 @@ const (
 	RetestScopeDone   RetestScope = "done"
 )
 
-// ListFindingRetestsPage returns every retest (newest first) joined with its
-// finding, paginated, optionally narrowed to active or completed runs.
-func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, page, pageSize int) ([]RetestListItem, int, error) {
+// RetestSort names a sortable column of the global retest list.
+type RetestSort string
+
+const (
+	RetestSortStarted  RetestSort = "started" // created_at (default)
+	RetestSortFinding  RetestSort = "finding"
+	RetestSortSeverity RetestSort = "severity"
+	RetestSortRetest   RetestSort = "retest" // run state / verdict
+)
+
+// retestOrderBy maps a whitelisted sort column and direction to a safe ORDER BY
+// clause. Only fixed column expressions and a constant ASC/DESC are interpolated
+// (never request text), so it is injection-free. The retest id is always the
+// final tiebreaker so equal rows keep a stable order across pages.
+func retestOrderBy(sort RetestSort, asc bool) string {
+	dir := "DESC"
+	if asc {
+		dir = "ASC"
+	}
+	switch sort {
+	case RetestSortFinding:
+		return "r.finding_id " + dir + ", r.id " + dir
+	case RetestSortSeverity:
+		return "CASE f.severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END " + dir + ", r.id DESC"
+	case RetestSortRetest:
+		return "r.status " + dir + ", r.verdict " + dir + ", r.id DESC"
+	default: // RetestSortStarted
+		return "r.created_at " + dir + ", r.id " + dir
+	}
+}
+
+// ListFindingRetestsPage returns every retest joined with its finding, paginated,
+// optionally narrowed to active or completed runs and ordered by the given
+// column (defaults to newest-started first).
+func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort RetestSort, asc bool, page, pageSize int) ([]RetestListItem, int, error) {
 	where := ""
 	switch scope {
 	case RetestScopeActive:
@@ -123,7 +155,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, page
 	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.created_at, r.finished_at,
 	COALESCE(f.name,''), COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''), f.task_id
 	FROM finding_retests r LEFT JOIN findings f ON f.id = r.finding_id`+where+`
-	ORDER BY r.id DESC LIMIT $1 OFFSET $2`, pageSize, (page-1)*pageSize)
+	ORDER BY `+retestOrderBy(sort, asc)+` LIMIT $1 OFFSET $2`, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, 0, err
 	}

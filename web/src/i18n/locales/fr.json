@@ -2113,6 +2113,8 @@
   "Select all on this page in this group": "Tout sélectionner sur cette page dans ce groupe",
   "Select all pending approvals on this page": "Sélectionner toutes les approbations en attente sur cette page",
   "Select all tasks on this page": "Sélectionner toutes les tâches de cette page",
+  "Select all retests on this page": "Sélectionner tous les retests de cette page",
+  "Select retest {ref}": "Sélectionner le retest {ref}",
   "Select an agent…": "Sélectionner un agent…",
   "Select an LLM profile": "Sélectionner un profil LLM",
   "Select approval #{id}": "Sélectionner l'approbation #{id}",

@@ -41,7 +41,8 @@ type retestListDTO struct {
 }
 
 // listRetests powers the tier-1 Retesting page: every retest across all tasks,
-// newest first, optionally narrowed by ?scope=active|done, paginated.
+// optionally narrowed by ?scope=active|done, sorted by ?sort + ?dir (defaults to
+// newest-started first), paginated.
 func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -56,7 +57,14 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	default:
 		scope = db.RetestScopeAll
 	}
-	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, page, limit)
+	sort := db.RetestSort(q.Get("sort"))
+	switch sort {
+	case db.RetestSortStarted, db.RetestSortFinding, db.RetestSortSeverity, db.RetestSortRetest:
+	default:
+		sort = db.RetestSortStarted
+	}
+	asc := q.Get("dir") == "asc"
+	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, sort, asc, page, limit)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return

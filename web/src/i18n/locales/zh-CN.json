@@ -2113,6 +2113,8 @@
   "Select all on this page in this group": "选择本组当前页全部",
   "Select all pending approvals on this page": "选择本页全部待审批请求",
   "Select all tasks on this page": "选择本页全部任务",
+  "Select all retests on this page": "选择本页全部复测",
+  "Select retest {ref}": "选择复测 {ref}",
   "Select an agent…": "选择 Agent…",
   "Select an LLM profile": "选择 LLM 配置",
   "Select approval #{id}": "选择审批 #{id}",
