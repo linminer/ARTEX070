@@ -221,6 +221,80 @@ func TestResizableSemPauseIdempotentAndCancel(t *testing.T) {
 	}
 }
 
+// A freed slot goes to the highest-severity waiter, even one that queued later.
+func TestResizableSemPriorityAdmitsHighestFirst(t *testing.T) {
+	s := newResizableSem(1)
+	if !s.acquire(context.Background()) {
+		t.Fatal("initial acquire should take the only slot")
+	}
+	order := make(chan string, 2)
+	start := func(label string, sev int) {
+		go func() {
+			if s.acquirePriority(context.Background(), sev) {
+				order <- label
+			}
+		}()
+	}
+	start("low", severityRank("low"))
+	time.Sleep(30 * time.Millisecond) // ensure the low-severity waiter enqueues first
+	start("critical", severityRank("critical"))
+	time.Sleep(30 * time.Millisecond) // ...then the critical one, later in arrival order
+
+	s.release() // one slot frees: critical must jump the queue despite arriving last
+	if got := <-order; got != "critical" {
+		t.Fatalf("first admitted = %q, want critical (higher severity jumps the queue)", got)
+	}
+	s.release()
+	if got := <-order; got != "low" {
+		t.Fatalf("second admitted = %q, want low", got)
+	}
+}
+
+// Waiters of equal severity are admitted in arrival order (FIFO tie-break).
+func TestResizableSemPriorityFIFOWithinSeverity(t *testing.T) {
+	s := newResizableSem(1)
+	if !s.acquire(context.Background()) {
+		t.Fatal("initial acquire should take the only slot")
+	}
+	order := make(chan string, 2)
+	start := func(label string) {
+		go func() {
+			if s.acquirePriority(context.Background(), severityRank("high")) {
+				order <- label
+			}
+		}()
+	}
+	start("first")
+	time.Sleep(30 * time.Millisecond)
+	start("second")
+	time.Sleep(30 * time.Millisecond)
+
+	s.release()
+	if got := <-order; got != "first" {
+		t.Fatalf("equal severity should admit FIFO; got %q first, want first", got)
+	}
+	s.release()
+	if got := <-order; got != "second" {
+		t.Fatalf("got %q second, want second", got)
+	}
+}
+
+func TestSeverityRank(t *testing.T) {
+	cases := map[string]int{
+		"critical": 4, "high": 3, "medium": 2, "low": 1,
+		"":  0, "info": 0, "unknown": 0,
+		"CRITICAL": 4, " High ": 3, // case- and space-insensitive
+	}
+	for in, want := range cases {
+		if got := severityRank(in); got != want {
+			t.Errorf("severityRank(%q) = %d, want %d", in, got, want)
+		}
+	}
+	if severityRank("critical") <= severityRank("high") || severityRank("low") <= severityRank("") {
+		t.Fatal("severity ranks must be strictly ordered critical > high > medium > low > none")
+	}
+}
+
 func TestResizableSemClampsToBounds(t *testing.T) {
 	s := newResizableSem(10_000) // clamped to the ceiling at construction
 	if got := s.currentLimit(); got != maxRetestConcurrency {
