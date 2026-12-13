@@ -846,12 +846,22 @@ export interface RetestListItem {
   ref_code: string;
 }
 
+// RetestQueue is the live state of the retest concurrency gate, for the
+// Retesting page's queue controls.
+export interface RetestQueue {
+  paused: boolean;
+  pending: number; // retests waiting for a slot
+  running: number; // retests mid-run
+  limit: number; // current concurrency limit
+}
+
 // RetestsPage is the server-side paginated response of the global retest list.
 export interface RetestsPage {
   items: RetestListItem[];
   total: number;
   page: number;
   page_size: number;
+  queue: RetestQueue;
 }
 
 export interface Conversation {
