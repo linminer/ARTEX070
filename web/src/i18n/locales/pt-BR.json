@@ -1189,6 +1189,8 @@
   "includes status changes": "inclui alterações de status",
   "includes thinking": "inclui raciocínio",
   "Inconclusive": "Inconclusivo",
+  "Result": "Resultado",
+  "{label} retests — click to show or hide": "Retestes {label} — clique para mostrar ou ocultar",
   "Incorrect username or password": "Usuário ou senha incorretos",
   "info": "informação",
   "Inherited": "Herdado",

@@ -64,7 +64,13 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 		sort = db.RetestSortStarted
 	}
 	asc := q.Get("dir") == "asc"
-	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, sort, asc, page, limit)
+	// Completed retests of these verdicts are hidden (comma-separated:
+	// reproduced,fixed,inconclusive). Unknown values are ignored by the DB layer.
+	var hideVerdicts []string
+	if hv := strings.TrimSpace(q.Get("hide_verdicts")); hv != "" {
+		hideVerdicts = strings.Split(hv, ",")
+	}
+	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, sort, asc, hideVerdicts, page, limit)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return

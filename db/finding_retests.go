@@ -134,16 +134,52 @@ func retestOrderBy(sort RetestSort, asc bool) string {
 	}
 }
 
+// retestVerdicts is the whitelist of completed-retest verdicts the Retesting page
+// can filter on. A completed retest always carries one of these.
+var retestVerdicts = []string{"reproduced", "fixed", "inconclusive"}
+
+// sanitizeHideVerdicts keeps only recognized verdicts, de-duplicated, so the
+// values are safe to inline into SQL (see ListFindingRetestsPage).
+func sanitizeHideVerdicts(in []string) []string {
+	out := []string{}
+	for _, want := range retestVerdicts { // iterate the whitelist so output is always a known constant
+		for _, v := range in {
+			if strings.TrimSpace(v) == want {
+				out = append(out, want)
+				break
+			}
+		}
+	}
+	return out
+}
+
 // ListFindingRetestsPage returns every retest joined with its finding, paginated,
-// optionally narrowed to active or completed runs and ordered by the given
-// column (defaults to newest-started first).
-func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort RetestSort, asc bool, page, pageSize int) ([]RetestListItem, int, error) {
+// optionally narrowed to active or completed runs, with completed retests of the
+// given verdicts hidden, ordered by the given column (defaults newest-started).
+func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort RetestSort, asc bool, hideVerdicts []string, page, pageSize int) ([]RetestListItem, int, error) {
 	where := ""
 	switch scope {
 	case RetestScopeActive:
 		where = ` WHERE r.status IN ('pending','running')`
 	case RetestScopeDone:
 		where = ` WHERE r.status NOT IN ('pending','running')`
+	}
+	// Hide completed retests whose verdict was deselected on the page. Completed
+	// retests always carry a verdict, so this never touches pending/running/
+	// failed/stopped rows. The values are whitelisted constants (see
+	// sanitizeHideVerdicts), so inlining them is injection-safe, matching how
+	// retestOrderBy builds SQL from whitelisted inputs.
+	if hide := sanitizeHideVerdicts(hideVerdicts); len(hide) > 0 {
+		quoted := make([]string, len(hide))
+		for i, v := range hide {
+			quoted[i] = "'" + v + "'"
+		}
+		cond := `NOT (r.status = 'completed' AND r.verdict IN (` + strings.Join(quoted, ",") + `))`
+		if where == "" {
+			where = " WHERE " + cond
+		} else {
+			where += " AND " + cond
+		}
 	}
 	var total int
 	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM finding_retests r`+where).Scan(&total); err != nil {

@@ -1189,6 +1189,8 @@
   "includes status changes": "gồm thay đổi trạng thái",
   "includes thinking": "gồm thinking",
   "Inconclusive": "Chưa kết luận được",
+  "Result": "Kết quả",
+  "{label} retests — click to show or hide": "Kiểm thử lại {label} — nhấp để hiện hoặc ẩn",
   "Incorrect username or password": "Tên người dùng hoặc mật khẩu không đúng",
   "info": "thông tin",
   "Inherited": "Kế thừa",

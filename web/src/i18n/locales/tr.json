@@ -1189,6 +1189,8 @@
   "includes status changes": "durum değişikliklerini içerir",
   "includes thinking": "düşünme içerir",
   "Inconclusive": "Sonuçsuz",
+  "Result": "Sonuç",
+  "{label} retests — click to show or hide": "{label} yeniden testleri — göstermek veya gizlemek için tıklayın",
   "Incorrect username or password": "Kullanıcı adı veya parola hatalı",
   "info": "bilgi",
   "Inherited": "Devralındı",

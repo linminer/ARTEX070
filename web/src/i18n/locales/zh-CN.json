@@ -1189,6 +1189,8 @@
   "includes status changes": "含状态变更",
   "includes thinking": "含推理",
   "Inconclusive": "无法确认",
+  "Result": "结果",
+  "{label} retests — click to show or hide": "{label} 复测 — 点击显示或隐藏",
   "Incorrect username or password": "用户名或密码错误",
   "info": "信息",
   "Inherited": "继承",
