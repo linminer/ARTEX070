@@ -4,10 +4,11 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCcwIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCcwIcon, ZapIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,10 +17,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TablePagination } from "@/components/table-pagination";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { RetestListItem } from "@/lib/types";
+import type { RetestListItem, RetestMetrics } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -64,13 +64,30 @@ function retestBadge(r: RetestListItem) {
   return <Badge variant={isActive(r) ? "outline" : "secondary"}>{statusLabels[r.status]}</Badge>;
 }
 
+// replayBadge marks a verdict the cheap byte-replay tier sealed (no agent run).
+// Agentic verdicts are the default and carry no badge, to keep rows uncluttered.
+function replayBadge(r: RetestListItem) {
+  if (r.kind !== "replay") return null;
+  return (
+    <Badge variant="outline" className="gap-1" title={t("Confirmed by the replay tier — no agent run")}>
+      <ZapIcon className="size-3" />
+      {t("Replay")}
+    </Badge>
+  );
+}
+
 export default function RetestingPage() {
   const [scope, setScope] = React.useState<Scope>("all");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(100);
   const [sort, setSort] = React.useState<SortField>("started");
   const [dir, setDir] = React.useState<SortDirection>("desc");
-  const [data, setData] = React.useState<{ items: RetestListItem[]; total: number; page: number } | null>(null);
+  const [data, setData] = React.useState<{
+    items: RetestListItem[];
+    total: number;
+    page: number;
+    metrics: RetestMetrics;
+  } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   // Selection is keyed by finding id so it survives paging/sorting and maps
   // straight onto the per-finding retest action.
@@ -78,16 +95,19 @@ export default function RetestingPage() {
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these are the filters whose change should reset to page 1, not values read in the body.
   React.useEffect(() => {
     setPage(1);
   }, [scope, pageSize, sort, dir]);
 
   // Dropping the scope filter changes which rows are even eligible, so clear a
   // stale selection rather than carry hidden picks across filters.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope is the trigger to clear on; setSelected is stable.
   React.useEffect(() => {
     setSelected(new Set());
   }, [scope]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is a manual-reload trigger; the query inputs below are the intended re-fetch deps.
   React.useEffect(() => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -106,7 +126,7 @@ export default function RetestingPage() {
           setPage(lastPage);
           return;
         }
-        setData({ items: result.items, total: result.total, page: result.page });
+        setData({ items: result.items, total: result.total, page: result.page, metrics: result.metrics });
         setError(null);
       } catch (e) {
         if (!disposed) setError((e as Error).message);
@@ -143,7 +163,8 @@ export default function RetestingPage() {
   );
   const selectedOnPage = pageEligibleFindingIds.filter((id) => selected.has(id));
   let headerChecked: boolean | "indeterminate" = false;
-  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length) headerChecked = true;
+  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length)
+    headerChecked = true;
   else if (selectedOnPage.length > 0) headerChecked = "indeterminate";
 
   const toggleOne = React.useCallback((findingId: number, checked: boolean) => {
@@ -240,12 +261,29 @@ export default function RetestingPage() {
             {s.label}
           </Button>
         ))}
-        {data ? <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span> : null}
+        {data ? (
+          <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span>
+        ) : null}
       </div>
+
+      {data && data.metrics.reproduced > 0 && data.metrics.replay_reproduced > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-muted-foreground text-xs">
+          <ZapIcon className="size-3.5" />
+          <span>
+            {t("Replay tier confirmed {replay} of {reproduced} reproductions ({percent}%) without the agent", {
+              replay: data.metrics.replay_reproduced,
+              reproduced: data.metrics.reproduced,
+              percent: Math.round(data.metrics.replay_share * 100),
+            })}
+          </span>
+        </div>
+      ) : null}
 
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-          <span className="text-muted-foreground text-xs tabular-nums">{t("{count} selected", { count: selected.size })}</span>
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("{count} selected", { count: selected.size })}
+          </span>
           <Button
             size="sm"
             variant="outline"
@@ -282,7 +320,13 @@ export default function RetestingPage() {
                   ) : null}
                 </TableHead>
                 <SortableHead field="finding" label={t("Finding")} activeField={sort} direction={dir} onSort={onSort} />
-                <SortableHead field="severity" label={t("Severity")} activeField={sort} direction={dir} onSort={onSort} />
+                <SortableHead
+                  field="severity"
+                  label={t("Severity")}
+                  activeField={sort}
+                  direction={dir}
+                  onSort={onSort}
+                />
                 <SortableHead field="retest" label={t("Retest")} activeField={sort} direction={dir} onSort={onSort} />
                 <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
                 <TableHead className="text-right">{t("Session")}</TableHead>
@@ -329,7 +373,12 @@ export default function RetestingPage() {
                     <TableCell>
                       <StatusBadge domain="severity" value={r.severity} dot />
                     </TableCell>
-                    <TableCell>{retestBadge(r)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {retestBadge(r)}
+                        {replayBadge(r)}
+                      </div>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                       {new Date(r.created_at).toLocaleString(intlLocale)}
                     </TableCell>

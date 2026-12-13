@@ -85,6 +85,7 @@ type RetestListItem struct {
 	ConversationID *int64     `json:"conversation_id"`
 	Status         string     `json:"status"`
 	Verdict        string     `json:"verdict"`
+	Kind           string     `json:"kind"`
 	CreatedAt      time.Time  `json:"created_at"`
 	FinishedAt     *time.Time `json:"finished_at"`
 	FindingName    string     `json:"finding_name"`
@@ -92,6 +93,41 @@ type RetestListItem struct {
 	Severity       string     `json:"severity"`
 	FindingStatus  string     `json:"finding_status"`
 	TaskID         *int64     `json:"task_id"`
+}
+
+// RetestMetrics summarizes the retest corpus for the Retesting page, with the
+// headline being how much of the still-vulnerable confirmation load the cheap
+// replay tier carried versus the agentic retester.
+type RetestMetrics struct {
+	Completed         int     `json:"completed"`          // sealed with a verdict
+	Reproduced        int     `json:"reproduced"`         // completed, verdict=reproduced
+	Fixed             int     `json:"fixed"`              // completed, verdict=fixed
+	Inconclusive      int     `json:"inconclusive"`       // completed, verdict=inconclusive
+	ReplayReproduced  int     `json:"replay_reproduced"`  // reproduced by the replay tier (kind=replay)
+	AgenticReproduced int     `json:"agentic_reproduced"` // reproduced by the agentic retester
+	ReplayShare       float64 `json:"replay_share"`       // replay_reproduced / reproduced, 0 when none
+}
+
+// RetestMetrics aggregates completed retests by verdict and by kind so the UI can
+// show the replay tier's contribution. replay only ever seals 'reproduced', so the
+// replay share is measured against the reproduced total.
+func (d *DB) RetestMetrics(ctx context.Context) (RetestMetrics, error) {
+	var m RetestMetrics
+	err := d.QueryRowContext(ctx, `SELECT
+		COUNT(*) FILTER (WHERE status='completed'),
+		COUNT(*) FILTER (WHERE status='completed' AND verdict='reproduced'),
+		COUNT(*) FILTER (WHERE status='completed' AND verdict='fixed'),
+		COUNT(*) FILTER (WHERE status='completed' AND verdict='inconclusive'),
+		COUNT(*) FILTER (WHERE status='completed' AND verdict='reproduced' AND kind='replay')
+	FROM finding_retests`).Scan(&m.Completed, &m.Reproduced, &m.Fixed, &m.Inconclusive, &m.ReplayReproduced)
+	if err != nil {
+		return RetestMetrics{}, err
+	}
+	m.AgenticReproduced = m.Reproduced - m.ReplayReproduced
+	if m.Reproduced > 0 {
+		m.ReplayShare = float64(m.ReplayReproduced) / float64(m.Reproduced)
+	}
+	return m, nil
 }
 
 // RetestScope filters the global retest list by run state.
@@ -155,7 +191,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 	if page < 1 {
 		page = 1
 	}
-	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.created_at, r.finished_at,
+	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.kind, r.created_at, r.finished_at,
 	COALESCE(f.name,''), COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''), f.task_id
 	FROM finding_retests r LEFT JOIN findings f ON f.id = r.finding_id`+where+`
 	ORDER BY `+retestOrderBy(sort, asc)+` LIMIT $1 OFFSET $2`, pageSize, (page-1)*pageSize)
@@ -166,7 +202,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 	items := []RetestListItem{}
 	for rows.Next() {
 		var it RetestListItem
-		if err := rows.Scan(&it.ID, &it.FindingID, &it.ConversationID, &it.Status, &it.Verdict,
+		if err := rows.Scan(&it.ID, &it.FindingID, &it.ConversationID, &it.Status, &it.Verdict, &it.Kind,
 			&it.CreatedAt, &it.FinishedAt, &it.FindingName, &it.VulnClass, &it.Severity, &it.FindingStatus, &it.TaskID); err != nil {
 			return nil, 0, err
 		}

@@ -2079,6 +2079,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
         conversation_id: conversationID,
         status: "running",
         verdict: "",
+        kind: "agentic",
         notes: String(b.notes ?? ""),
         summary: "",
         evidence: "",

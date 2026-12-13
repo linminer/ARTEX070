@@ -73,7 +73,13 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	for _, it := range items {
 		out = append(out, retestListDTO{RetestListItem: it, RefCode: fmt.Sprintf("ARTEX-F-%06d", it.FindingID)})
 	}
-	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit})
+	// Corpus-wide metrics (not page-scoped) so the page header can show the replay
+	// tier's contribution. A failure here must not sink the list.
+	metrics, err := pg.RetestMetrics(r.Context())
+	if err != nil {
+		log.Printf("[retests] metrics: %v", err)
+	}
+	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit, "metrics": metrics})
 }
 
 func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
