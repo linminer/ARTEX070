@@ -9,7 +9,10 @@ const localeDir = join(root, "src/i18n/locales");
 const dictionaries = readdirSync(localeDir)
   .filter((name) => name.endsWith(".json"))
   .sort()
-  .map((name) => [name, JSON.parse(readFileSync(join(localeDir, name), "utf8"))]);
+  .map((name) => {
+    const text = readFileSync(join(localeDir, name), "utf8");
+    return [name, JSON.parse(text), text];
+  });
 
 const files = [];
 function walk(dir) {
@@ -39,10 +42,82 @@ function placeholders(s) {
     .join(",");
 }
 
+// JSON.parse silently keeps only the LAST of two members with the same key, so a
+// copy-paste that repeats a key hides one translation behind another and every
+// check above (parity, placeholders) sees only the survivor. Scan the raw text
+// for a key that appears twice in the same object. Returns [{ path, key }] for
+// each repeat (the 2nd+ occurrence); path is the dotted location, "" at the root.
+function duplicateKeys(text) {
+  const dups = [];
+  const stack = []; // frames: { isObject, keys: Set<string>, path: string }
+  let i = 0;
+  const n = text.length;
+  let expectKey = false; // true when positioned where an object member's key may start
+  let lastKey = null; // most recent key read in the current object (for child paths)
+
+  // Read a JSON string starting at text[i] === '"'; return the exact inter-quote
+  // text (escapes kept verbatim, so key identity is byte-for-byte) and advance i.
+  const readString = () => {
+    let s = "";
+    i++; // skip opening quote
+    while (i < n) {
+      const c = text[i++];
+      if (c === "\\") s += c + (text[i++] ?? "");
+      else if (c === '"') break;
+      else s += c;
+    }
+    return s;
+  };
+
+  while (i < n) {
+    const c = text[i];
+    if (c === '"') {
+      const str = readString();
+      const top = stack[stack.length - 1];
+      if (top?.isObject && expectKey) {
+        lastKey = str;
+        if (top.keys.has(str)) dups.push({ path: top.path, key: str });
+        else top.keys.add(str);
+        expectKey = false; // the ':' and value that follow are not keys
+      }
+      continue;
+    }
+    switch (c) {
+      case "{": {
+        const parent = stack[stack.length - 1];
+        const base = parent?.path ?? "";
+        const path = lastKey == null ? base : base ? `${base}.${lastKey}` : lastKey;
+        stack.push({ isObject: true, keys: new Set(), path });
+        expectKey = true;
+        lastKey = null;
+        break;
+      }
+      case "[":
+        stack.push({ isObject: false });
+        break;
+      case "}":
+      case "]":
+        stack.pop();
+        expectKey = false;
+        break;
+      case ",":
+        expectKey = Boolean(stack[stack.length - 1]?.isObject);
+        break;
+      // ':' and whitespace need no handling: after ':' comes a value, not a key.
+    }
+    i++;
+  }
+  return dups;
+}
+
 const allKeys = new Set(dictionaries.flatMap(([, dict]) => Object.keys(dict)));
 const errors = [];
 if (!dictionaries.length) errors.push("No locale dictionaries found");
-for (const [name, dict] of dictionaries) {
+for (const [name, dict, text] of dictionaries) {
+  for (const { path, key } of duplicateKeys(text)) {
+    const where = path ? `${path} → ${JSON.stringify(key)}` : JSON.stringify(key);
+    errors.push(`${name}: duplicate key ${where} (JSON.parse keeps only the last; remove or rename one)`);
+  }
   for (const key of new Set([...allKeys, ...calls.keys()])) {
     if (!Object.hasOwn(dict, key)) {
       errors.push(`${name}: missing ${JSON.stringify(key)} (${calls.get(key) ?? "dictionary parity"})`);
