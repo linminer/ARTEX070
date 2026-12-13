@@ -146,6 +146,14 @@ type Server struct {
 	// ARTEX_RETEST_CONCURRENCY (default 3); nil (in tests) means no cap.
 	retestSem chan struct{}
 
+	// replaySem bounds the replay-first tier (ARTEX_RETEST_REPLAY), which is just
+	// one cheap HTTP round-trip per retest — no LLM. It is a SEPARATE, larger pool
+	// than retestSem so a bulk retest confirms its replay-eligible findings in
+	// parallel instead of queueing them behind the scarce agentic slots; only the
+	// retests that miss the replay escalate and take a retestSem slot. Sized by
+	// ARTEX_REPLAY_CONCURRENCY (default 16); nil (in tests) means no cap.
+	replaySem chan struct{}
+
 	// triggerQ buffers P3 trigger fires PER AGENT. A per-agent "pump" launches runs up
 	// to a concurrency limit derived from the agent's policy: serial → limit 1 (+ optional
 	// merge); parallel → limit = trigger_max_parallel (0=∞), no merge. triggerActive
@@ -236,6 +244,21 @@ func retestConcurrencyLimit() int {
 	return n
 }
 
+// replayConcurrencyLimit is the max number of replay-tier confirmations allowed to
+// run at once. Default 16 (much larger than the agentic pool — a replay is one
+// cheap HTTP round-trip); override with ARTEX_REPLAY_CONCURRENCY (a positive
+// integer). The replay pool is deliberately generous so cheap confirmations don't
+// queue behind the scarce agentic retest slots.
+func replayConcurrencyLimit() int {
+	n := 16
+	if v := os.Getenv("ARTEX_REPLAY_CONCURRENCY"); v != "" {
+		if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
+			n = parsed
+		}
+	}
+	return n
+}
+
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, opts ...Option) *Server {
 	key, err := loadOrCreateJWTKey(keyDir, dataDir)
 	if err != nil {
@@ -248,6 +271,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		provByProfile:  map[int64]*provEntry{},
 		taskAgents:     map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1),
 		retestSem:  make(chan struct{}, retestConcurrencyLimit()),
+		replaySem:  make(chan struct{}, replayConcurrencyLimit()),
 		loginLimit: newLoginLimiter(time.Now), pwdLimit: newLoginLimiter(time.Now)}
 	s.llmHealth, s.llmHealthSync = newLLMHealthRegistry(ctx, m.pg)
 	for _, o := range opts {

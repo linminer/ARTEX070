@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/textproto"
 	"net/url"
@@ -85,6 +86,53 @@ func (s *Server) tryReplayRetest(ctx context.Context, r *db.FindingRetest) (hit 
 		return false, "", ""
 	}
 	return replayAndMatch(ctx, replayClient(ctx), snap, u)
+}
+
+// tryReplaySeal runs the replay-first tier for a pending retest conversation and,
+// on a byte-for-byte reproduction, claims and seals the row as a replay-confirmed
+// "reproduced" verdict — returning true so the caller skips the agentic retest. It
+// returns false (leaving the row 'pending') on anything else: not a retest
+// conversation, not pending, ineligible evidence, a changed/unreachable response,
+// or a cancelled context. The row only leaves 'pending' on a confirmed hit, so a
+// miss escalates cleanly to the agentic path with the row untouched.
+//
+// This is phase 1 of runRetestConversation: it runs under the replaySem pool, NOT
+// the agentic retestSem, so a cheap confirmation never occupies a scarce LLM slot.
+func (s *Server) tryReplaySeal(ctx context.Context, c *db.Conversation) bool {
+	if c.AgentKey != db.FindingRetestAgentKey {
+		return false
+	}
+	// Load without the run cancellation so the state read is stable; the replay send
+	// below uses ctx so a stop aborts it.
+	r, err := s.m.pg.FindingRetestForConversation(context.Background(), c.ID)
+	if err != nil || r == nil || r.Status != "pending" || ctx.Err() != nil {
+		return false
+	}
+	// Mirror the agent turn's target scope (gate + pinned dialer) for the send.
+	rctx := intercept.WithTargetScope(ctx, intercept.TargetScope{ConversationID: c.ID,
+		Enabled: func() bool { return c.TargetGate }, WaitBound: intercept.DefaultTargetWaitBound,
+		Interceptor: s.m.interceptor})
+	hit, summary, evidence := s.tryReplayRetest(rctx, r)
+	if !hit {
+		return false
+	}
+	// Confirmed reproduction: claim the row (pending→running) and seal it.
+	started, err := s.m.pg.StartFindingRetest(ctx, r.ID)
+	if err != nil || !started {
+		return false // lost the row to a concurrent actor or a DB error; let phase 2 handle it
+	}
+	if err := s.m.pg.RecordFindingRetestResult(ctx, c.ID, "reproduced", summary, evidence); err != nil {
+		// Claimed the row but could not record the verdict: seal it failed so it does
+		// not strand in 'running'. A rare DB error; the operator can retest.
+		log.Printf("[conv %d] replay seal: %v", c.ID, err)
+		s.finishRetest(r.ID, "failed", "replay verdict could not be recorded; please retest")
+		return true
+	}
+	_ = s.m.pg.SetFindingRetestKind(ctx, c.ID, "replay")
+	_, _ = s.m.pg.AppendConvActivity(c.ID, db.Activity{Worker: c.AgentKey, Kind: "text",
+		Summary: "Replay tier: the recorded proof request reproduced the original response — still vulnerable.", Detail: evidence})
+	s.finishRetest(r.ID, "completed", "")
+	return true
 }
 
 // replayAndMatch sends the reconstructed proof request with client and reports a
