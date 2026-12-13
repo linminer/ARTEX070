@@ -4434,30 +4434,34 @@ func (s *Server) settingsPayload() map[string]any {
 	}
 	limits := notifyLimits(s.m.pg)
 	return map[string]any{
-		"traffic_capture":          s.m.TrafficEnabled(),
-		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		"traffic_capture":       s.m.TrafficEnabled(),
+		"agent_traffic_binding": s.m.pg.GetBool(settingAgentTrafficBinding, false),
 		// Auto-approve agent scope (default off): when on, agent/auto-discovered
 		// network scope is operator-approved on write, so worker egress opens at
 		// once and the scope-approval banner never blocks an agent. See db.SettingAutoApproveScope.
 		"scope_auto_approve": s.m.pg.GetBool(db.SettingAutoApproveScope, false),
-		"triage_profile_id":        s.triageProfileID(),
-		"triage_min_confidence":    s.triageMinConfidence(),
-		"llm_record":               s.m.LLMRecordEnabled(),
-		"web_search_enabled":       on,
-		"web_search_backend":       backend,
-		"brave_key_set":            strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":           strings.TrimSpace(tavilyKey) != "",
-		"keenable_key_set":         strings.TrimSpace(keenableKey) != "",
-		"web_search_proxy":         maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
-		"web_search_proxy_set":     proxy != "",
-		"global_proxy":             maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
-		"global_proxy_set":         globalProxy != "",
-		"global_proxy_pool_entry":  poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
-		"python_interpreter":       strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
-		"workers":                  s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
-		"retest_concurrency":       s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
-		"task_concurrency_enabled": concOn,                      // task concurrency cap switch (default off)
-		"task_concurrency_limit":   concLimit,                   // max simultaneously running tasks (default 5 when enabled)
+		// Auto-approve conversation tool asks (default off): when on, task-less
+		// classic asks (chat and finding-retest turns) are accepted by Turbo too.
+		// See db.SettingAutoApproveConversationAsks.
+		"auto_approve_conversation_asks": s.m.pg.GetBool(db.SettingAutoApproveConversationAsks, false),
+		"triage_profile_id":              s.triageProfileID(),
+		"triage_min_confidence":          s.triageMinConfidence(),
+		"llm_record":                     s.m.LLMRecordEnabled(),
+		"web_search_enabled":             on,
+		"web_search_backend":             backend,
+		"brave_key_set":                  strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":                 strings.TrimSpace(tavilyKey) != "",
+		"keenable_key_set":               strings.TrimSpace(keenableKey) != "",
+		"web_search_proxy":               maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
+		"web_search_proxy_set":           proxy != "",
+		"global_proxy":                   maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
+		"global_proxy_set":               globalProxy != "",
+		"global_proxy_pool_entry":        poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
+		"python_interpreter":             strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
+		"workers":                        s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
+		"retest_concurrency":             s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
+		"task_concurrency_enabled":       concOn,                      // task concurrency cap switch (default off)
+		"task_concurrency_limit":         concLimit,                   // max simultaneously running tasks (default 5 when enabled)
 		// LLM failover pool. Default off; when on, agents on the global active profile automatically
 		// switch to the next profile when the current one is unavailable. bind_fallback only matters when the pool is on (default off).
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
@@ -4529,7 +4533,11 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// network scope discovered while it was off is swept to approved too, so
 		// flipping it on unblocks the existing backlog, not just new discoveries.
 		AutoApproveScope *bool `json:"scope_auto_approve"`
-		LLMRecord           *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
+		// Auto-approve conversation tool asks switch (default off). When set true,
+		// the backlog of task-less classic asks already pending is swept and
+		// accepted too, so flipping it on unblocks waiting chat/retest turns.
+		AutoApproveConversationAsks *bool `json:"auto_approve_conversation_asks"`
+		LLMRecord                   *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey/KeenableKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear. The Keenable
 		// key is optional even when its backend is selected: empty uses the keyless public endpoint.
@@ -4661,6 +4669,23 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			} else if n > 0 {
 				log.Printf("[settings] auto-approve scope enabled: promoted %d pending network scope row(s)", n)
+			}
+		}
+	}
+	if req.AutoApproveConversationAsks != nil {
+		if err := s.m.pg.SetBool(db.SettingAutoApproveConversationAsks, *req.AutoApproveConversationAsks); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		// Turning the switch on sweeps the backlog of task-less classic asks
+		// (chat/retest turns) that were waiting on a manual decision, so they
+		// unblock at once instead of only new asks. Read live, no rebuild needed.
+		if *req.AutoApproveConversationAsks {
+			if n, err := s.m.interceptor.AcceptPendingConversationAsks(); err != nil {
+				writeErr(w, 500, err.Error())
+				return
+			} else if n > 0 {
+				log.Printf("[settings] auto-approve conversation asks enabled: accepted %d pending ask(s)", n)
 			}
 		}
 	}

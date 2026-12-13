@@ -106,10 +106,13 @@ const DefaultTargetWaitBound = 300 * time.Second
 // WaitBound caps the wait for a human decision; 0 means never wait.
 // Interceptor is the one that owns the gate of this session, so that code
 // holding only a context (an HTTP redirect callback) can reach it.
-// Turbo reports the Turbo mode of the task and is read live, like Enabled; nil
+// Turbo reports the Turbo mode of the scope and is read live, like Enabled; nil
 // means off. It is separate from Enabled: with Turbo on the gate still checks
 // every call, and only the wait for an operator is replaced by an automatic
-// acceptance (see turboAccept). A conversation scope has no Turbo mode.
+// acceptance (see turboAccept). A task scope carries the task's per-task Turbo
+// flag; a conversation scope carries the global "Auto-approve conversation tool
+// asks" switch (db.SettingAutoApproveConversationAsks), which lets task-less
+// classic asks be accepted automatically too.
 type TargetScope struct {
 	TaskID         string
 	ConversationID int64
@@ -1367,6 +1370,32 @@ func (i *Interceptor) turboAccept(pendingID int64) error {
 		return db.ErrTurboNotApplied
 	}
 	return i.decide(pendingID, true, true, "", "")
+}
+
+// AcceptPendingConversationAsks accepts every open task-less classic ask the
+// "Auto-approve conversation tool asks" switch now covers, waking any worker still
+// blocked on it (turboAccept takes the Decide path, which resolves the waiter).
+// Called when an operator turns the switch on, so the existing backlog clears
+// without re-running each conversation, mirroring the scope-auto-approve sweep.
+// Returns the number accepted. An ask another decision already took, or one Turbo
+// does not cover, is skipped rather than failing the sweep.
+func (i *Interceptor) AcceptPendingConversationAsks() (int, error) {
+	ids, err := i.db.PendingConversationAskIDs()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, id := range ids {
+		switch err := i.turboAccept(id); {
+		case err == nil:
+			n++
+		case errors.Is(err, db.ErrTurboNotApplied), errors.Is(err, ErrAlreadyDecided):
+			// Raced with another decision, or no longer covered: skip it.
+		default:
+			return n, err
+		}
+	}
+	return n, nil
 }
 
 // decide is Decide and turboAccept: one decision on one pending request, by a

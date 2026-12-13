@@ -91,12 +91,12 @@ func (s TargetScope) ref() (db.TargetScopeRef, error) {
 	return ref, nil
 }
 
-// turbo returns the live Turbo flag of a task scope, and nil for a scope that
-// has no Turbo mode: a conversation, or a task scope built without the flag.
+// turbo returns the live Turbo flag of the scope, or nil for a scope built
+// without one. A task scope carries the task's per-task Turbo flag; a conversation
+// scope carries the global "Auto-approve conversation tool asks" switch (see
+// db.SettingAutoApproveConversationAsks). nil means no automatic acceptance: the
+// call waits for an operator.
 func (s TargetScope) turbo() func() bool {
-	if s.TaskID == "" {
-		return nil
-	}
 	return s.Turbo
 }
 

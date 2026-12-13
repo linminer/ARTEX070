@@ -1163,6 +1163,7 @@ export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // agents auto-bind traffic evidence, off by default; does not affect manual binding
   scope_auto_approve?: boolean; // auto-approve agent-discovered network scope so worker egress opens on discovery, off by default
+  auto_approve_conversation_asks?: boolean; // auto-approve task-less (chat / finding-retest) tool asks via Turbo, off by default
   llm_record: boolean; // LLM recording switch (off by default); when off no LLM calls are recorded
   // Web search. brave_key_set / tavily_key_set / keenable_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.
