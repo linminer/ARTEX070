@@ -4,7 +4,16 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCcwIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  XIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
@@ -19,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { RetestListItem } from "@/lib/types";
+import type { RetestListItem, RetestQueue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -86,6 +95,9 @@ export default function RetestingPage() {
   const [selected, setSelected] = React.useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  // Live retest-queue state (paused + pending/running counts), refreshed each poll.
+  const [queue, setQueue] = React.useState<RetestQueue | null>(null);
+  const [queueBusy, setQueueBusy] = React.useState(false);
 
   // Verdicts to hide (the ones toggled off). hideKey is the stable dependency so
   // effects re-run on a real change, not on every render's fresh array.
@@ -135,6 +147,7 @@ export default function RetestingPage() {
           return;
         }
         setData({ items: result.items, total: result.total, page: result.page });
+        setQueue(result.queue);
         setError(null);
       } catch (e) {
         if (!disposed) setError((e as Error).message);
@@ -241,6 +254,38 @@ export default function RetestingPage() {
     }
   }, [selected, bulkBusy]);
 
+  // Pause holds back new retest starts (in-flight ones drain); resume lifts it.
+  const togglePause = React.useCallback(async () => {
+    if (queueBusy || !queue) return;
+    setQueueBusy(true);
+    try {
+      const next = queue.paused ? await api.resumeRetestQueue() : await api.pauseRetestQueue();
+      setQueue(next);
+      toast.success(next.paused ? t("Retest queue paused — running retests will finish") : t("Retest queue resumed"));
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQueueBusy(false);
+    }
+  }, [queue, queueBusy]);
+
+  // Cancel every queued (pending) retest before it starts; running ones are left alone.
+  const cancelPending = React.useCallback(async () => {
+    if (queueBusy) return;
+    setQueueBusy(true);
+    try {
+      const res = await api.cancelPendingRetests();
+      setQueue(res.queue);
+      toast.success(t("Cancelled {count} queued retests", { count: res.cancelled }));
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQueueBusy(false);
+    }
+  }, [queueBusy]);
+
   const scopes: { id: Scope; label: string }[] = [
     { id: "all", label: t("All") },
     { id: "active", label: t("In progress") },
@@ -292,6 +337,40 @@ export default function RetestingPage() {
             </Button>
           );
         })}
+        <Button
+          variant={queue?.paused ? "default" : "outline"}
+          size="sm"
+          onClick={() => void togglePause()}
+          disabled={queueBusy || !queue}
+          aria-pressed={queue?.paused ?? false}
+        >
+          {queue?.paused ? (
+            <>
+              <PlayIcon /> {t("Resume queue")}
+            </>
+          ) : (
+            <>
+              <PauseIcon /> {t("Pause queue")}
+            </>
+          )}
+        </Button>
+        {queue?.paused ? <Badge variant="secondary">{t("Queue paused")}</Badge> : null}
+        {queue && (queue.running > 0 || queue.pending > 0) ? (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("{running} running · {pending} queued", { running: queue.running, pending: queue.pending })}
+          </span>
+        ) : null}
+        {queue && queue.pending > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void cancelPending()}
+            disabled={queueBusy}
+            aria-label={t("Cancel the queued retests waiting to start")}
+          >
+            <XIcon /> {t("Cancel queued ({count})", { count: queue.pending })}
+          </Button>
+        ) : null}
       </div>
 
       {selected.size > 0 ? (

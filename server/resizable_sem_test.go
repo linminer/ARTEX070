@@ -135,6 +135,92 @@ func TestResizableSemGrowCancelsPendingDebt(t *testing.T) {
 	}
 }
 
+func TestResizableSemPauseBlocksNewAcquire(t *testing.T) {
+	s := newResizableSem(4) // 4 free slots
+	s.pause()
+	if !s.isPaused() {
+		t.Fatal("isPaused should report true after pause")
+	}
+	if !blocksBriefly(t, s) {
+		t.Fatal("acquire must block while paused even with free slots")
+	}
+	s.resume()
+	if s.isPaused() {
+		t.Fatal("isPaused should report false after resume")
+	}
+	if !s.acquire(context.Background()) {
+		t.Fatal("acquire should succeed once resumed")
+	}
+}
+
+func TestResizableSemResumeReleasesWaiter(t *testing.T) {
+	s := newResizableSem(2)
+	s.pause()
+	got := make(chan bool, 1)
+	go func() { got <- s.acquire(context.Background()) }()
+	select {
+	case <-got:
+		t.Fatal("acquire returned while paused")
+	case <-time.After(50 * time.Millisecond):
+	}
+	s.resume()
+	select {
+	case ok := <-got:
+		if !ok {
+			t.Fatal("waiter not admitted after resume")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("resume did not release the waiter")
+	}
+}
+
+// A slot freed WHILE paused must not admit a waiter already parked on a token:
+// the hard guarantee that nothing starts until resume.
+func TestResizableSemPauseHoldsTokenWaiter(t *testing.T) {
+	s := newResizableSem(1)
+	if !s.acquire(context.Background()) {
+		t.Fatal("first acquire should succeed")
+	}
+	got := make(chan bool, 1)
+	go func() { got <- s.acquire(context.Background()) }()
+	time.Sleep(20 * time.Millisecond) // let the waiter park on the (empty) token channel
+	s.pause()
+	s.release() // frees a token, but paused: the waiter must stay blocked
+	select {
+	case <-got:
+		t.Fatal("waiter admitted while paused despite a freed token")
+	case <-time.After(60 * time.Millisecond):
+	}
+	s.resume()
+	select {
+	case ok := <-got:
+		if !ok {
+			t.Fatal("waiter not admitted after resume")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("resume did not admit the waiter")
+	}
+}
+
+func TestResizableSemPauseIdempotentAndCancel(t *testing.T) {
+	s := newResizableSem(2)
+	s.pause()
+	s.pause() // idempotent: must not double-close or deadlock
+	if !s.isPaused() {
+		t.Fatal("still paused after double pause")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if s.acquire(ctx) {
+		t.Fatal("acquire on a cancelled ctx while paused must report no slot")
+	}
+	s.resume()
+	s.resume() // idempotent
+	if s.isPaused() {
+		t.Fatal("not paused after resume")
+	}
+}
+
 func TestResizableSemClampsToBounds(t *testing.T) {
 	s := newResizableSem(10_000) // clamped to the ceiling at construction
 	if got := s.currentLimit(); got != maxRetestConcurrency {

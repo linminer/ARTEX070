@@ -256,6 +256,16 @@ type resizableSem struct {
 	mu     sync.Mutex
 	limit  int // current target slot count, 1..maxRetestConcurrency
 	debt   int // releases to swallow before returning a token (a pending shrink)
+	// Pause is an overlay on top of the token math: while paused, acquire blocks
+	// instead of taking a slot, so queued retests stay 'pending' and in-flight ones
+	// drain. The token count (limit/debt/release) is untouched. Two one-shot
+	// channels signal the transitions: `pausing` is closed when a pause begins (to
+	// wake acquirers already parked on a token), `running` is closed while NOT
+	// paused (to release acquirers waiting out a pause); each is replaced with a
+	// fresh open channel when the opposite transition happens.
+	paused  bool
+	pausing chan struct{}
+	running chan struct{}
 }
 
 // newResizableSem builds a gate with `limit` free slots (clamped to 1..ceiling).
@@ -266,21 +276,53 @@ func newResizableSem(limit int) *resizableSem {
 	if limit > maxRetestConcurrency {
 		limit = maxRetestConcurrency
 	}
-	s := &resizableSem{tokens: make(chan struct{}, maxRetestConcurrency), limit: limit}
+	s := &resizableSem{
+		tokens:  make(chan struct{}, maxRetestConcurrency),
+		limit:   limit,
+		pausing: make(chan struct{}),
+		running: make(chan struct{}),
+	}
+	close(s.running) // start un-paused: acquirers proceed immediately
 	for i := 0; i < limit; i++ {
 		s.tokens <- struct{}{}
 	}
 	return s
 }
 
-// acquire blocks until a slot frees or ctx is cancelled. It reports whether a
-// slot was taken; on false nothing is held and release must not be called.
+// acquire blocks until a slot frees or ctx is cancelled, and never returns while
+// the gate is paused. It reports whether a slot was taken; on false nothing is
+// held and release must not be called.
 func (s *resizableSem) acquire(ctx context.Context) bool {
-	select {
-	case <-s.tokens:
-		return true
-	case <-ctx.Done():
-		return false
+	for {
+		s.mu.Lock()
+		paused, pausing, running := s.paused, s.pausing, s.running
+		s.mu.Unlock()
+		if paused {
+			select {
+			case <-running: // resumed — re-evaluate
+				continue
+			case <-ctx.Done():
+				return false
+			}
+		}
+		select {
+		case <-s.tokens:
+			// Honour a pause that began between the check above and here, so a hard
+			// guarantee holds: nothing starts while paused. Give the slot back and
+			// wait out the pause instead of returning it.
+			s.mu.Lock()
+			if s.paused {
+				s.mu.Unlock()
+				s.tokens <- struct{}{} // never blocks: capacity == maxRetestConcurrency
+				continue
+			}
+			s.mu.Unlock()
+			return true
+		case <-pausing: // a pause just began — abandon and wait for resume
+			continue
+		case <-ctx.Done():
+			return false
+		}
 	}
 }
 
@@ -344,6 +386,39 @@ func (s *resizableSem) currentLimit() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.limit
+}
+
+// pause holds back new acquisitions: queued retests keep waiting and in-flight
+// ones drain, but no new slot is handed out until resume. Idempotent.
+func (s *resizableSem) pause() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.paused {
+		return
+	}
+	s.paused = true
+	s.running = make(chan struct{}) // acquirers waiting out the pause block on this
+	close(s.pausing)                // wake acquirers parked on a token so they re-check
+}
+
+// resume lifts a pause, releasing every waiter to compete for a slot again.
+// Idempotent.
+func (s *resizableSem) resume() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.paused {
+		return
+	}
+	s.paused = false
+	s.pausing = make(chan struct{}) // reset the "a pause began" signal
+	close(s.running)                // release acquirers waiting out the pause
+}
+
+// isPaused reports whether the gate is currently paused.
+func (s *resizableSem) isPaused() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.paused
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, opts ...Option) *Server {
@@ -1089,6 +1164,9 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/{id}/retests", perm.Authenticated, s.listFindingRetests)
 	s.handle(mux, "GET /api/exploration/findings/retests/active", perm.Authenticated, s.listActiveFindingRetests)
 	s.handle(mux, "GET /api/exploration/retests", perm.Authenticated, s.listRetests)
+	s.handle(mux, "POST /api/exploration/retests/pause", perm.Authenticated, s.pauseRetestQueue)
+	s.handle(mux, "POST /api/exploration/retests/resume", perm.Authenticated, s.resumeRetestQueue)
+	s.handle(mux, "POST /api/exploration/retests/cancel-pending", perm.Authenticated, s.cancelPendingRetests)
 	s.handle(mux, "POST /api/exploration/findings/{id}/retests", perm.Authenticated, s.startFindingRetest)
 	s.handle(mux, "PATCH /api/exploration/findings/{id}", perm.Authenticated, s.patchFinding)
 	s.handle(mux, "POST /api/exploration/findings/bulk-status", perm.Authenticated, s.bulkPatchFindingStatus)

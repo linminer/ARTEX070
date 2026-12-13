@@ -77,6 +77,38 @@ func (d *DB) ListActiveFindingRetests(ctx context.Context) ([]ActiveFindingRetes
 	return items, rows.Err()
 }
 
+// PendingRetestConversationIDs lists the conversation ids of retests still queued
+// (status 'pending') — ones whose goroutine is parked waiting for a concurrency
+// slot and has not begun running. "Cancel pending" cancels these to clear the
+// backlog without touching retests that are already running.
+func (d *DB) PendingRetestConversationIDs(ctx context.Context) ([]int64, error) {
+	rows, err := d.QueryContext(ctx, `SELECT conversation_id FROM finding_retests
+	WHERE status='pending' AND conversation_id IS NOT NULL ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// RetestQueueCounts returns how many retests are waiting for a slot (pending) and
+// how many are mid-run (running), for the Retesting page's queue indicator.
+func (d *DB) RetestQueueCounts(ctx context.Context) (pending, running int, err error) {
+	err = d.QueryRowContext(ctx, `SELECT
+		COUNT(*) FILTER (WHERE status='pending'),
+		COUNT(*) FILTER (WHERE status='running')
+	FROM finding_retests`).Scan(&pending, &running)
+	return pending, running, err
+}
+
 // RetestListItem is one row of the global Retesting page: a retest joined with
 // the finding it verifies, so the page can render and link without a second call.
 type RetestListItem struct {
