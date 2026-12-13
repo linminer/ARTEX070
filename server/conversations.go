@@ -543,8 +543,9 @@ func (s *Server) runConversation(c *db.Conversation, msg, busyKey string, userMe
 // acquires a slot from retestSem so a bulk "Retest selected" does not launch every
 // retest's LLM turn at once and trip the provider's concurrent-request limit (429).
 // A queued retest keeps its 'pending' row until a slot frees; a stop or shutdown
-// while it waits is sealed by runConversationTurn's own ctx check.
-func (s *Server) runRetestConversation(c *db.Conversation, msg, busyKey string) {
+// while it waits is sealed by runConversationTurn's own ctx check. severity is the
+// finding's severity, so a freed slot goes to the highest-severity waiter first.
+func (s *Server) runRetestConversation(c *db.Conversation, msg, busyKey, severity string) {
 	ctx, cancel := s.conversationRunContext(c.ID, busyKey)
 	s.conversationWG.Add(1)
 	go func() {
@@ -552,7 +553,7 @@ func (s *Server) runRetestConversation(c *db.Conversation, msg, busyKey string) 
 		// acquire reports false when cancelled/shut down before a slot freed; fall
 		// through so the turn seals the pending retest instead of leaking it as
 		// 'pending'. A slot taken here is released even if the live limit shrank.
-		if s.retestSem != nil && s.retestSem.acquire(ctx) {
+		if s.retestSem != nil && s.retestSem.acquirePriority(ctx, severityRank(severity)) {
 			defer s.retestSem.release()
 		}
 		s.runConversationTurn(ctx, cancel, c, msg, busyKey)
