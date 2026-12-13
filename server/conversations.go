@@ -630,6 +630,30 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 			if !started {
 				return
 			}
+			// Replay-first tier (ARTEX_RETEST_REPLAY, off by default): before the
+			// agentic retester runs, try a cheap byte-replay of the recorded proof
+			// request. It only ever seals a "reproduced" verdict on a byte-for-byte
+			// match; anything else falls through to the full agent run below, so a fix
+			// is never declared here. Skipped under ARTEX_SANDBOX=required, where all
+			// target traffic must stay inside the per-task sandbox. The target scope
+			// mirrors the agent turn's (gate + pinned dialer), built locally because
+			// the agentic gctx is set up later.
+			if replayRetestEnabled() && !s.sandboxRequired() {
+				rctx := intercept.WithTargetScope(ctx, intercept.TargetScope{ConversationID: c.ID,
+					Enabled: func() bool { return c.TargetGate }, WaitBound: intercept.DefaultTargetWaitBound,
+					Interceptor: s.m.interceptor})
+				if hit, summary, evidence := s.tryReplayRetest(rctx, r); hit {
+					if err := s.m.pg.RecordFindingRetestResult(ctx, c.ID, "reproduced", summary, evidence); err != nil {
+						log.Printf("[conv %d] replay seal: %v", c.ID, err) // fall through to the agentic retest
+					} else {
+						_ = s.m.pg.SetFindingRetestKind(ctx, c.ID, "replay")
+						_, _ = s.m.pg.AppendConvActivity(c.ID, db.Activity{Worker: c.AgentKey, Kind: "text",
+							Summary: "Replay tier: the recorded proof request reproduced the original response — still vulnerable.", Detail: evidence})
+						finishStatus, finishReason = "completed", ""
+						return
+					}
+				}
+			}
 			sandboxCtx, cleanup, err := s.retestSandboxContext(ctx, r)
 			if err != nil {
 				finishReason = err.Error()

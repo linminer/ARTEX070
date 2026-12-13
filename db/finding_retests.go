@@ -35,6 +35,9 @@ type FindingRetest struct {
 	ConversationID *int64          `json:"conversation_id"`
 	Status         string          `json:"status"`
 	Verdict        string          `json:"verdict"`
+	// Kind is how the verdict was reached: "agentic" (the LLM retester ran) or
+	// "replay" (the byte-replay tier confirmed reproduction). Default "agentic".
+	Kind           string          `json:"kind"`
 	Notes          string          `json:"notes"`
 	Snapshot       json.RawMessage `json:"snapshot,omitempty"`
 	Summary        string          `json:"summary"`
@@ -45,7 +48,7 @@ type FindingRetest struct {
 	FinishedAt     *time.Time      `json:"finished_at"`
 }
 
-const retestCols = `id, finding_id, conversation_id, status, verdict, notes, summary, evidence, error, created_at, started_at, finished_at`
+const retestCols = `id, finding_id, conversation_id, status, verdict, notes, summary, evidence, error, created_at, started_at, finished_at, kind`
 
 // ActiveFindingRetest is the small status payload polled by the findings list.
 // Finding IDs use the same string representation as the findings API.
@@ -175,7 +178,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 func scanRetest(row interface{ Scan(...any) error }) (*FindingRetest, error) {
 	r := &FindingRetest{}
 	err := row.Scan(&r.ID, &r.FindingID, &r.ConversationID, &r.Status, &r.Verdict, &r.Notes,
-		&r.Summary, &r.Evidence, &r.Error, &r.CreatedAt, &r.StartedAt, &r.FinishedAt)
+		&r.Summary, &r.Evidence, &r.Error, &r.CreatedAt, &r.StartedAt, &r.FinishedAt, &r.Kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -316,6 +319,17 @@ func (d *DB) RecordFindingRetestResult(ctx context.Context, conversationID int64
 		return ErrRetestNotRunning
 	}
 	return nil
+}
+
+// SetFindingRetestKind records how the running retest reached its verdict
+// ("agentic" or "replay"), keyed by the runtime conversation like the result.
+// Best-effort labelling: a miss (already sealed, deleted) is not an error.
+func (d *DB) SetFindingRetestKind(ctx context.Context, conversationID int64, kind string) error {
+	if kind != "agentic" && kind != "replay" {
+		return errors.New("retest kind must be agentic or replay")
+	}
+	_, err := d.ExecContext(ctx, `UPDATE finding_retests SET kind=$2 WHERE conversation_id=$1 AND status='running'`, conversationID, kind)
+	return err
 }
 
 // FinishFindingRetest seals the result. Cancellation/failure takes precedence

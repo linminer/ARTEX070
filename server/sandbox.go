@@ -56,6 +56,10 @@ func LogSandboxOffBanner() {
 	log.Print("[sandbox] " + bar)
 }
 
+// sandboxRequired reports whether the server runs in ARTEX_SANDBOX=required mode,
+// where all target traffic must stay inside the per-task runner sandbox.
+func (s *Server) sandboxRequired() bool { return s.sandboxMode == sandbox.ModeRequired }
+
 // checkSandboxReady verifies artex-runner is reachable and connected to Docker
 // before starting a task in ARTEX_SANDBOX=required mode.
 func (s *Server) checkSandboxReady(ctx context.Context) error {
