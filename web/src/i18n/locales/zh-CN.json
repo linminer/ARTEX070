@@ -2925,6 +2925,7 @@
   "Off · agent scope needs operator approval": "关闭 · 代理范围需要操作员批准",
   "Off by default. When on, scope an agent discovers (domains and IP/CIDR ranges) is approved the moment it is added, so the worker's egress allowlist opens immediately and the task's scope-approval banner never leaves an agent waiting. <b>Turning it on also approves scope already pending from earlier.</b>": "默认关闭。开启后，代理发现的范围（域名和 IP/CIDR 段）会在添加时立即获批，因此 worker 的出口白名单会立刻打开，任务的范围审批横幅也不会让代理等待。<b>开启它也会批准先前已挂起的范围。</b>",
   "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.": "适用于由你作为唯一审核者的单操作员机器。全公司范围的授权不包含在内，仍需手动批准。出口白名单为实时读取，因此在下次连接时生效；关闭它会恢复对新发现范围的手动批准。",
+  "This affects egress scope approval only — the per-task Target gate and asset interception rules approve targets and tool calls separately and are not changed by this switch.": "此开关仅影响出口范围审批——按任务的目标门禁和资产拦截规则会分别审批目标和工具调用，不受此开关影响。",
   "Backup & Restore": "备份与恢复",
   "Backup failed: {error}": "备份失败：{error}",
   "Backup ready: {filename} ({size})": "备份就绪：{filename}（{size}）",
