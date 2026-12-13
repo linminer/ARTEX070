@@ -2254,6 +2254,8 @@
   "stdio (local)": "stdio (cục bộ)",
   "Sticky": "Ghim trên cùng",
   "Still reproducible": "Vẫn tái hiện được",
+  "Confirmed by the replay tier — no agent run": "Được xác nhận bởi lớp phát lại — không chạy tác nhân",
+  "Replay tier confirmed {replay} of {reproduced} reproductions ({percent}%) without the agent": "Lớp phát lại đã xác nhận {replay} trong {reproduced} lần tái hiện ({percent}%) mà không cần tác nhân",
   "Stop current execution": "Dừng thực thi hiện tại",
   "Stop failed: {error}": "Dừng thất bại: {error}",
   "Stop the side answer": "Dừng câu trả lời phụ",

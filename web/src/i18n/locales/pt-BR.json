@@ -2254,6 +2254,8 @@
   "stdio (local)": "stdio (local)",
   "Sticky": "Fixo",
   "Still reproducible": "Ainda reproduzível",
+  "Confirmed by the replay tier — no agent run": "Confirmado pela camada de replay — sem execução do agente",
+  "Replay tier confirmed {replay} of {reproduced} reproductions ({percent}%) without the agent": "A camada de replay confirmou {replay} de {reproduced} reproduções ({percent}%) sem o agente",
   "Stop current execution": "Interromper a execução atual",
   "Stop failed: {error}": "Falha ao interromper: {error}",
   "Stop the side answer": "Interromper a resposta paralela",

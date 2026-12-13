@@ -2254,6 +2254,8 @@
   "stdio (local)": "stdio（本地）",
   "Sticky": "吸顶",
   "Still reproducible": "仍可复现",
+  "Confirmed by the replay tier — no agent run": "由重放层确认——无需智能体运行",
+  "Replay tier confirmed {replay} of {reproduced} reproductions ({percent}%) without the agent": "重放层在无智能体的情况下确认了 {reproduced} 个复现中的 {replay} 个（{percent}%）",
   "Stop current execution": "停止当前执行",
   "Stop failed: {error}": "停止失败：{error}",
   "Stop the side answer": "停止旁路回答",

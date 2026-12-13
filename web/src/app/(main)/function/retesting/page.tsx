@@ -13,6 +13,7 @@ import {
   PlayIcon,
   RotateCcwIcon,
   XIcon,
+  ZapIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { RetestListItem, RetestQueue } from "@/lib/types";
+import type { RetestListItem, RetestMetrics, RetestQueue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -80,6 +81,18 @@ function retestBadge(r: RetestListItem) {
   return <Badge variant={isActive(r) ? "outline" : "secondary"}>{statusLabels[r.status]}</Badge>;
 }
 
+// replayBadge marks a verdict the cheap byte-replay tier sealed (no agent run).
+// Agentic verdicts are the default and carry no badge, to keep rows uncluttered.
+function replayBadge(r: RetestListItem) {
+  if (r.kind !== "replay") return null;
+  return (
+    <Badge variant="outline" className="gap-1" title={t("Confirmed by the replay tier — no agent run")}>
+      <ZapIcon className="size-3" />
+      {t("Replay")}
+    </Badge>
+  );
+}
+
 export default function RetestingPage() {
   const [scope, setScope] = React.useState<Scope>("all");
   // Completed retests whose verdict is NOT in this set are hidden. Default: all shown.
@@ -88,7 +101,12 @@ export default function RetestingPage() {
   const [pageSize, setPageSize] = React.useState(100);
   const [sort, setSort] = React.useState<SortField>("started");
   const [dir, setDir] = React.useState<SortDirection>("desc");
-  const [data, setData] = React.useState<{ items: RetestListItem[]; total: number; page: number } | null>(null);
+  const [data, setData] = React.useState<{
+    items: RetestListItem[];
+    total: number;
+    page: number;
+    metrics: RetestMetrics;
+  } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   // Selection is keyed by finding id so it survives paging/sorting and maps
   // straight onto the per-finding retest action.
@@ -146,7 +164,7 @@ export default function RetestingPage() {
           setPage(lastPage);
           return;
         }
-        setData({ items: result.items, total: result.total, page: result.page });
+        setData({ items: result.items, total: result.total, page: result.page, metrics: result.metrics });
         setQueue(result.queue);
         setError(null);
       } catch (e) {
@@ -373,6 +391,19 @@ export default function RetestingPage() {
         ) : null}
       </div>
 
+      {data && data.metrics.reproduced > 0 && data.metrics.replay_reproduced > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-muted-foreground text-xs">
+          <ZapIcon className="size-3.5" />
+          <span>
+            {t("Replay tier confirmed {replay} of {reproduced} reproductions ({percent}%) without the agent", {
+              replay: data.metrics.replay_reproduced,
+              reproduced: data.metrics.reproduced,
+              percent: Math.round(data.metrics.replay_share * 100),
+            })}
+          </span>
+        </div>
+      ) : null}
+
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
           <span className="text-muted-foreground text-xs tabular-nums">
@@ -467,7 +498,12 @@ export default function RetestingPage() {
                     <TableCell>
                       <StatusBadge domain="severity" value={r.severity} dot />
                     </TableCell>
-                    <TableCell>{retestBadge(r)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {retestBadge(r)}
+                        {replayBadge(r)}
+                      </div>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                       {new Date(r.created_at).toLocaleString(intlLocale)}
                     </TableCell>
