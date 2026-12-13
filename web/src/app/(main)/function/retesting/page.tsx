@@ -4,10 +4,20 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCcwIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  XIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,10 +26,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TablePagination } from "@/components/table-pagination";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { RetestListItem } from "@/lib/types";
+import type { RetestListItem, RetestQueue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -34,6 +43,12 @@ const verdictLabels: Record<"reproduced" | "fixed" | "inconclusive", string> = {
   reproduced: t("Still reproducible"),
   fixed: t("Fixed"),
   inconclusive: t("Inconclusive"),
+};
+// Badge colour per verdict: reproduced is an alarm, fixed reads positive, the rest muted.
+const verdictBadgeVariant: Record<"reproduced" | "fixed" | "inconclusive", "destructive" | "default" | "secondary"> = {
+  reproduced: "destructive",
+  fixed: "default",
+  inconclusive: "secondary",
 };
 
 type Scope = "all" | "active" | "done";
@@ -55,11 +70,7 @@ function isEligible(r: RetestListItem) {
 // retestBadge shows the completed verdict when there is one, otherwise the run state.
 function retestBadge(r: RetestListItem) {
   if (r.status === "completed" && r.verdict) {
-    return (
-      <Badge variant={r.verdict === "reproduced" ? "destructive" : r.verdict === "fixed" ? "default" : "secondary"}>
-        {verdictLabels[r.verdict]}
-      </Badge>
-    );
+    return <Badge variant={verdictBadgeVariant[r.verdict]}>{verdictLabels[r.verdict]}</Badge>;
   }
   return <Badge variant={isActive(r) ? "outline" : "secondary"}>{statusLabels[r.status]}</Badge>;
 }
@@ -77,17 +88,24 @@ export default function RetestingPage() {
   const [selected, setSelected] = React.useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  // Live retest-queue state (paused + pending/running counts), refreshed each poll.
+  const [queue, setQueue] = React.useState<RetestQueue | null>(null);
+  const [queueBusy, setQueueBusy] = React.useState(false);
 
+  // Reset to the first page whenever a filter changes; the deps are the trigger.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filter inputs are the intended trigger, not values read in the body
   React.useEffect(() => {
     setPage(1);
   }, [scope, pageSize, sort, dir]);
 
   // Dropping the scope filter changes which rows are even eligible, so clear a
   // stale selection rather than carry hidden picks across filters.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scope is the intended trigger, not a value read in the body
   React.useEffect(() => {
     setSelected(new Set());
   }, [scope]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is a manual-refresh nonce kept as a dep to force a reload
   React.useEffect(() => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -107,6 +125,7 @@ export default function RetestingPage() {
           return;
         }
         setData({ items: result.items, total: result.total, page: result.page });
+        setQueue(result.queue);
         setError(null);
       } catch (e) {
         if (!disposed) setError((e as Error).message);
@@ -143,7 +162,8 @@ export default function RetestingPage() {
   );
   const selectedOnPage = pageEligibleFindingIds.filter((id) => selected.has(id));
   let headerChecked: boolean | "indeterminate" = false;
-  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length) headerChecked = true;
+  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length)
+    headerChecked = true;
   else if (selectedOnPage.length > 0) headerChecked = "indeterminate";
 
   const toggleOne = React.useCallback((findingId: number, checked: boolean) => {
@@ -212,6 +232,38 @@ export default function RetestingPage() {
     }
   }, [selected, bulkBusy]);
 
+  // Pause holds back new retest starts (in-flight ones drain); resume lifts it.
+  const togglePause = React.useCallback(async () => {
+    if (queueBusy || !queue) return;
+    setQueueBusy(true);
+    try {
+      const next = queue.paused ? await api.resumeRetestQueue() : await api.pauseRetestQueue();
+      setQueue(next);
+      toast.success(next.paused ? t("Retest queue paused — running retests will finish") : t("Retest queue resumed"));
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQueueBusy(false);
+    }
+  }, [queue, queueBusy]);
+
+  // Cancel every queued (pending) retest before it starts; running ones are left alone.
+  const cancelPending = React.useCallback(async () => {
+    if (queueBusy) return;
+    setQueueBusy(true);
+    try {
+      const res = await api.cancelPendingRetests();
+      setQueue(res.queue);
+      toast.success(t("Cancelled {count} queued retests", { count: res.cancelled }));
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQueueBusy(false);
+    }
+  }, [queueBusy]);
+
   const scopes: { id: Scope; label: string }[] = [
     { id: "all", label: t("All") },
     { id: "active", label: t("In progress") },
@@ -240,12 +292,53 @@ export default function RetestingPage() {
             {s.label}
           </Button>
         ))}
-        {data ? <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span> : null}
+        {data ? (
+          <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant={queue?.paused ? "default" : "outline"}
+          size="sm"
+          onClick={() => void togglePause()}
+          disabled={queueBusy || !queue}
+          aria-pressed={queue?.paused ?? false}
+        >
+          {queue?.paused ? (
+            <>
+              <PlayIcon /> {t("Resume queue")}
+            </>
+          ) : (
+            <>
+              <PauseIcon /> {t("Pause queue")}
+            </>
+          )}
+        </Button>
+        {queue?.paused ? <Badge variant="secondary">{t("Queue paused")}</Badge> : null}
+        {queue && (queue.running > 0 || queue.pending > 0) ? (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("{running} running · {pending} queued", { running: queue.running, pending: queue.pending })}
+          </span>
+        ) : null}
+        {queue && queue.pending > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void cancelPending()}
+            disabled={queueBusy}
+            aria-label={t("Cancel the queued retests waiting to start")}
+          >
+            <XIcon /> {t("Cancel queued ({count})", { count: queue.pending })}
+          </Button>
+        ) : null}
       </div>
 
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-          <span className="text-muted-foreground text-xs tabular-nums">{t("{count} selected", { count: selected.size })}</span>
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("{count} selected", { count: selected.size })}
+          </span>
           <Button
             size="sm"
             variant="outline"
@@ -282,7 +375,13 @@ export default function RetestingPage() {
                   ) : null}
                 </TableHead>
                 <SortableHead field="finding" label={t("Finding")} activeField={sort} direction={dir} onSort={onSort} />
-                <SortableHead field="severity" label={t("Severity")} activeField={sort} direction={dir} onSort={onSort} />
+                <SortableHead
+                  field="severity"
+                  label={t("Severity")}
+                  activeField={sort}
+                  direction={dir}
+                  onSort={onSort}
+                />
                 <SortableHead field="retest" label={t("Retest")} activeField={sort} direction={dir} onSort={onSort} />
                 <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
                 <TableHead className="text-right">{t("Session")}</TableHead>
@@ -290,8 +389,8 @@ export default function RetestingPage() {
             </TableHeader>
             <TableBody>
               {!loaded && !error
-                ? Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={i}>
+                ? ["r1", "r2", "r3", "r4", "r5"].map((k) => (
+                    <TableRow key={k}>
                       <TableCell colSpan={6}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>

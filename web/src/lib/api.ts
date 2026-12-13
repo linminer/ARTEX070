@@ -83,6 +83,7 @@ import type {
   PromptVar,
   PromptVersion,
   RetestFindingLink,
+  RetestQueue,
   RetestsPage,
   SessionTokenUsage,
   Settings,
@@ -991,6 +992,10 @@ export const api = {
     if (params.dir) p.set("dir", params.dir);
     return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
   },
+  pauseRetestQueue: () => post<RetestQueue>("/exploration/retests/pause", {}),
+  resumeRetestQueue: () => post<RetestQueue>("/exploration/retests/resume", {}),
+  cancelPendingRetests: () =>
+    post<{ cancelled: number; queue: RetestQueue }>("/exploration/retests/cancel-pending", {}),
   startFindingRetest: (id: string, notes: string) =>
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,
