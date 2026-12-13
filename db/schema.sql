@@ -1285,6 +1285,9 @@ DROP TRIGGER IF EXISTS trg_conversation_retest_delete ON conversations;
 CREATE TRIGGER trg_conversation_retest_delete BEFORE DELETE ON conversations
     FOR EACH ROW EXECUTE FUNCTION stop_deleted_conversation_retest();
 
+-- How a retest verdict was reached: 'agentic' (LLM retester) or 'replay' (byte-replay tier). See migration 0033. Validated in Go, no CHECK.
+ALTER TABLE finding_retests ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'agentic';
+
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS evidence_version BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report_evidence_version BIGINT NOT NULL DEFAULT 0;
 -- Machine-checked proof state (S1). Separate from status (human disposition). Existing rows stay

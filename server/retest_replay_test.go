@@ -1,0 +1,159 @@
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+
+	"github.com/Autumn-27/artex/db"
+)
+
+func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+// noFollowClient mirrors replayClient's redirect policy without the pinned dialer,
+// so tests can reach an httptest server directly.
+func noFollowClient() *http.Client {
+	return &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func TestReplayRetestEnabled(t *testing.T) {
+	for _, v := range []string{"1", "true", "on", "YES", " On "} {
+		t.Setenv("ARTEX_RETEST_REPLAY", v)
+		if !replayRetestEnabled() {
+			t.Errorf("%q should enable the tier", v)
+		}
+	}
+	for _, v := range []string{"", "0", "false", "off", "nope"} {
+		t.Setenv("ARTEX_RETEST_REPLAY", v)
+		if replayRetestEnabled() {
+			t.Errorf("%q should leave the tier off (default)", v)
+		}
+	}
+}
+
+func TestParseHeadHeaders(t *testing.T) {
+	head := "GET /p?q=1 HTTP/1.1\nHost: h\nX-A: 1\nX-B: two words\n\nAfter-Blank: ignored\n"
+	h := parseHeadHeaders(head)
+	if h.Get("Host") != "h" || h.Get("X-A") != "1" || h.Get("X-B") != "two words" {
+		t.Fatalf("headers not parsed: %#v", h)
+	}
+	if h.Get("After-Blank") != "" {
+		t.Fatal("content after the blank line must be ignored")
+	}
+	// CRLF endings and a malformed line.
+	h2 := parseHeadHeaders("GET / HTTP/1.1\r\nX-A: 1\r\nnocolon\r\nX-C: 3\r\n")
+	if h2.Get("X-A") != "1" || h2.Get("X-C") != "3" {
+		t.Fatalf("CRLF parse failed: %#v", h2)
+	}
+}
+
+func TestBuildReplayRequest(t *testing.T) {
+	snap := db.TrafficEvidenceSnapshot{
+		Method:  "GET",
+		URL:     "https://target.example/x?q=1",
+		ReqHead: "GET /x?q=1 HTTP/1.1\r\nHost: target.example\r\nUser-Agent: ArtexProof\r\nCookie: s=abc\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+	}
+	u, _ := url.Parse(snap.URL)
+	req, err := buildReplayRequest(context.Background(), snap, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Method != "GET" || req.URL.String() != snap.URL || req.Body != nil {
+		t.Fatalf("unexpected request: %s %s body=%v", req.Method, req.URL, req.Body)
+	}
+	if req.Header.Get("User-Agent") != "ArtexProof" || req.Header.Get("Cookie") != "s=abc" {
+		t.Fatalf("recorded headers dropped: %#v", req.Header)
+	}
+	// Hop-by-hop and Host must not be copied from the head onto the request.
+	if req.Header.Get("Content-Length") != "" || req.Header.Get("Connection") != "" || req.Header.Get("Host") != "" {
+		t.Fatalf("hop-by-hop/Host headers leaked: %#v", req.Header)
+	}
+}
+
+func TestProofReproduced(t *testing.T) {
+	body := []byte("leaked-row-42\n")
+	snap := db.TrafficEvidenceSnapshot{Status: 200, RespLen: int64(len(body)), RespHash: sha(body)}
+
+	if !proofReproduced(snap, 200, body) {
+		t.Fatal("identical status/len/hash must match")
+	}
+	if proofReproduced(snap, 500, body) {
+		t.Fatal("status change must not match")
+	}
+	if proofReproduced(snap, 200, []byte("leaked-row-42")) { // one byte shorter
+		t.Fatal("length change must not match")
+	}
+	if proofReproduced(snap, 200, []byte("patched-now!!\n")) { // same length, different bytes
+		t.Fatal("body change at equal length must not match (hash differs)")
+	}
+	if proofReproduced(db.TrafficEvidenceSnapshot{Status: 200, RespLen: 0, RespHash: ""}, 200, nil) {
+		t.Fatal("an empty recorded hash must never match")
+	}
+}
+
+func TestReplayAndMatchHit(t *testing.T) {
+	body := []byte("still-leaking-secret\n")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	snap := db.TrafficEvidenceSnapshot{Method: "GET", URL: srv.URL + "/x", Status: 200, RespLen: int64(len(body)), RespHash: sha(body)}
+	u, _ := url.Parse(snap.URL)
+
+	hit, summary, evidence := replayAndMatch(context.Background(), noFollowClient(), snap, u)
+	if !hit {
+		t.Fatal("identical live response should be a reproduced hit")
+	}
+	if summary == "" || evidence == "" {
+		t.Fatal("a hit must carry a non-empty summary and evidence to seal")
+	}
+}
+
+func TestReplayAndMatchEscalatesOnChange(t *testing.T) {
+	proof := []byte("secret-v1\n")
+	snap := db.TrafficEvidenceSnapshot{Method: "GET", Status: 200, RespLen: int64(len(proof)), RespHash: sha(proof)}
+
+	cases := map[string]http.HandlerFunc{
+		"status change": func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403); _, _ = w.Write(proof) },
+		"body change":   func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200); _, _ = w.Write([]byte("patched!!\n")) },
+		"empty body":    func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) },
+	}
+	for name, h := range cases {
+		srv := httptest.NewServer(h)
+		snap.URL = srv.URL + "/x"
+		u, _ := url.Parse(snap.URL)
+		hit, _, _ := replayAndMatch(context.Background(), noFollowClient(), snap, u)
+		srv.Close()
+		if hit {
+			t.Errorf("%s: a changed response must escalate (hit=false), not report reproduced", name)
+		}
+	}
+}
+
+func TestReplayAndMatchDoesNotFollowRedirects(t *testing.T) {
+	// /a returns a 302 with its own small body; /b (the redirect target) returns a
+	// different 200 body. The recorded proof is the 302 itself. A hit proves the
+	// client compared the immediate 302 and did not follow to /b.
+	body302 := []byte("moved\n")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/a", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "/b")
+		w.WriteHeader(302)
+		_, _ = w.Write(body302)
+	})
+	mux.HandleFunc("/b", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200); _, _ = w.Write([]byte("elsewhere\n")) })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	snap := db.TrafficEvidenceSnapshot{Method: "GET", URL: srv.URL + "/a", Status: 302, RespLen: int64(len(body302)), RespHash: sha(body302)}
+	u, _ := url.Parse(snap.URL)
+	hit, _, _ := replayAndMatch(context.Background(), noFollowClient(), snap, u)
+	if !hit {
+		t.Fatal("the recorded 302 should match the immediate response; the client must not follow the redirect")
+	}
+}
