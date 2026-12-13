@@ -2978,5 +2978,12 @@
   "Still vulnerable": "Vẫn còn lỗ hổng",
   "Fixed (retested)": "Đã khắc phục (đã kiểm thử lại)",
   "Any category": "Mọi danh mục",
-  "Exfiltration": "Rò rỉ dữ liệu"
+  "Exfiltration": "Rò rỉ dữ liệu",
+  "Auto-approving conversation tool asks — chat and retest turns are never blocked": "Đang tự động phê duyệt các yêu cầu công cụ trong hội thoại — các lượt trò chuyện và kiểm thử lại không bao giờ bị chặn",
+  "Disabled — conversation tool asks need operator approval again": "Đã tắt — các yêu cầu công cụ trong hội thoại lại cần người điều hành phê duyệt",
+  "Auto-approve conversation tool asks": "Tự động phê duyệt các yêu cầu công cụ trong hội thoại",
+  "Off by default. Chat and finding-retest turns run outside a task, so per-task Turbo never reaches them and their tool asks sit in the approval records waiting for you. When on, Turbo accepts these task-less asks automatically, exactly as it does for task asks. <b>Turning it on also accepts asks already pending from earlier.</b>": "Tắt theo mặc định. Các lượt trò chuyện và kiểm thử lại phát hiện chạy bên ngoài một tác vụ, nên Turbo theo tác vụ không bao giờ chạm tới chúng và các yêu cầu công cụ của chúng nằm trong hồ sơ phê duyệt chờ bạn. Khi bật, Turbo tự động chấp nhận các yêu cầu không có tác vụ này, đúng như cách nó làm với các yêu cầu tác vụ. <b>Bật nó cũng chấp nhận các yêu cầu đã chờ từ trước.</b>",
+  "Intended for a single-operator box where you are the only reviewer. Human-only asks, target-address requests, and company-wide grants are excluded and still need manual approval. Read live, so it takes effect on the next poll; turning it off restores manual approval.": "Dành cho máy một người điều hành nơi bạn là người đánh giá duy nhất. Các yêu cầu chỉ dành cho con người, các yêu cầu địa chỉ đích và các cấp quyền toàn công ty được loại trừ và vẫn cần phê duyệt thủ công. Được đọc trực tiếp, nên có hiệu lực ở lần thăm dò tiếp theo; tắt nó khôi phục phê duyệt thủ công.",
+  "On · chat and retest turns are never blocked on approval": "Bật · các lượt trò chuyện và kiểm thử lại không bao giờ bị chặn để phê duyệt",
+  "Off · conversation tool asks need operator approval": "Tắt · các yêu cầu công cụ trong hội thoại cần người điều hành phê duyệt"
 }

@@ -2978,5 +2978,12 @@
   "Still vulnerable": "Hâlâ savunmasız",
   "Fixed (retested)": "Düzeltildi (yeniden test edildi)",
   "Any category": "Tüm kategoriler",
-  "Exfiltration": "Veri sızdırma"
+  "Exfiltration": "Veri sızdırma",
+  "Auto-approving conversation tool asks — chat and retest turns are never blocked": "Sohbet aracı istekleri otomatik onaylanıyor — sohbet ve yeniden test turları asla engellenmez",
+  "Disabled — conversation tool asks need operator approval again": "Devre dışı — sohbet aracı istekleri yeniden operatör onayı gerektiriyor",
+  "Auto-approve conversation tool asks": "Sohbet aracı isteklerini otomatik onayla",
+  "Off by default. Chat and finding-retest turns run outside a task, so per-task Turbo never reaches them and their tool asks sit in the approval records waiting for you. When on, Turbo accepts these task-less asks automatically, exactly as it does for task asks. <b>Turning it on also accepts asks already pending from earlier.</b>": "Varsayılan olarak kapalı. Sohbet ve bulgu yeniden testi turları bir görevin dışında çalışır, bu nedenle göreve özel Turbo onlara hiç ulaşmaz ve araç istekleri onay kayıtlarında sizi bekler. Açıkken Turbo, bu görevsiz istekleri tıpkı görev istekleri gibi otomatik olarak kabul eder. <b>Açmak, önceden beklemede olan istekleri de kabul eder.</b>",
+  "Intended for a single-operator box where you are the only reviewer. Human-only asks, target-address requests, and company-wide grants are excluded and still need manual approval. Read live, so it takes effect on the next poll; turning it off restores manual approval.": "Yalnızca sizin inceleyici olduğunuz tek operatörlü bir makine için tasarlanmıştır. Yalnızca insana özel istekler, hedef adres istekleri ve şirket geneli yetkiler hariç tutulur ve hâlâ manuel onay gerektirir. Canlı okunur, bu nedenle sonraki yoklamada etkili olur; kapatmak manuel onayı geri getirir.",
+  "On · chat and retest turns are never blocked on approval": "Açık · sohbet ve yeniden test turları onay için asla engellenmez",
+  "Off · conversation tool asks need operator approval": "Kapalı · sohbet aracı istekleri operatör onayı gerektirir"
 }

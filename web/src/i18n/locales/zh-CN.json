@@ -2978,5 +2978,12 @@
   "Still vulnerable": "仍可利用",
   "Fixed (retested)": "已修复（已复测）",
   "Any category": "所有类别",
-  "Exfiltration": "数据外泄"
+  "Exfiltration": "数据外泄",
+  "Auto-approving conversation tool asks — chat and retest turns are never blocked": "正在自动批准对话工具请求 — 对话和复测轮次永不被拦截",
+  "Disabled — conversation tool asks need operator approval again": "已禁用 — 对话工具请求重新需要操作员审批",
+  "Auto-approve conversation tool asks": "自动批准对话工具请求",
+  "Off by default. Chat and finding-retest turns run outside a task, so per-task Turbo never reaches them and their tool asks sit in the approval records waiting for you. When on, Turbo accepts these task-less asks automatically, exactly as it does for task asks. <b>Turning it on also accepts asks already pending from earlier.</b>": "默认关闭。对话和发现复测轮次在任务之外运行，因此按任务的 Turbo 永远不会触及它们，其工具请求会留在审批记录中等待你处理。开启后，Turbo 会自动接受这些无任务请求，与处理任务请求的方式完全相同。<b>开启它还会接受此前已在等待的请求。</b>",
+  "Intended for a single-operator box where you are the only reviewer. Human-only asks, target-address requests, and company-wide grants are excluded and still need manual approval. Read live, so it takes effect on the next poll; turning it off restores manual approval.": "适用于你是唯一审核者的单操作员机器。仅限人工的请求、目标地址请求和公司范围的授权被排除在外，仍需手动审批。实时读取，因此在下次轮询时生效；关闭它将恢复手动审批。",
+  "On · chat and retest turns are never blocked on approval": "开启 · 对话和复测轮次永不因审批而被拦截",
+  "Off · conversation tool asks need operator approval": "关闭 · 对话工具请求需要操作员审批"
 }

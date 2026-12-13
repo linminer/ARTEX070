@@ -513,10 +513,7 @@ export default function SystemSettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
-            <Label
-              htmlFor="auto-approve-conversation-asks"
-              className="text-sm font-normal text-muted-foreground"
-            >
+            <Label htmlFor="auto-approve-conversation-asks" className="text-sm font-normal text-muted-foreground">
               {autoApproveConversationAsks
                 ? t("On · chat and retest turns are never blocked on approval")
                 : t("Off · conversation tool asks need operator approval")}
