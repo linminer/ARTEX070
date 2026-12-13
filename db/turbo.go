@@ -32,21 +32,21 @@ const turboReason = "Turbo approved execution"
 const SettingAutoApproveConversationAsks = "auto_approve_conversation_asks"
 
 // TurboCovers reports whether Turbo would decide the open request id right
-// now: a task request whose task is in Turbo mode, or a task-less classic ask
-// while the Auto-approve conversation tool asks switch is on; in either case not
-// marked human-only. It takes no lock and decides nothing; ResolveInterceptTurbo
-// and ResolveTargetRequestTurbo check again under the lock of the task row. A
-// caller reads it before doing work an automatic decision needs, such as the
-// lookup of a name.
+// now: a task request whose task is in Turbo mode, or a task-less ask (classic
+// or target-address) while the Auto-approve conversation tool asks switch is on;
+// in either case not marked human-only. It takes no lock and decides nothing;
+// ResolveInterceptTurbo and ResolveTargetRequestTurbo check again under the lock
+// of the task row. A caller reads it before doing work an automatic decision
+// needs, such as the lookup of a name.
 func (d *DB) TurboCovers(id int64) (bool, error) {
 	var taskID sql.NullString
-	var targetKeyNull, humanOnly bool
+	var humanOnly bool
 	var taskTurbo sql.NullBool
-	err := d.QueryRow(`SELECT ip.task_id, (ip.target_key IS NULL),
+	err := d.QueryRow(`SELECT ip.task_id,
 	COALESCE(ip.audit->>'human_only','') = 'true',
 	(SELECT t.turbo FROM tasks t WHERE t.id::text = ip.task_id AND t.deleted_at IS NULL)
 FROM intercept_pending ip WHERE ip.id=$1 AND ip.status='pending'`, id).
-		Scan(&taskID, &targetKeyNull, &humanOnly, &taskTurbo)
+		Scan(&taskID, &humanOnly, &taskTurbo)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -59,10 +59,11 @@ FROM intercept_pending ip WHERE ip.id=$1 AND ip.status='pending'`, id).
 	if taskID.Valid && taskID.String != "" {
 		return taskTurbo.Valid && taskTurbo.Bool, nil
 	}
-	// Task-less classic ask (a conversation turn, or a background task call that
-	// carries no task id): no per-task Turbo flag, so the conversation switch
-	// decides it. A target-address request (target_key set) is never covered here.
-	return targetKeyNull && d.GetBool(SettingAutoApproveConversationAsks, false), nil
+	// Task-less ask (a conversation turn — chat or finding retest — or a background
+	// task call with no task id): no per-task Turbo flag, so the conversation switch
+	// decides it. Covers both classic asks and target-address requests; block rules
+	// on a resolved target address are still enforced when the request is settled.
+	return d.GetBool(SettingAutoApproveConversationAsks, false), nil
 }
 
 // PendingConversationAskIDs lists the open task-less classic asks (no task id, not

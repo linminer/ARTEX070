@@ -374,13 +374,20 @@ type decisionActor struct {
 }
 
 // resolveTargetRequest is the one transaction that settles an open target
-// request, for a human and for Turbo alike. Turbo only ever allows, and only
-// while the task of the request is in Turbo mode: the task row is locked first,
-// as a switch of the mode locks it, so a decision never commits after the
-// switch off did. A request Turbo may not decide is left as it was
-// (ErrTurboNotApplied).
+// request, for a human and for Turbo alike. Turbo only ever allows: for a task
+// request only while its task is in Turbo mode (the task row is locked first, as
+// a switch of the mode locks it, so a decision never commits after the switch
+// off did), and for a task-less conversation request only while the
+// Auto-approve conversation tool asks switch is on. A request Turbo may not
+// decide is left as it was (ErrTurboNotApplied).
 func (d *DB) resolveTargetRequest(id int64, allowed bool, by decisionActor, resolved *TargetAddresses) (pin *TargetPin, ok bool, err error) {
 	turbo := by.class == DecidedByTurbo
+	// Turbo normally decides only task target requests. The single-operator
+	// "Auto-approve conversation tool asks" switch (SettingAutoApproveConversationAsks)
+	// lets it also decide a task-less (conversation) target request, pinning the
+	// addresses to the conversation. Block rules on the resolved addresses are
+	// still enforced upstream (resolveApprovedName) before this runs.
+	turboConvOK := turbo && d.GetBool(SettingAutoApproveConversationAsks, false)
 	tx, err := d.Begin()
 	if err != nil {
 		return nil, false, err
@@ -395,7 +402,7 @@ WHERE id=$1 AND status='pending' AND target_key IS NOT NULL`, id).Scan(&initialT
 	if err != nil {
 		return nil, false, err
 	}
-	if turbo && !initialTaskID.Valid {
+	if turbo && !initialTaskID.Valid && !turboConvOK {
 		return nil, false, ErrTurboNotApplied
 	}
 	taskGateEnabled, taskTurbo := true, false
@@ -424,7 +431,9 @@ WHERE id=$1 AND status='pending' AND target_key IS NOT NULL FOR UPDATE`, id).Sca
 	if err != nil {
 		return nil, false, err
 	}
-	if turbo && !(taskID.Valid && taskTurbo) {
+	// A task request needs its task in Turbo mode; a task-less (conversation)
+	// request needs the conversation switch on and an actual conversation to pin to.
+	if turbo && !(taskID.Valid && taskTurbo) && !(turboConvOK && !taskID.Valid && convID.Valid) {
 		return nil, false, ErrTurboNotApplied
 	}
 	if allowed && taskID.Valid && !taskGateEnabled {
