@@ -1,6 +1,7 @@
 package server
 
 import (
+	"container/heap"
 	"context"
 	"crypto/x509"
 	"encoding/base64"
@@ -245,27 +246,83 @@ func retestConcurrencyLimit() int {
 	return n
 }
 
-// resizableSem is a counting semaphore whose limit can change at runtime. Free
-// slots are tokens in a buffered channel sized to maxRetestConcurrency: acquire
-// receives one, release returns it, so a cancelled waiter never holds a slot.
-// Lowering the limit below the number of in-flight holders is applied lazily via
-// debt — the next `debt` releases are swallowed instead of returning a token —
-// so running retests drain down to the new limit rather than being interrupted.
+// severityRank maps a finding severity to its retest admission priority: a freed
+// slot is handed to the highest rank first (matching the Retesting page's
+// severity sort). Unknown or empty severities rank lowest.
+func severityRank(sev string) int {
+	switch strings.ToLower(strings.TrimSpace(sev)) {
+	case "critical":
+		return 4
+	case "high":
+		return 3
+	case "medium":
+		return 2
+	case "low":
+		return 1
+	default:
+		return 0
+	}
+}
+
+// retestWaiter is one goroutine parked in acquirePriority waiting for a slot.
+// sev ranks the finding's severity (higher is admitted first); seq breaks ties in
+// arrival order (FIFO within a severity). ready is closed when the waiter is
+// granted a slot. index is its position in the heap, -1 once popped.
+type retestWaiter struct {
+	sev   int
+	seq   uint64
+	ready chan struct{}
+	index int
+}
+
+// retestWaiterHeap is a max-heap by severity, then min by seq (FIFO tie-break),
+// so the highest-severity longest-waiting retest is admitted first.
+type retestWaiterHeap []*retestWaiter
+
+func (h retestWaiterHeap) Len() int { return len(h) }
+func (h retestWaiterHeap) Less(i, j int) bool {
+	if h[i].sev != h[j].sev {
+		return h[i].sev > h[j].sev // higher severity first
+	}
+	return h[i].seq < h[j].seq // then FIFO within a severity
+}
+func (h retestWaiterHeap) Swap(i, j int) {
+	h[i], h[j] = h[j], h[i]
+	h[i].index = i
+	h[j].index = j
+}
+func (h *retestWaiterHeap) Push(x any) {
+	w := x.(*retestWaiter)
+	w.index = len(*h)
+	*h = append(*h, w)
+}
+func (h *retestWaiterHeap) Pop() any {
+	old := *h
+	n := len(old)
+	w := old[n-1]
+	old[n-1] = nil
+	w.index = -1
+	*h = old[:n-1]
+	return w
+}
+
+// resizableSem is a counting semaphore whose limit can change at runtime, and
+// which hands a freed slot to the HIGHEST-SEVERITY waiter rather than to whichever
+// goroutine the runtime happens to wake. `held` counts slots in use; a slot is
+// free whenever held < limit and the gate is not paused. Waiters park in a
+// severity-ordered heap and are granted slots by dispatchLocked, run on every
+// event that can free one (release, a grow via setLimit, or resume). Lowering the
+// limit below the live holder count simply stops new admissions until releases
+// drain held back under the new limit, so running retests are never interrupted.
+// Pause is a flag dispatchLocked honours, so a slot freed while paused admits no
+// one until resume — the hard guarantee that nothing starts while paused.
 type resizableSem struct {
-	tokens chan struct{}
-	mu     sync.Mutex
-	limit  int // current target slot count, 1..maxRetestConcurrency
-	debt   int // releases to swallow before returning a token (a pending shrink)
-	// Pause is an overlay on top of the token math: while paused, acquire blocks
-	// instead of taking a slot, so queued retests stay 'pending' and in-flight ones
-	// drain. The token count (limit/debt/release) is untouched. Two one-shot
-	// channels signal the transitions: `pausing` is closed when a pause begins (to
-	// wake acquirers already parked on a token), `running` is closed while NOT
-	// paused (to release acquirers waiting out a pause); each is replaced with a
-	// fresh open channel when the opposite transition happens.
-	paused  bool
-	pausing chan struct{}
-	running chan struct{}
+	mu      sync.Mutex
+	limit   int    // current target slot count, 1..maxRetestConcurrency
+	held    int    // slots currently occupied by running holders
+	seq     uint64 // monotonic arrival counter for FIFO tie-breaks
+	paused  bool   // while true, no waiter is admitted (in-flight ones drain)
+	waiters retestWaiterHeap
 }
 
 // newResizableSem builds a gate with `limit` free slots (clamped to 1..ceiling).
@@ -276,72 +333,85 @@ func newResizableSem(limit int) *resizableSem {
 	if limit > maxRetestConcurrency {
 		limit = maxRetestConcurrency
 	}
-	s := &resizableSem{
-		tokens:  make(chan struct{}, maxRetestConcurrency),
-		limit:   limit,
-		pausing: make(chan struct{}),
-		running: make(chan struct{}),
-	}
-	close(s.running) // start un-paused: acquirers proceed immediately
-	for i := 0; i < limit; i++ {
-		s.tokens <- struct{}{}
-	}
-	return s
+	return &resizableSem{limit: limit}
 }
 
-// acquire blocks until a slot frees or ctx is cancelled, and never returns while
-// the gate is paused. It reports whether a slot was taken; on false nothing is
-// held and release must not be called.
+// dispatchLocked admits queued waiters, highest severity first, while slots are
+// free and the gate is not paused. Caller holds s.mu.
+func (s *resizableSem) dispatchLocked() {
+	for !s.paused && s.held < s.limit && s.waiters.Len() > 0 {
+		w := heap.Pop(&s.waiters).(*retestWaiter)
+		s.held++
+		close(w.ready) // grant: the parked acquirePriority returns true
+	}
+}
+
+// acquire blocks until a slot frees or ctx is cancelled, at the lowest priority.
+// It reports whether a slot was taken; on false nothing is held and release must
+// not be called.
 func (s *resizableSem) acquire(ctx context.Context) bool {
-	for {
-		s.mu.Lock()
-		paused, pausing, running := s.paused, s.pausing, s.running
+	return s.acquirePriority(ctx, 0)
+}
+
+// acquirePriority is acquire with a severity rank: when several retests wait for
+// the same freed slot, the highest rank is admitted first (ties broken FIFO). It
+// never returns while the gate is paused.
+func (s *resizableSem) acquirePriority(ctx context.Context, severity int) bool {
+	s.mu.Lock()
+	// Fast path: a slot is free, not paused, and nobody is queued ahead of us. If
+	// anyone waits, the heap must decide order, so we queue instead of jumping in.
+	if !s.paused && s.held < s.limit && s.waiters.Len() == 0 {
+		s.held++
 		s.mu.Unlock()
-		if paused {
-			select {
-			case <-running: // resumed — re-evaluate
-				continue
-			case <-ctx.Done():
-				return false
-			}
-		}
-		select {
-		case <-s.tokens:
-			// Honour a pause that began between the check above and here, so a hard
-			// guarantee holds: nothing starts while paused. Give the slot back and
-			// wait out the pause instead of returning it.
-			s.mu.Lock()
-			if s.paused {
-				s.mu.Unlock()
-				s.tokens <- struct{}{} // never blocks: capacity == maxRetestConcurrency
-				continue
-			}
+		return true
+	}
+	w := &retestWaiter{sev: severity, seq: s.seq, ready: make(chan struct{}), index: -1}
+	s.seq++
+	heap.Push(&s.waiters, w)
+	s.mu.Unlock()
+
+	select {
+	case <-w.ready:
+		return true // granted: dispatchLocked already incremented held
+	case <-ctx.Done():
+		s.mu.Lock()
+		if s.removeWaiterLocked(w) {
 			s.mu.Unlock()
-			return true
-		case <-pausing: // a pause just began — abandon and wait for resume
-			continue
-		case <-ctx.Done():
-			return false
+			return false // still queued: nothing was held
 		}
+		s.mu.Unlock()
+		// Raced with a grant: a slot was handed to us as we cancelled. Give it back.
+		<-w.ready
+		s.release()
+		return false
 	}
 }
 
-// release returns a held slot, unless the limit was lowered while it ran, in
-// which case the slot is swallowed so the live pool shrinks.
+// removeWaiterLocked drops w from the wait heap if it is still queued, reporting
+// whether it was found (false means it was already granted). Caller holds s.mu.
+func (s *resizableSem) removeWaiterLocked(w *retestWaiter) bool {
+	if w.index < 0 || w.index >= s.waiters.Len() || s.waiters[w.index] != w {
+		return false
+	}
+	heap.Remove(&s.waiters, w.index)
+	return true
+}
+
+// release returns a held slot and admits the next waiter by priority. If the
+// limit was lowered below the live holder count while this slot ran, the freed
+// slot simply goes un-admitted until held drains back under the limit.
 func (s *resizableSem) release() {
 	s.mu.Lock()
-	if s.debt > 0 {
-		s.debt--
-		s.mu.Unlock()
-		return
+	defer s.mu.Unlock()
+	if s.held > 0 {
+		s.held--
 	}
-	s.mu.Unlock()
-	s.tokens <- struct{}{} // never blocks: capacity == maxRetestConcurrency
+	s.dispatchLocked()
 }
 
 // setLimit changes the number of concurrent slots (clamped to 1..ceiling).
-// Growing frees tokens (cancelling any pending shrink first); shrinking drains
-// free tokens now and records debt for the ones currently held.
+// Growing admits waiting retests up to the new limit; shrinking stops new
+// admissions until running retests drain held back under it.
 func (s *resizableSem) setLimit(n int) {
 	if n < 1 {
 		n = 1
@@ -351,34 +421,8 @@ func (s *resizableSem) setLimit(n int) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	switch {
-	case n > s.limit:
-		add := n - s.limit
-		if s.debt > 0 { // cancel a pending shrink before pushing new tokens
-			if c := min(add, s.debt); c > 0 {
-				s.debt -= c
-				add -= c
-			}
-		}
-		for ; add > 0; add-- {
-			select {
-			case s.tokens <- struct{}{}:
-			default: // pool already full — cannot happen, stay safe
-			}
-		}
-	case n < s.limit:
-		remove := s.limit - n
-		for remove > 0 {
-			select {
-			case <-s.tokens:
-				remove-- // a free token drained
-			default:
-				s.debt += remove // the rest are held; swallow them on release
-				remove = 0
-			}
-		}
-	}
 	s.limit = n
+	s.dispatchLocked()
 }
 
 // currentLimit reports the configured slot count (introspection and tests).
@@ -393,25 +437,15 @@ func (s *resizableSem) currentLimit() int {
 func (s *resizableSem) pause() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.paused {
-		return
-	}
 	s.paused = true
-	s.running = make(chan struct{}) // acquirers waiting out the pause block on this
-	close(s.pausing)                // wake acquirers parked on a token so they re-check
 }
 
-// resume lifts a pause, releasing every waiter to compete for a slot again.
-// Idempotent.
+// resume lifts a pause, admitting waiting retests by priority again. Idempotent.
 func (s *resizableSem) resume() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.paused {
-		return
-	}
 	s.paused = false
-	s.pausing = make(chan struct{}) // reset the "a pause began" signal
-	close(s.running)                // release acquirers waiting out the pause
+	s.dispatchLocked()
 }
 
 // isPaused reports whether the gate is currently paused.
