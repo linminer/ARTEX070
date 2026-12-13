@@ -35,6 +35,32 @@ func TestReplayRetestEnabled(t *testing.T) {
 	}
 }
 
+func TestReplayConcurrencyLimit(t *testing.T) {
+	t.Setenv("ARTEX_REPLAY_CONCURRENCY", "")
+	if got := replayConcurrencyLimit(); got != 16 {
+		t.Fatalf("default replay concurrency = %d, want 16", got)
+	}
+	// The replay pool must default larger than the agentic pool: cheap confirmations
+	// run in parallel instead of queueing behind the scarce agentic retest slots.
+	t.Setenv("ARTEX_RETEST_CONCURRENCY", "")
+	if replayConcurrencyLimit() <= retestConcurrencyLimit() {
+		t.Fatalf("replay pool (%d) must default larger than the agentic pool (%d)",
+			replayConcurrencyLimit(), retestConcurrencyLimit())
+	}
+	for in, want := range map[string]int{"1": 1, "32": 32, "64": 64} {
+		t.Setenv("ARTEX_REPLAY_CONCURRENCY", in)
+		if got := replayConcurrencyLimit(); got != want {
+			t.Errorf("ARTEX_REPLAY_CONCURRENCY=%q → %d, want %d", in, got, want)
+		}
+	}
+	for _, bad := range []string{"0", "-5", "abc", " "} {
+		t.Setenv("ARTEX_REPLAY_CONCURRENCY", bad)
+		if got := replayConcurrencyLimit(); got != 16 {
+			t.Errorf("ARTEX_REPLAY_CONCURRENCY=%q → %d, want fallback 16", bad, got)
+		}
+	}
+}
+
 func TestParseHeadHeaders(t *testing.T) {
 	head := "GET /p?q=1 HTTP/1.1\nHost: h\nX-A: 1\nX-B: two words\n\nAfter-Blank: ignored\n"
 	h := parseHeadHeaders(head)

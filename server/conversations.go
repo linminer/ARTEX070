@@ -539,19 +539,42 @@ func (s *Server) runConversation(c *db.Conversation, msg, busyKey string, userMe
 	}()
 }
 
-// runRetestConversation dispatches a retest turn like runConversation, but first
-// acquires a slot from retestSem so a bulk "Retest selected" does not launch every
-// retest's LLM turn at once and trip the provider's concurrent-request limit (429).
-// A queued retest keeps its 'pending' row until a slot frees; a stop or shutdown
-// while it waits is sealed by runConversationTurn's own ctx check. severity is the
-// finding's severity, so a freed slot goes to the highest-severity waiter first.
+// runRetestConversation dispatches a retest turn in two phases so a cheap replay
+// never holds a scarce agentic slot:
+//
+//  1. Replay tier (ARTEX_RETEST_REPLAY, off by default), gated by the large
+//     replaySem pool. The row stays 'pending' through this phase; a byte-for-byte
+//     replay of the recorded proof seals a "reproduced" verdict here and the agent
+//     never runs. A miss (or an ineligible / disabled / sandbox-required retest)
+//     falls through with the row still 'pending'.
+//  2. Agentic retest, gated by retestSem — the original path. Only retests that
+//     did not seal in phase 1 ever consume one of these scarce slots, and a freed
+//     slot goes to the highest-severity waiter first (severity is the finding's).
+//
+// A queued retest keeps its 'pending' row until a slot frees in whichever phase
+// it is waiting on; a stop or shutdown while it waits is sealed by
+// runConversationTurn's own ctx check (phase 2 always runs on a miss).
 func (s *Server) runRetestConversation(c *db.Conversation, msg, busyKey, severity string) {
 	ctx, cancel := s.conversationRunContext(c.ID, busyKey)
 	s.conversationWG.Add(1)
 	go func() {
 		defer s.conversationWG.Done()
-		// acquire reports false when cancelled/shut down before a slot freed; fall
-		// through so the turn seals the pending retest instead of leaking it as
+		// Phase 1: replay tier on its own pool. Sealing here skips the agent entirely.
+		if replayRetestEnabled() && !s.sandboxRequired() && s.replaySem != nil {
+			select {
+			case s.replaySem <- struct{}{}:
+				sealed := s.tryReplaySeal(ctx, c)
+				<-s.replaySem
+				if sealed {
+					return
+				}
+			case <-ctx.Done():
+				// Cancelled before a replay slot freed: fall through; phase 2 seals it.
+			}
+		}
+		// Phase 2: agentic retest on the scarce pool, highest severity admitted first.
+		// acquirePriority reports false when cancelled/shut down before a slot freed;
+		// fall through so the turn seals the pending retest instead of leaking it as
 		// 'pending'. A slot taken here is released even if the live limit shrank.
 		if s.retestSem != nil && s.retestSem.acquirePriority(ctx, severityRank(severity)) {
 			defer s.retestSem.release()
@@ -628,30 +651,10 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 			if !started {
 				return
 			}
-			// Replay-first tier (ARTEX_RETEST_REPLAY, off by default): before the
-			// agentic retester runs, try a cheap byte-replay of the recorded proof
-			// request. It only ever seals a "reproduced" verdict on a byte-for-byte
-			// match; anything else falls through to the full agent run below, so a fix
-			// is never declared here. Skipped under ARTEX_SANDBOX=required, where all
-			// target traffic must stay inside the per-task sandbox. The target scope
-			// mirrors the agent turn's (gate + pinned dialer), built locally because
-			// the agentic gctx is set up later.
-			if replayRetestEnabled() && !s.sandboxRequired() {
-				rctx := intercept.WithTargetScope(ctx, intercept.TargetScope{ConversationID: c.ID,
-					Enabled: func() bool { return c.TargetGate }, WaitBound: intercept.DefaultTargetWaitBound,
-					Interceptor: s.m.interceptor})
-				if hit, summary, evidence := s.tryReplayRetest(rctx, r); hit {
-					if err := s.m.pg.RecordFindingRetestResult(ctx, c.ID, "reproduced", summary, evidence); err != nil {
-						log.Printf("[conv %d] replay seal: %v", c.ID, err) // fall through to the agentic retest
-					} else {
-						_ = s.m.pg.SetFindingRetestKind(ctx, c.ID, "replay")
-						_, _ = s.m.pg.AppendConvActivity(c.ID, db.Activity{Worker: c.AgentKey, Kind: "text",
-							Summary: "Replay tier: the recorded proof request reproduced the original response — still vulnerable.", Detail: evidence})
-						finishStatus, finishReason = "completed", ""
-						return
-					}
-				}
-			}
+			// The replay-first tier (ARTEX_RETEST_REPLAY) runs BEFORE this point, in
+			// runRetestConversation's phase 1, so a cheap replay confirmation never
+			// holds an agentic slot. Reaching here means the retest is escalating to
+			// the full agent run (replay disabled, ineligible, or a miss).
 			sandboxCtx, cleanup, err := s.retestSandboxContext(ctx, r)
 			if err != nil {
 				finishReason = err.Error()
