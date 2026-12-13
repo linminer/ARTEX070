@@ -8,6 +8,7 @@ import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCc
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
+import { TablePagination } from "@/components/table-pagination";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TablePagination } from "@/components/table-pagination";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
 import type { RetestListItem } from "@/lib/types";
@@ -39,6 +39,17 @@ const verdictLabels: Record<"reproduced" | "fixed" | "inconclusive", string> = {
 type Scope = "all" | "active" | "done";
 type SortField = "started" | "finding" | "severity" | "retest";
 type SortDirection = "asc" | "desc";
+type Verdict = "reproduced" | "fixed" | "inconclusive";
+
+// The completed-retest verdicts the Result filter can show or hide.
+const VERDICTS: Verdict[] = ["reproduced", "fixed", "inconclusive"];
+
+// Badge colour per verdict: reproduced is an alarm, fixed reads positive, the rest muted.
+const verdictBadgeVariant: Record<Verdict, "destructive" | "default" | "secondary"> = {
+  reproduced: "destructive",
+  fixed: "default",
+  inconclusive: "secondary",
+};
 
 function isActive(r: RetestListItem) {
   return r.status === "pending" || r.status === "running";
@@ -55,17 +66,15 @@ function isEligible(r: RetestListItem) {
 // retestBadge shows the completed verdict when there is one, otherwise the run state.
 function retestBadge(r: RetestListItem) {
   if (r.status === "completed" && r.verdict) {
-    return (
-      <Badge variant={r.verdict === "reproduced" ? "destructive" : r.verdict === "fixed" ? "default" : "secondary"}>
-        {verdictLabels[r.verdict]}
-      </Badge>
-    );
+    return <Badge variant={verdictBadgeVariant[r.verdict]}>{verdictLabels[r.verdict]}</Badge>;
   }
   return <Badge variant={isActive(r) ? "outline" : "secondary"}>{statusLabels[r.status]}</Badge>;
 }
 
 export default function RetestingPage() {
   const [scope, setScope] = React.useState<Scope>("all");
+  // Completed retests whose verdict is NOT in this set are hidden. Default: all shown.
+  const [shownVerdicts, setShownVerdicts] = React.useState<Set<Verdict>>(() => new Set(VERDICTS));
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(100);
   const [sort, setSort] = React.useState<SortField>("started");
@@ -78,16 +87,34 @@ export default function RetestingPage() {
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
 
+  // Verdicts to hide (the ones toggled off). hideKey is the stable dependency so
+  // effects re-run on a real change, not on every render's fresh array.
+  const hideVerdicts = React.useMemo(() => VERDICTS.filter((v) => !shownVerdicts.has(v)), [shownVerdicts]);
+  const hideKey = hideVerdicts.join(",");
+
+  const toggleVerdict = React.useCallback((v: Verdict) => {
+    setShownVerdicts((prev) => {
+      const next = new Set(prev);
+      if (next.has(v)) next.delete(v);
+      else next.add(v);
+      return next;
+    });
+  }, []);
+
+  // Reset to the first page whenever a filter changes; the deps are the trigger.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filter inputs are the intended trigger, not values read in the body
   React.useEffect(() => {
     setPage(1);
-  }, [scope, pageSize, sort, dir]);
+  }, [scope, pageSize, sort, dir, hideKey]);
 
-  // Dropping the scope filter changes which rows are even eligible, so clear a
-  // stale selection rather than carry hidden picks across filters.
+  // Changing the scope or verdict filter changes which rows are even eligible, so
+  // clear a stale selection rather than carry hidden picks across filters.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filter inputs are the intended trigger, not values read in the body
   React.useEffect(() => {
     setSelected(new Set());
-  }, [scope]);
+  }, [scope, hideKey]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is a manual-refresh nonce kept as a dep to force a reload
   React.useEffect(() => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -97,6 +124,7 @@ export default function RetestingPage() {
           scope: scope === "all" ? undefined : scope,
           sort,
           dir,
+          hideVerdicts,
           page,
           pageSize,
         });
@@ -120,7 +148,7 @@ export default function RetestingPage() {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [scope, page, pageSize, sort, dir, refreshKey]);
+  }, [scope, page, pageSize, sort, dir, hideVerdicts, refreshKey]);
 
   const loaded = data?.page === page;
   const items = React.useMemo(() => (loaded ? data.items : []), [loaded, data]);
@@ -143,7 +171,8 @@ export default function RetestingPage() {
   );
   const selectedOnPage = pageEligibleFindingIds.filter((id) => selected.has(id));
   let headerChecked: boolean | "indeterminate" = false;
-  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length) headerChecked = true;
+  if (pageEligibleFindingIds.length > 0 && selectedOnPage.length === pageEligibleFindingIds.length)
+    headerChecked = true;
   else if (selectedOnPage.length > 0) headerChecked = "indeterminate";
 
   const toggleOne = React.useCallback((findingId: number, checked: boolean) => {
@@ -240,12 +269,36 @@ export default function RetestingPage() {
             {s.label}
           </Button>
         ))}
-        {data ? <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span> : null}
+        {data ? (
+          <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-muted-foreground text-xs">{t("Result")}</span>
+        {VERDICTS.map((v) => {
+          const on = shownVerdicts.has(v);
+          return (
+            <Button
+              key={v}
+              variant={on ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={on}
+              aria-label={t("{label} retests — click to show or hide", { label: verdictLabels[v] })}
+              onClick={() => toggleVerdict(v)}
+              className={cn(!on && "text-muted-foreground")}
+            >
+              {verdictLabels[v]}
+            </Button>
+          );
+        })}
       </div>
 
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
-          <span className="text-muted-foreground text-xs tabular-nums">{t("{count} selected", { count: selected.size })}</span>
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("{count} selected", { count: selected.size })}
+          </span>
           <Button
             size="sm"
             variant="outline"
@@ -282,7 +335,13 @@ export default function RetestingPage() {
                   ) : null}
                 </TableHead>
                 <SortableHead field="finding" label={t("Finding")} activeField={sort} direction={dir} onSort={onSort} />
-                <SortableHead field="severity" label={t("Severity")} activeField={sort} direction={dir} onSort={onSort} />
+                <SortableHead
+                  field="severity"
+                  label={t("Severity")}
+                  activeField={sort}
+                  direction={dir}
+                  onSort={onSort}
+                />
                 <SortableHead field="retest" label={t("Retest")} activeField={sort} direction={dir} onSort={onSort} />
                 <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
                 <TableHead className="text-right">{t("Session")}</TableHead>
@@ -290,8 +349,8 @@ export default function RetestingPage() {
             </TableHeader>
             <TableBody>
               {!loaded && !error
-                ? Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={i}>
+                ? ["r1", "r2", "r3", "r4", "r5"].map((k) => (
+                    <TableRow key={k}>
                       <TableCell colSpan={6}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>

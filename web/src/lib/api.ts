@@ -982,6 +982,8 @@ export const api = {
     scope?: "active" | "done";
     sort?: "started" | "finding" | "severity" | "retest";
     dir?: "asc" | "desc";
+    // Completed-retest verdicts to hide (reproduced/fixed/inconclusive). Omitted when none.
+    hideVerdicts?: ("reproduced" | "fixed" | "inconclusive")[];
     page: number;
     pageSize: number;
   }) => {
@@ -989,6 +991,7 @@ export const api = {
     if (params.scope) p.set("scope", params.scope);
     if (params.sort) p.set("sort", params.sort);
     if (params.dir) p.set("dir", params.dir);
+    if (params.hideVerdicts && params.hideVerdicts.length > 0) p.set("hide_verdicts", params.hideVerdicts.join(","));
     return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
   },
   startFindingRetest: (id: string, notes: string) =>

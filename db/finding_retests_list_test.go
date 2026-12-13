@@ -39,7 +39,7 @@ func TestListFindingRetestsPageSort(t *testing.T) {
 	// severity of each seeded row, in the order the query returned them.
 	orderedSeverities := func(sort RetestSort, asc bool) []string {
 		t.Helper()
-		items, _, err := d.ListFindingRetestsPage(ctx, RetestScopeAll, sort, asc, 1, 500)
+		items, _, err := d.ListFindingRetestsPage(ctx, RetestScopeAll, sort, asc, nil, 1, 500)
 		if err != nil {
 			t.Fatalf("list sort=%s asc=%v: %v", sort, asc, err)
 		}
@@ -81,7 +81,7 @@ func TestListFindingRetestsPageSort(t *testing.T) {
 	}
 
 	// Finding asc must order by ascending finding id.
-	items, _, err := d.ListFindingRetestsPage(ctx, RetestScopeAll, RetestSortFinding, true, 1, 500)
+	items, _, err := d.ListFindingRetestsPage(ctx, RetestScopeAll, RetestSortFinding, true, nil, 1, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
