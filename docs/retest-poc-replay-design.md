@@ -12,10 +12,14 @@ proposal below. It is a safe, default-off beachhead; the rest stays proposed.
 - **Flag:** `ARTEX_RETEST_REPLAY` (off by default). When off, every retest runs
   the agentic path exactly as before. Skipped entirely under
   `ARTEX_SANDBOX=required`, where all target traffic must stay inside the sandbox.
-- **Eligibility (narrower than §7):** exactly **one** `proof` snapshot, an
-  HTTP(S) **GET/HEAD**, with **no request body** (`ReqLen==0`). The evidence store
-  keeps only head blocks (not bodies), so a body-bearing request cannot be
-  byte-replayed from it; those, and multi-snapshot proofs, go straight to the agent.
+- **Eligibility (narrower than §7):** exactly **one** `proof` snapshot, an HTTP(S)
+  URL, and a request body within `replayMaxReqBody` (1 MiB). The exact recorded
+  request body is loaded from the evidence store (content-addressed, hash-verified),
+  so a body-bearing proof of **any method** — POST/PUT included — is replayed
+  byte-for-byte; a bigger body, or a multi-snapshot proof, goes to the agent. The
+  method is **not** restricted: replaying a recorded POST re-sends the same exploit
+  the agentic retest would re-run, under the same egress scope, target gate and
+  stealth cadence, and the tier still only ever seals `reproduced`.
 - **Assertion (stricter than §6):** a reproduction is a **byte-for-byte** match of
   the live response to the recorded proof — identical status, body length and body
   `sha256`. No status-class/marker heuristics in v1; anything that is not identical
@@ -25,10 +29,13 @@ proposal below. It is a safe, default-off beachhead; the rest stays proposed.
   not record `inconclusive` itself). The "fixed" judgment stays with the agent.
 - **Phase 0:** `finding_retests.kind` (`'agentic'` default, `'replay'` on a replay
   seal) is added so history/metrics can tell the two apart.
-- **Concurrency (deviation from §5):** v1 runs the replay *inside* the retest turn,
-  so it still holds a `retestSem` slot — but for the seconds of one HTTP round trip,
-  not the minutes of an LLM run, so the backlog still drains far faster. A dedicated
-  `ARTEX_REPLAY_CONCURRENCY` pool that bypasses the LLM semaphore (§5) is **deferred**.
+- **Concurrency (§5):** the replay runs as **phase 1** of `runRetestConversation`,
+  gated by a dedicated `replaySem` pool (`ARTEX_REPLAY_CONCURRENCY`, default 16) and
+  never holding a `retestSem` slot. The row stays `pending` through the replay; a
+  hit seals it there and the agent never runs, while a miss leaves the row `pending`
+  and escalates to **phase 2** (the agentic retest, gated by `retestSem` as today).
+  So a bulk retest confirms its replay-eligible findings in parallel on the cheap
+  pool, and only the misses compete for the scarce agentic slots.
 - **Egress:** the replay send uses the same target-pinned dialer + egress governor
   (noise profile pacing) as agent traffic, and does not follow redirects.
 
@@ -190,7 +197,8 @@ ambiguous "looks fixed" cases — which is exactly where judgment is needed.
 | **False "fixed"** on drift/WAF/relocation | Replay never emits `fixed`; always escalates on non-reproduction. |
 | Out-of-scope / unauthorized replay | Same egress-scope + target gate as agents; out-of-scope → `inconclusive`. |
 | Hammering a client target | Replay honors the stealth cadence; separate, tunable concurrency. |
-| Stale auth/CSRF/nonce → false non-repro | Those finding types are excluded from v1; they go agentic. |
+| Stale auth/CSRF/nonce → false non-repro | Replayed with the recorded body, but a stale nonce just changes the response → mismatch → escalate to the agent. Never a false "fixed". |
+| Replaying a destructive POST/PUT proof | Same request the agentic retest re-runs, under the same egress scope + target gate + stealth cadence; all behind `ARTEX_RETEST_REPLAY` (off by default). Bodies over 1 MiB escalate. |
 | Env drift (data reset, cert) reads as fixed | Can't — replay never concludes fixed; ambiguous → escalate. |
 | PoC rot as app changes | Escalation catches it; phase-2 stored assertions make rot visible. |
 

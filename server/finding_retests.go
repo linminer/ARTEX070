@@ -79,7 +79,84 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	for _, it := range items {
 		out = append(out, retestListDTO{RetestListItem: it, RefCode: fmt.Sprintf("ARTEX-F-%06d", it.FindingID)})
 	}
-	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit})
+	// Corpus-wide metrics (not page-scoped) so the page header can show the replay
+	// tier's contribution. A failure here must not sink the list.
+	metrics, err := pg.RetestMetrics(r.Context())
+	if err != nil {
+		log.Printf("[retests] metrics: %v", err)
+	}
+	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit, "queue": s.retestQueueStatus(r.Context(), pg), "metrics": metrics})
+}
+
+// retestQueueStatus is the live queue state the Retesting page renders its
+// controls from: whether the gate is paused, how many retests are waiting for a
+// slot (pending) vs mid-run (running), and the current concurrency limit.
+func (s *Server) retestQueueStatus(ctx context.Context, pg *db.DB) map[string]any {
+	pending, running := 0, 0
+	if pg != nil {
+		if p, r, err := pg.RetestQueueCounts(ctx); err == nil {
+			pending, running = p, r
+		}
+	}
+	paused, limit := false, 0
+	if s.retestSem != nil {
+		paused = s.retestSem.isPaused()
+		limit = s.retestSem.currentLimit()
+	}
+	return map[string]any{"paused": paused, "pending": pending, "running": running, "limit": limit}
+}
+
+// pauseRetestQueue holds back new retest starts; in-flight runs drain and queued
+// ones stay pending until resume. Idempotent.
+func (s *Server) pauseRetestQueue(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	if s.retestSem != nil {
+		s.retestSem.pause()
+	}
+	writeJSON(w, 200, s.retestQueueStatus(r.Context(), pg))
+}
+
+// resumeRetestQueue lifts a pause so queued retests can start again. Idempotent.
+func (s *Server) resumeRetestQueue(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	if s.retestSem != nil {
+		s.retestSem.resume()
+	}
+	writeJSON(w, 200, s.retestQueueStatus(r.Context(), pg))
+}
+
+// cancelPendingRetests aborts every queued (pending) retest before it starts, to
+// clear a backlog. Running retests are left alone. Each cancelled run seals its
+// own pending row as 'stopped' via the conversation turn's defer.
+func (s *Server) cancelPendingRetests(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	convIDs, err := pg.PendingRetestConversationIDs(r.Context())
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	// Snapshot the live cancel funcs under the lock, then cancel outside it.
+	s.chatMu.Lock()
+	cancels := make([]context.CancelCauseFunc, 0, len(convIDs))
+	for _, cid := range convIDs {
+		if cancel := s.chatCancel[s.convBusyKey(cid)]; cancel != nil {
+			cancels = append(cancels, cancel)
+		}
+	}
+	s.chatMu.Unlock()
+	for _, cancel := range cancels {
+		cancel(agent.AbortChatStoppedByUser)
+	}
+	writeJSON(w, 200, map[string]any{"cancelled": len(cancels), "queue": s.retestQueueStatus(r.Context(), pg)})
 }
 
 func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +258,7 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		s.chatMu.Lock()
 		s.chatBusy[busyKey] = true
 		s.chatMu.Unlock()
-		s.runRetestConversation(conv, retest.InitialMessage(), busyKey)
+		s.runRetestConversation(conv, retest.InitialMessage(), busyKey, f.Severity)
 	}
 	code := http.StatusOK
 	if created {

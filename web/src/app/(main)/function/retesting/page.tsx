@@ -4,7 +4,17 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ArrowUpRightIcon, RotateCcwIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  XIcon,
+  ZapIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
@@ -19,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { RetestListItem } from "@/lib/types";
+import type { RetestListItem, RetestMetrics, RetestQueue } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -71,6 +81,18 @@ function retestBadge(r: RetestListItem) {
   return <Badge variant={isActive(r) ? "outline" : "secondary"}>{statusLabels[r.status]}</Badge>;
 }
 
+// replayBadge marks a verdict the cheap byte-replay tier sealed (no agent run).
+// Agentic verdicts are the default and carry no badge, to keep rows uncluttered.
+function replayBadge(r: RetestListItem) {
+  if (r.kind !== "replay") return null;
+  return (
+    <Badge variant="outline" className="gap-1" title={t("Confirmed by the replay tier — no agent run")}>
+      <ZapIcon className="size-3" />
+      {t("Replay")}
+    </Badge>
+  );
+}
+
 export default function RetestingPage() {
   const [scope, setScope] = React.useState<Scope>("all");
   // Completed retests whose verdict is NOT in this set are hidden. Default: all shown.
@@ -79,13 +101,21 @@ export default function RetestingPage() {
   const [pageSize, setPageSize] = React.useState(100);
   const [sort, setSort] = React.useState<SortField>("started");
   const [dir, setDir] = React.useState<SortDirection>("desc");
-  const [data, setData] = React.useState<{ items: RetestListItem[]; total: number; page: number } | null>(null);
+  const [data, setData] = React.useState<{
+    items: RetestListItem[];
+    total: number;
+    page: number;
+    metrics: RetestMetrics;
+  } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   // Selection is keyed by finding id so it survives paging/sorting and maps
   // straight onto the per-finding retest action.
   const [selected, setSelected] = React.useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  // Live retest-queue state (paused + pending/running counts), refreshed each poll.
+  const [queue, setQueue] = React.useState<RetestQueue | null>(null);
+  const [queueBusy, setQueueBusy] = React.useState(false);
 
   // Verdicts to hide (the ones toggled off). hideKey is the stable dependency so
   // effects re-run on a real change, not on every render's fresh array.
@@ -134,7 +164,8 @@ export default function RetestingPage() {
           setPage(lastPage);
           return;
         }
-        setData({ items: result.items, total: result.total, page: result.page });
+        setData({ items: result.items, total: result.total, page: result.page, metrics: result.metrics });
+        setQueue(result.queue);
         setError(null);
       } catch (e) {
         if (!disposed) setError((e as Error).message);
@@ -241,6 +272,38 @@ export default function RetestingPage() {
     }
   }, [selected, bulkBusy]);
 
+  // Pause holds back new retest starts (in-flight ones drain); resume lifts it.
+  const togglePause = React.useCallback(async () => {
+    if (queueBusy || !queue) return;
+    setQueueBusy(true);
+    try {
+      const next = queue.paused ? await api.resumeRetestQueue() : await api.pauseRetestQueue();
+      setQueue(next);
+      toast.success(next.paused ? t("Retest queue paused — running retests will finish") : t("Retest queue resumed"));
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQueueBusy(false);
+    }
+  }, [queue, queueBusy]);
+
+  // Cancel every queued (pending) retest before it starts; running ones are left alone.
+  const cancelPending = React.useCallback(async () => {
+    if (queueBusy) return;
+    setQueueBusy(true);
+    try {
+      const res = await api.cancelPendingRetests();
+      setQueue(res.queue);
+      toast.success(t("Cancelled {count} queued retests", { count: res.cancelled }));
+      setRefreshKey((k) => k + 1);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQueueBusy(false);
+    }
+  }, [queueBusy]);
+
   const scopes: { id: Scope; label: string }[] = [
     { id: "all", label: t("All") },
     { id: "active", label: t("In progress") },
@@ -292,7 +355,54 @@ export default function RetestingPage() {
             </Button>
           );
         })}
+        <Button
+          variant={queue?.paused ? "default" : "outline"}
+          size="sm"
+          onClick={() => void togglePause()}
+          disabled={queueBusy || !queue}
+          aria-pressed={queue?.paused ?? false}
+        >
+          {queue?.paused ? (
+            <>
+              <PlayIcon /> {t("Resume queue")}
+            </>
+          ) : (
+            <>
+              <PauseIcon /> {t("Pause queue")}
+            </>
+          )}
+        </Button>
+        {queue?.paused ? <Badge variant="secondary">{t("Queue paused")}</Badge> : null}
+        {queue && (queue.running > 0 || queue.pending > 0) ? (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {t("{running} running · {pending} queued", { running: queue.running, pending: queue.pending })}
+          </span>
+        ) : null}
+        {queue && queue.pending > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void cancelPending()}
+            disabled={queueBusy}
+            aria-label={t("Cancel the queued retests waiting to start")}
+          >
+            <XIcon /> {t("Cancel queued ({count})", { count: queue.pending })}
+          </Button>
+        ) : null}
       </div>
+
+      {data && data.metrics.reproduced > 0 && data.metrics.replay_reproduced > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-muted-foreground text-xs">
+          <ZapIcon className="size-3.5" />
+          <span>
+            {t("Replay tier confirmed {replay} of {reproduced} reproductions ({percent}%) without the agent", {
+              replay: data.metrics.replay_reproduced,
+              reproduced: data.metrics.reproduced,
+              percent: Math.round(data.metrics.replay_share * 100),
+            })}
+          </span>
+        </div>
+      ) : null}
 
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2">
@@ -388,7 +498,12 @@ export default function RetestingPage() {
                     <TableCell>
                       <StatusBadge domain="severity" value={r.severity} dot />
                     </TableCell>
-                    <TableCell>{retestBadge(r)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {retestBadge(r)}
+                        {replayBadge(r)}
+                      </div>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                       {new Date(r.created_at).toLocaleString(intlLocale)}
                     </TableCell>

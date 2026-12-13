@@ -813,12 +813,17 @@ export interface ActiveFindingRetest {
   status: "pending" | "running";
 }
 
+// RetestKind is how a retest verdict was reached: the LLM retester ran
+// ("agentic"), or the cheap byte-replay tier confirmed reproduction ("replay").
+export type RetestKind = "agentic" | "replay";
+
 export interface FindingRetest {
   id: number;
   finding_id: number;
   conversation_id: number | null;
   status: "pending" | "running" | "completed" | "failed" | "stopped";
   verdict: "" | "reproduced" | "fixed" | "inconclusive";
+  kind: RetestKind;
   notes: string;
   summary: string;
   evidence: string;
@@ -836,6 +841,7 @@ export interface RetestListItem {
   conversation_id: number | null;
   status: FindingRetest["status"];
   verdict: FindingRetest["verdict"];
+  kind: RetestKind;
   created_at: string;
   finished_at: string | null;
   finding_name: string;
@@ -846,12 +852,35 @@ export interface RetestListItem {
   ref_code: string;
 }
 
+// RetestQueue is the live state of the retest concurrency gate, for the
+// Retesting page's queue controls.
+export interface RetestQueue {
+  paused: boolean;
+  pending: number; // retests waiting for a slot
+  running: number; // retests mid-run
+  limit: number; // current concurrency limit
+}
+
+// RetestMetrics summarizes the whole retest corpus; the headline is how much of
+// the still-vulnerable confirmation load the cheap replay tier carried.
+export interface RetestMetrics {
+  completed: number;
+  reproduced: number;
+  fixed: number;
+  inconclusive: number;
+  replay_reproduced: number;
+  agentic_reproduced: number;
+  replay_share: number; // replay_reproduced / reproduced, 0 when none
+}
+
 // RetestsPage is the server-side paginated response of the global retest list.
 export interface RetestsPage {
   items: RetestListItem[];
   total: number;
   page: number;
   page_size: number;
+  queue: RetestQueue;
+  metrics: RetestMetrics;
 }
 
 export interface Conversation {
