@@ -2978,5 +2978,12 @@
   "Still vulnerable": "Ainda vulnerável",
   "Fixed (retested)": "Corrigido (retestado)",
   "Any category": "Todas as categorias",
-  "Exfiltration": "Exfiltração"
+  "Exfiltration": "Exfiltração",
+  "Auto-approving conversation tool asks — chat and retest turns are never blocked": "Aprovando automaticamente as solicitações de ferramenta em conversas — os turnos de chat e de reteste nunca são bloqueados",
+  "Disabled — conversation tool asks need operator approval again": "Desativado — as solicitações de ferramenta em conversas precisam novamente da aprovação do operador",
+  "Auto-approve conversation tool asks": "Aprovar automaticamente as solicitações de ferramenta em conversas",
+  "Off by default. Chat and finding-retest turns run outside a task, so per-task Turbo never reaches them and their tool asks sit in the approval records waiting for you. When on, Turbo accepts these task-less asks automatically, exactly as it does for task asks. <b>Turning it on also accepts asks already pending from earlier.</b>": "Desativado por padrão. Os turnos de chat e de reteste de achado são executados fora de uma tarefa, então o Turbo por tarefa nunca os alcança e suas solicitações de ferramenta ficam nos registros de aprovação aguardando você. Quando ativado, o Turbo aceita essas solicitações sem tarefa automaticamente, exatamente como faz com as solicitações de tarefa. <b>Ativá-lo também aceita as solicitações já pendentes de antes.</b>",
+  "Intended for a single-operator box where you are the only reviewer. Human-only asks, target-address requests, and company-wide grants are excluded and still need manual approval. Read live, so it takes effect on the next poll; turning it off restores manual approval.": "Destinado a uma máquina de operador único em que você é o único revisor. Solicitações somente para humanos, solicitações de endereço de destino e concessões para toda a empresa são excluídas e ainda precisam de aprovação manual. Lido ao vivo, então entra em vigor na próxima sondagem; desativá-lo restaura a aprovação manual.",
+  "On · chat and retest turns are never blocked on approval": "Ativado · os turnos de chat e de reteste nunca são bloqueados para aprovação",
+  "Off · conversation tool asks need operator approval": "Desativado · as solicitações de ferramenta em conversas precisam de aprovação do operador"
 }

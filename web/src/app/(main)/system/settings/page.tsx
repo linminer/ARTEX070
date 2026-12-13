@@ -46,8 +46,15 @@ export default function SystemSettingsPage() {
     runtime,
     requests,
   } = state;
-  const { trafficCapture, agentTrafficBinding, autoApproveScope, injectPlanner, injectWorker, noaCompaction } =
-    switches;
+  const {
+    trafficCapture,
+    agentTrafficBinding,
+    autoApproveScope,
+    autoApproveConversationAsks,
+    injectPlanner,
+    injectWorker,
+    noaCompaction,
+  } = switches;
   const { enabled: webSearch, backend, proxy: proxyInput } = webSearchState;
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
@@ -180,6 +187,26 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => {
         setSwitch("autoApproveScope", !v);
+        toast.error(t("Save failed: {error}", { error: (e as Error).message }));
+      })
+      .finally(() => dispatch({ type: "request/finished", key: "save" }));
+  };
+
+  const toggleAutoApproveConversationAsks = (v: boolean) => {
+    setSwitch("autoApproveConversationAsks", v);
+    dispatch({ type: "request/started", key: "save" });
+    api
+      .setSettings({ auto_approve_conversation_asks: v })
+      .then((s) => {
+        apply(s);
+        toast.success(
+          v
+            ? t("Auto-approving conversation tool asks — chat and retest turns are never blocked")
+            : t("Disabled — conversation tool asks need operator approval again"),
+        );
+      })
+      .catch((e) => {
+        setSwitch("autoApproveConversationAsks", !v);
         toast.error(t("Save failed: {error}", { error: (e as Error).message }));
       })
       .finally(() => dispatch({ type: "request/finished", key: "save" }));
@@ -463,6 +490,40 @@ export default function SystemSettingsPage() {
               checked={autoApproveScope}
               disabled={!loaded || saving}
               onCheckedChange={toggleAutoApproveScope}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              {t("Auto-approve conversation tool asks")}
+            </CardTitle>
+            <CardDescription id="auto-approve-conversation-asks-description">
+              {rich(
+                t(
+                  "Off by default. Chat and finding-retest turns run outside a task, so per-task Turbo never reaches them and their tool asks sit in the approval records waiting for you. When on, Turbo accepts these task-less asks automatically, exactly as it does for task asks. <b>Turning it on also accepts asks already pending from earlier.</b>",
+                ),
+              )}
+              <br />
+              {t(
+                "Intended for a single-operator box where you are the only reviewer. Human-only asks, target-address requests, and company-wide grants are excluded and still need manual approval. Read live, so it takes effect on the next poll; turning it off restores manual approval.",
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="auto-approve-conversation-asks" className="text-sm font-normal text-muted-foreground">
+              {autoApproveConversationAsks
+                ? t("On · chat and retest turns are never blocked on approval")
+                : t("Off · conversation tool asks need operator approval")}
+            </Label>
+            <Switch
+              id="auto-approve-conversation-asks"
+              aria-describedby="auto-approve-conversation-asks-description"
+              checked={autoApproveConversationAsks}
+              disabled={!loaded || saving}
+              onCheckedChange={toggleAutoApproveConversationAsks}
             />
           </CardContent>
         </Card>

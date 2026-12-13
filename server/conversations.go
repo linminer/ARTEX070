@@ -691,6 +691,9 @@ func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelC
 	// switch through the API applies from the next turn.
 	gate := c.TargetGate
 	gctx := intercept.WithTargetScope(ctx, intercept.TargetScope{ConversationID: c.ID, Enabled: func() bool { return gate },
+		// Conversation turns (chat and finding retests) carry no task, so per-task
+		// Turbo never reaches them; the global switch lets their asks auto-accept.
+		Turbo:     func() bool { return pg.GetBool(db.SettingAutoApproveConversationAsks, false) },
 		WaitBound: intercept.DefaultTargetWaitBound, Interceptor: s.m.interceptor})
 	// On a manual stop ctx is cancelled; Chat already emits a clean "stopped by the user"
 	// step, so skip the raw-error entry — only surface genuine failures.

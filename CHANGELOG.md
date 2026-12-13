@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **An operator switch extends Turbo's automatic approvals to conversations (chat and finding retests), which have no per-task Turbo mode.** Chat and retest turns run as conversations, not tasks, so per-task Turbo never reached them: their tool asks, and the per-conversation target-pin request each new host raises, stayed in the approval records waiting for an operator even with Turbo on every task and `scope_auto_approve` on (company scope governs task egress coverage, not per-conversation target pins, so a host already in approved scope still prompted). A new System Settings switch **Auto-approve conversation tool asks** (`auto_approve_conversation_asks` on `GET`/`PUT /api/settings`), off by default, lets Turbo accept a conversation's task-less requests automatically, recorded in the approval records with `decided_by: turbo`: both the classic command asks and the target-address requests, whose resolved addresses are pinned to the conversation as an operator's click would pin them. The safety checks of a click are unchanged: the asset block rules still run on a resolved target address before anything is pinned, name resolution is unchanged, and human-only asks and company-wide scope grants are excluded and still wait for an operator. The switch is read live, so it takes effect on the next poll with no agent rebuild; turning it on also sweeps the backlog of conversation asks already pending. Mirrors the per-task Turbo mode and the single-operator `scope_auto_approve` switch; no schema migration.
+
 ## [0.9.0] - 2026-12-13
 
 ### Security

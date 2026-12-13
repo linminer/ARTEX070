@@ -14,6 +14,8 @@ export type SettingsSwitches = {
   agentTrafficBinding: boolean;
   /** Auto-approve agent scope: open worker egress on discovery (off by default). */
   autoApproveScope: boolean;
+  /** Auto-approve task-less (chat / finding-retest) tool asks via Turbo (off by default). */
+  autoApproveConversationAsks: boolean;
   /** Operation constraint injection scope (both on by default). */
   injectPlanner: boolean;
   injectWorker: boolean;
@@ -84,6 +86,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     trafficCapture: false,
     agentTrafficBinding: false,
     autoApproveScope: false,
+    autoApproveConversationAsks: false,
     injectPlanner: true,
     injectWorker: true,
     noaCompaction: false,
@@ -124,6 +127,7 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       trafficCapture: !!s.traffic_capture,
       agentTrafficBinding: !!s.agent_traffic_binding,
       autoApproveScope: !!s.scope_auto_approve,
+      autoApproveConversationAsks: !!s.auto_approve_conversation_asks,
       injectPlanner: s.constraints_inject_planner !== false,
       injectWorker: s.constraints_inject_worker !== false,
       noaCompaction: !!s.noa_compaction,
