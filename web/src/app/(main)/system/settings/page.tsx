@@ -445,6 +445,10 @@ export default function SystemSettingsPage() {
               {t(
                 "Intended for a single-operator box where you are the only reviewer. Company-wide grants are excluded and still need manual approval. The egress allowlist is read live, so it takes effect on the next connection; turning it off restores manual approval for newly discovered scope.",
               )}
+              <br />
+              {t(
+                "This affects egress scope approval only — the per-task Target gate and asset interception rules approve targets and tool calls separately and are not changed by this switch.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-between gap-4">
