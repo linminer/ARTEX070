@@ -1036,7 +1036,6 @@
   "{count} retests failed to start": "{count} yeniden test başlatılamadı",
   "No new retests to start": "Başlatılacak yeni yeniden test yok",
   "Retest of": "Yeniden test edilen",
-  "Open the finding this retest verifies": "Bu yeniden testin doğruladığı bulguyu aç",
   "Failed to switch LLM: {error}": "LLM değiştirilemedi: {error}",
   "Failed to unpin: {error}": "Sabitleme kaldırılamadı: {error}",
   "Failed to update category: {error}": "Kategori güncellenemedi: {error}",

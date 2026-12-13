@@ -1036,7 +1036,6 @@
   "{count} retests failed to start": "Falha ao iniciar {count} retestes",
   "No new retests to start": "Nenhum novo reteste para iniciar",
   "Retest of": "Reteste de",
-  "Open the finding this retest verifies": "Abrir o achado que este reteste verifica",
   "Failed to switch LLM: {error}": "Falha ao alternar o LLM: {error}",
   "Failed to unpin: {error}": "Falha ao desafixar: {error}",
   "Failed to update category: {error}": "Falha ao atualizar a categoria: {error}",
