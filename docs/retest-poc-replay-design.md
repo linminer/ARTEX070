@@ -25,10 +25,13 @@ proposal below. It is a safe, default-off beachhead; the rest stays proposed.
   not record `inconclusive` itself). The "fixed" judgment stays with the agent.
 - **Phase 0:** `finding_retests.kind` (`'agentic'` default, `'replay'` on a replay
   seal) is added so history/metrics can tell the two apart.
-- **Concurrency (deviation from §5):** v1 runs the replay *inside* the retest turn,
-  so it still holds a `retestSem` slot — but for the seconds of one HTTP round trip,
-  not the minutes of an LLM run, so the backlog still drains far faster. A dedicated
-  `ARTEX_REPLAY_CONCURRENCY` pool that bypasses the LLM semaphore (§5) is **deferred**.
+- **Concurrency (§5):** the replay runs as **phase 1** of `runRetestConversation`,
+  gated by a dedicated `replaySem` pool (`ARTEX_REPLAY_CONCURRENCY`, default 16) and
+  never holding a `retestSem` slot. The row stays `pending` through the replay; a
+  hit seals it there and the agent never runs, while a miss leaves the row `pending`
+  and escalates to **phase 2** (the agentic retest, gated by `retestSem` as today).
+  So a bulk retest confirms its replay-eligible findings in parallel on the cheap
+  pool, and only the misses compete for the scarce agentic slots.
 - **Egress:** the replay send uses the same target-pinned dialer + egress governor
   (noise profile pacing) as agent traffic, and does not follow redirects.
 
