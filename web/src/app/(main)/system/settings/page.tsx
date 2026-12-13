@@ -52,7 +52,7 @@ export default function SystemSettingsPage() {
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
   const { set: keenableKeySet, input: keenableKeyInput } = apiKeys.keenable;
-  const { pythonInterpreter: pyInterp, workers } = runtime;
+  const { pythonInterpreter: pyInterp, workers, retestConcurrency } = runtime;
   const saving = requests.save.pending;
   const savingKey = requests.braveKey.pending;
   const savingTavilyKey = requests.tavilyKey.pending;
@@ -60,6 +60,7 @@ export default function SystemSettingsPage() {
   const savingProxy = requests.proxy.pending;
   const savingGlobalProxy = requests.globalProxy.pending;
   const savingWorkers = requests.workers.pending;
+  const savingRetest = requests.retestConcurrency.pending;
   const testing = requests.test.pending;
   const testingGlobalProxy = requests.globalProxyTest.pending;
   // Pure frontend preference: bypasses /api/settings, reads and writes localStorage directly.
@@ -83,6 +84,23 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error(t("Save failed: {error}", { error: (e as Error).message })))
       .finally(() => dispatch({ type: "request/finished", key: "workers" }));
+  };
+
+  const saveRetestConcurrency = () => {
+    const n = Number(retestConcurrency);
+    if (!Number.isInteger(n) || n <= 0) {
+      toast.error(t("Concurrency must be an integer greater than 0"));
+      return;
+    }
+    dispatch({ type: "request/started", key: "retestConcurrency" });
+    api
+      .setSettings({ retest_concurrency: n })
+      .then((s) => {
+        apply(s);
+        toast.success(t("Saved the retest concurrency limit (applies to retests started afterwards)"));
+      })
+      .catch((e) => toast.error(t("Save failed: {error}", { error: (e as Error).message })))
+      .finally(() => dispatch({ type: "request/finished", key: "retestConcurrency" }));
   };
 
   const savePython = () => {
@@ -891,6 +909,39 @@ export default function SystemSettingsPage() {
                 onChange={(e) => dispatch({ type: "runtimeChanged", patch: { workers: e.target.value } })}
               />
               <Button onClick={saveWorkers} disabled={!loaded || savingWorkers}>
+                {t("Save")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CpuIcon className="size-4" />
+              {t("Retest concurrency · simultaneous retests")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "The number of finding retests whose LLM turn runs at the same time (default 3). A bulk retest beyond this queues and starts as slots free. Changes <b>apply to retests started afterwards</b>; lowering it lets running retests drain down to the new limit — they are not interrupted.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={1}
+                max={64}
+                className="w-32 font-mono text-sm"
+                placeholder="3"
+                value={retestConcurrency}
+                disabled={!loaded || savingRetest}
+                onChange={(e) => dispatch({ type: "runtimeChanged", patch: { retestConcurrency: e.target.value } })}
+              />
+              <Button onClick={saveRetestConcurrency} disabled={!loaded || savingRetest}>
                 {t("Save")}
               </Button>
             </div>

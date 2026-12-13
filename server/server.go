@@ -142,9 +142,11 @@ type Server struct {
 	// retestSem bounds how many retest conversations run their LLM turn at once.
 	// A bulk "Retest selected" fans out many starts; without this they would all
 	// reach the provider together and trip its concurrent-request limit (429).
-	// Excess retests keep their 'pending' row and wait for a slot. Sized by
-	// ARTEX_RETEST_CONCURRENCY (default 3); nil (in tests) means no cap.
-	retestSem chan struct{}
+	// Excess retests keep their 'pending' row and wait for a slot. Its limit comes
+	// from the retest_concurrency system setting (ARTEX_RETEST_CONCURRENCY, else 3,
+	// as the startup fallback) and is resized live on a settings PUT; nil (in
+	// tests that build Server directly) means no cap.
+	retestSem *resizableSem
 
 	// triggerQ buffers P3 trigger fires PER AGENT. A per-agent "pump" launches runs up
 	// to a concurrency limit derived from the agent's policy: serial → limit 1 (+ optional
@@ -223,9 +225,16 @@ type triggeredRun struct {
 	targetGate bool
 }
 
-// retestConcurrencyLimit is the max number of retest LLM turns allowed to run at
-// once. Default 3; override with ARTEX_RETEST_CONCURRENCY (a positive integer).
-// Keeping this small leaves provider concurrency headroom for running tasks.
+// maxRetestConcurrency is the hard ceiling for the retest gate. It sizes the
+// token channel of every resizableSem and clamps both the stored setting and the
+// ARTEX_RETEST_CONCURRENCY fallback, so the UI can never over-provision the pool.
+const maxRetestConcurrency = 64
+
+// retestConcurrencyLimit is the startup fallback for the retest concurrency gate
+// when the retest_concurrency system setting is unset: ARTEX_RETEST_CONCURRENCY
+// (a positive integer) if present, else 3. Manager.RetestConcurrency layers the
+// stored setting on top, which wins once saved. Keeping the default small leaves
+// provider concurrency headroom for running tasks.
 func retestConcurrencyLimit() int {
 	n := 3
 	if v := os.Getenv("ARTEX_RETEST_CONCURRENCY"); v != "" {
@@ -234,6 +243,107 @@ func retestConcurrencyLimit() int {
 		}
 	}
 	return n
+}
+
+// resizableSem is a counting semaphore whose limit can change at runtime. Free
+// slots are tokens in a buffered channel sized to maxRetestConcurrency: acquire
+// receives one, release returns it, so a cancelled waiter never holds a slot.
+// Lowering the limit below the number of in-flight holders is applied lazily via
+// debt — the next `debt` releases are swallowed instead of returning a token —
+// so running retests drain down to the new limit rather than being interrupted.
+type resizableSem struct {
+	tokens chan struct{}
+	mu     sync.Mutex
+	limit  int // current target slot count, 1..maxRetestConcurrency
+	debt   int // releases to swallow before returning a token (a pending shrink)
+}
+
+// newResizableSem builds a gate with `limit` free slots (clamped to 1..ceiling).
+func newResizableSem(limit int) *resizableSem {
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > maxRetestConcurrency {
+		limit = maxRetestConcurrency
+	}
+	s := &resizableSem{tokens: make(chan struct{}, maxRetestConcurrency), limit: limit}
+	for i := 0; i < limit; i++ {
+		s.tokens <- struct{}{}
+	}
+	return s
+}
+
+// acquire blocks until a slot frees or ctx is cancelled. It reports whether a
+// slot was taken; on false nothing is held and release must not be called.
+func (s *resizableSem) acquire(ctx context.Context) bool {
+	select {
+	case <-s.tokens:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// release returns a held slot, unless the limit was lowered while it ran, in
+// which case the slot is swallowed so the live pool shrinks.
+func (s *resizableSem) release() {
+	s.mu.Lock()
+	if s.debt > 0 {
+		s.debt--
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+	s.tokens <- struct{}{} // never blocks: capacity == maxRetestConcurrency
+}
+
+// setLimit changes the number of concurrent slots (clamped to 1..ceiling).
+// Growing frees tokens (cancelling any pending shrink first); shrinking drains
+// free tokens now and records debt for the ones currently held.
+func (s *resizableSem) setLimit(n int) {
+	if n < 1 {
+		n = 1
+	}
+	if n > maxRetestConcurrency {
+		n = maxRetestConcurrency
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case n > s.limit:
+		add := n - s.limit
+		if s.debt > 0 { // cancel a pending shrink before pushing new tokens
+			if c := min(add, s.debt); c > 0 {
+				s.debt -= c
+				add -= c
+			}
+		}
+		for ; add > 0; add-- {
+			select {
+			case s.tokens <- struct{}{}:
+			default: // pool already full — cannot happen, stay safe
+			}
+		}
+	case n < s.limit:
+		remove := s.limit - n
+		for remove > 0 {
+			select {
+			case <-s.tokens:
+				remove-- // a free token drained
+			default:
+				s.debt += remove // the rest are held; swallow them on release
+				remove = 0
+			}
+		}
+	}
+	s.limit = n
+}
+
+// currentLimit reports the configured slot count (introspection and tests).
+func (s *resizableSem) currentLimit() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.limit
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string, opts ...Option) *Server {
@@ -247,7 +357,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		profChatAgents: map[int64]*agent.ChatAgent{},
 		provByProfile:  map[int64]*provEntry{},
 		taskAgents:     map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1),
-		retestSem:  make(chan struct{}, retestConcurrencyLimit()),
+		retestSem:  newResizableSem(m.RetestConcurrency()),
 		loginLimit: newLoginLimiter(time.Now), pwdLimit: newLoginLimiter(time.Now)}
 	s.llmHealth, s.llmHealthSync = newLLMHealthRegistry(ctx, m.pg)
 	for _, o := range opts {
@@ -4209,6 +4319,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"global_proxy_pool_entry":  poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
 		"python_interpreter":       strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
 		"workers":                  s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
+		"retest_concurrency":       s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
 		"task_concurrency_enabled": concOn,                      // task concurrency cap switch (default off)
 		"task_concurrency_limit":   concLimit,                   // max simultaneously running tasks (default 5 when enabled)
 		// LLM failover pool. Default off; when on, agents on the global active profile automatically
@@ -4295,6 +4406,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		GlobalProxy      *string `json:"global_proxy"`       // global egress proxy (http/https/socks5); null = keep, "" = clear (direct)
 		PythonInterp     *string `json:"python_interpreter"` // python interpreter path for the custom script tool
 		Workers          *int    `json:"workers"`            // number of concurrent worker agents (>0); applies to tasks started afterwards
+		// Max concurrent retest LLM turns (>0, clamped to the gate ceiling). Applies to
+		// retests started afterwards; the live gate is resized here, so running retests
+		// drain down to a lowered limit rather than being interrupted.
+		RetestConcurrency *int `json:"retest_concurrency"`
 		// task concurrency cap: max simultaneously "running" tasks. Off = unlimited; on, new tasks beyond the cap queue and start automatically as slots free up.
 		ConcurrencyEnabled *bool `json:"task_concurrency_enabled"`
 		ConcurrencyLimit   *int  `json:"task_concurrency_limit"`
@@ -4488,6 +4603,18 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		if err := s.m.SetWorkers(*req.Workers); err != nil {
 			writeErr(w, 400, err.Error())
 			return
+		}
+	}
+	if req.RetestConcurrency != nil {
+		if err := s.m.SetRetestConcurrency(*req.RetestConcurrency); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		// Resize the live gate so the change takes effect without a restart: a
+		// raised limit frees slots for queued retests now; a lowered one lets the
+		// running retests drain down to it. nil only in tests that skip New.
+		if s.retestSem != nil {
+			s.retestSem.setLimit(s.m.RetestConcurrency())
 		}
 	}
 	if req.ConcurrencyEnabled != nil || req.ConcurrencyLimit != nil {
