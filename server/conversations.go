@@ -549,14 +549,11 @@ func (s *Server) runRetestConversation(c *db.Conversation, msg, busyKey string) 
 	s.conversationWG.Add(1)
 	go func() {
 		defer s.conversationWG.Done()
-		if s.retestSem != nil {
-			select {
-			case s.retestSem <- struct{}{}:
-				defer func() { <-s.retestSem }()
-			case <-ctx.Done():
-				// Cancelled/shut down before a slot freed: fall through so the turn
-				// seals the pending retest instead of leaking it as 'pending'.
-			}
+		// acquire reports false when cancelled/shut down before a slot freed; fall
+		// through so the turn seals the pending retest instead of leaking it as
+		// 'pending'. A slot taken here is released even if the live limit shrank.
+		if s.retestSem != nil && s.retestSem.acquire(ctx) {
+			defer s.retestSem.release()
 		}
 		s.runConversationTurn(ctx, cancel, c, msg, busyKey)
 	}()

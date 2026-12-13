@@ -337,7 +337,13 @@ const (
 	// only routes the search backend) and the per-profile LLM proxy.
 	settingGlobalProxy = pgdb.GlobalProxySetting
 	settingWorkers     = "workers"
-	settingLLMRecord   = "llm_record"
+	// settingRetestConcurrency caps how many finding-retest LLM turns run at once.
+	// Default 3 (retestConcurrencyLimit / ARTEX_RETEST_CONCURRENCY as the fallback);
+	// the stored value wins once saved. Read live at retest dispatch and resized on
+	// PUT, so a change applies to retests started afterwards and running ones drain
+	// down to a lowered limit. Clamped to 1..maxRetestConcurrency.
+	settingRetestConcurrency = "retest_concurrency"
+	settingLLMRecord         = "llm_record"
 	// LLM failover (round-robin). Off by default — when on, an agent on the "globally
 	// active profile" switches to the next profile automatically when the current one is
 	// unavailable (out of credit/dead key/rate limit/service error).
@@ -434,6 +440,38 @@ func (m *Manager) SetWorkers(n int) error {
 		return fmt.Errorf("workers must be >0")
 	}
 	return m.pg.SetSetting(settingWorkers, strconv.Itoa(n))
+}
+
+// RetestConcurrency returns the max retest LLM turns allowed to run at once. The
+// stored setting wins; absent, the ARTEX_RETEST_CONCURRENCY fallback (else 3) is
+// used. Clamped to 1..maxRetestConcurrency. Read live at retest dispatch and on a
+// settings PUT, so a change applies to retests started afterwards.
+func (m *Manager) RetestConcurrency() int {
+	n := retestConcurrencyLimit() // env fallback, else 3
+	if v, ok, err := m.pg.GetSetting(settingRetestConcurrency); err == nil && ok {
+		if parsed, perr := strconv.Atoi(strings.TrimSpace(v)); perr == nil && parsed >= 1 {
+			n = parsed
+		}
+	}
+	if n < 1 {
+		n = 1
+	}
+	if n > maxRetestConcurrency {
+		n = maxRetestConcurrency
+	}
+	return n
+}
+
+// SetRetestConcurrency persists the retest concurrency cap. Values <=0 are
+// rejected; a value above the gate ceiling is clamped to maxRetestConcurrency.
+func (m *Manager) SetRetestConcurrency(n int) error {
+	if n <= 0 {
+		return fmt.Errorf("retest_concurrency must be >0")
+	}
+	if n > maxRetestConcurrency {
+		n = maxRetestConcurrency
+	}
+	return m.pg.SetSetting(settingRetestConcurrency, strconv.Itoa(n))
 }
 
 // Enrich returns the asset auto-completion engine (may be nil if init failed).

@@ -37,6 +37,7 @@ export type ApiKeyField = { set: boolean; input: string };
 export type RuntimeSettings = {
   pythonInterpreter: string;
   workers: string;
+  retestConcurrency: string;
 };
 
 /**
@@ -52,6 +53,7 @@ export type SettingsRequest =
   | "globalProxy"
   | "globalProxyTest"
   | "workers"
+  | "retestConcurrency"
   | "test";
 
 export type SystemSettingsPageState = {
@@ -93,7 +95,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     keenable: { set: false, input: "" },
   },
   globalProxy: "",
-  runtime: { pythonInterpreter: "", workers: "3" },
+  runtime: { pythonInterpreter: "", workers: "3", retestConcurrency: "3" },
   requests: createRequests<SettingsRequest>([
     "save",
     "braveKey",
@@ -103,6 +105,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     "globalProxy",
     "globalProxyTest",
     "workers",
+    "retestConcurrency",
     "test",
   ]),
 };
@@ -142,7 +145,11 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
   return setSlice(
     next,
     "runtime",
-    mergePatch(next.runtime, { pythonInterpreter: s.python_interpreter ?? "", workers: String(s.workers ?? 3) }),
+    mergePatch(next.runtime, {
+      pythonInterpreter: s.python_interpreter ?? "",
+      workers: String(s.workers ?? 3),
+      retestConcurrency: String(s.retest_concurrency ?? 3),
+    }),
   );
 }
 
