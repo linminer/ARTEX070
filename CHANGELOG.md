@@ -4,10 +4,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
 ### Added
 
 - **YOLO mode — one click flips the aggressive-automation knobs.** The System Settings page gains a YOLO card that bundles the four aggression/noise toggles (Turbo default, scope auto-approve, operating mode, noise profile) behind one confirmed "Apply YOLO now", with "Safe defaults" to revert. Which toggles it flips and their values are operator-configurable and re-validated on save, nothing changes until applied, and the card shows the current live state for context. A new global `turbo_default` setting (off by default) lets a new task inherit Turbo only when the create request omits `turbo` — an explicit per-task value always wins — so this is the configurable form of "Turbo defaults on", not a hardcoded default change. These are operator aggression knobs on authorized targets, built reversible and never applied without an explicit click.
-- **Findings carry a category taxonomy with auto-detect, badges and a filter.** The single data-exfiltration heuristic is generalized into a taxonomy — Remote code execution, Pivot, Working credentials, and Data exfiltration — so each finding is auto-labeled (a finding may carry several) from the same keyword-over-vulnclass/name heuristic the exfiltration badge already used, now centralized in one registry (`db.FindingCategoryList`) that backs both the per-category badges on the Findings table and the category filter. Detection stays heuristic; a triage-model-backed classifier is a possible follow-up.
+- **Findings carry a category taxonomy with auto-detect, badges and a filter.** The single data-exfiltration heuristic is generalized into a taxonomy — Remote code execution, Pivot, Working credentials, Data exfiltration, and Misconfiguration — so each finding is auto-labeled (a finding may carry several) from the same keyword-over-vulnclass/name heuristic the exfiltration badge already used, now centralized in one registry (`db.FindingCategoryList`) that backs both the per-category badges on the Findings table and the category filter. Detection stays heuristic; a triage-model-backed classifier is a possible follow-up.
 
 ### Fixed
 
@@ -1542,7 +1544,8 @@ First release of this fork. The engine underneath is still upstream's, but this 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/linminer/ARTEX070/compare/v0.10.0...v0.11.0
 [0.8.0]: https://github.com/linminer/ARTEX070/compare/v0.7.2...v0.8.0
 [0.7.1]: https://github.com/BaaRai/ARTEX/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/BaaRai/ARTEX/compare/v0.6.0...v0.7.0
