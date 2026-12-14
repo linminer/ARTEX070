@@ -246,6 +246,18 @@ function TaskDetailInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get("id") ?? "";
+  // The in-app back arrow mirrors the browser Back button: pop to the actual
+  // previous page — the filtered/archived task list the user came from, whose tab,
+  // filters, page and scroll live in the URL — rather than pushing a fresh, bare
+  // /function/tasks. Fall back to the list only on a direct load with no history.
+  // Matches findings/detail's goBack.
+  const goBack = React.useCallback(() => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/function/tasks");
+    }
+  }, [router]);
   const [state, dispatch] = React.useReducer(taskDetailReducer, initialTaskDetailState);
   const { task, paused, loaded } = state.detail;
   const [tab, setTab] = useQueryState(
@@ -443,10 +455,8 @@ function TaskDetailInner() {
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex items-center gap-2">
           <SidebarTrigger className="-ml-1" />
-          <Button asChild variant="ghost" size="icon" className="size-7">
-            <Link href="/function/tasks">
-              <ArrowLeftIcon />
-            </Link>
+          <Button variant="ghost" size="icon" className="size-7" onClick={goBack} aria-label={t("Back to task list")}>
+            <ArrowLeftIcon />
           </Button>
           <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={task.name || task.description}>
             {task.name || task.description}
