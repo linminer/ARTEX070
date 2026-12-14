@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-14
+
+### Added
+
+- **Attack-path chaining — findings link into causal kill-chains, asserted and inferred.** Findings can now be joined by causal links ("finding A enabled finding B") in a new `finding_links` store (migration `0035`), rendered as an **Attack path** graph on the finding detail page. Links come from two sources. The agent asserts them live via a new optional `enabled_by` on `report_finding`, which resolves prior finding refs best-effort — an unknown, stale or self reference is skipped and reported, never failing the already-recorded finding. And an **operator-triggered backfill** (System Settings → **Attack-path inference** → "Infer attack paths") walks the existing exploration DAG and links every enabling ancestor — working credentials, pivots, genuine RCE — of each finding, so chains surface across the findings that predate the feature. The backfill is re-runnable and idempotent, and an inferred link never downgrades one an agent or operator asserted. Kill-chain data is curated and causal, kept distinct from the exploration DAG's record of what the agent explored; the finding-category taxonomy is the chain's vocabulary. Deferred to a later slice: per-node category fill-color, asset nodes in the rendered graph, and cross-task (`source_task_id`) inference.
+
+### Fixed
+
+- **The "rce" category token no longer mislabels "source" / "force" / "resource" as Remote code execution.** As a bare substring, `rce` matched inside unrelated words — `souRCE`, brute-`foRCE`, `resouRCE`, `commeRCE` — tagging ~60 findings as RCE, and once attack-path inference shipped it turned those false labels into enabling links. `rce` now matches only on a word boundary (Go `\b` in the badge, Postgres `\y` in the filter, kept in lockstep so the two never disagree), while bounded forms — `RCE`, `(RCE)`, `deserialization-rce`, `rce:` — still match. On a representative dataset this dropped false RCE badges from 79 to 18 (every one kept is a genuine RCE) and inferred attack-path links from 1,152 to 832.
+
 ## [0.11.0] - 2026-12-14
 
 ### Added
@@ -1544,7 +1554,8 @@ First release of this fork. The engine underneath is still upstream's, but this 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/linminer/ARTEX070/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/linminer/ARTEX070/compare/v0.10.0...v0.11.0
 [0.8.0]: https://github.com/linminer/ARTEX070/compare/v0.7.2...v0.8.0
 [0.7.1]: https://github.com/BaaRai/ARTEX/compare/v0.7.0...v0.7.1
