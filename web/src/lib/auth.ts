@@ -23,7 +23,13 @@ export function clearSession(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(TOKEN_KEY);
   clearTokenCookie();
-  window.location.href = "/login";
+  // Remember the page the expired session was on so re-login returns there.
+  // Inlined (not shared with navigation.ts) to keep this module import-free —
+  // its unit tests load it in isolation and reject any app import. Mirrors
+  // loginHrefWithReturn()/sanitizeReturnPath() in src/lib/navigation.ts.
+  const here = `${window.location.pathname ?? ""}${window.location.search ?? ""}`;
+  const skip = !here || here === "/" || here.startsWith("/login") || here.startsWith("/setup");
+  window.location.href = skip ? "/login" : `/login?returnTo=${encodeURIComponent(here)}`;
 }
 
 export const auth = {
