@@ -3066,5 +3066,7 @@
   "Inferring…": "Inférence…",
   "Infer attack-path links?": "Inférer les liens de chemin d'attaque ?",
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Analyse chaque découverte et ajoute des liens inférés depuis chaque ancêtre habilitant (RCE, pivot ou identifiants valides) de sa lignée d'exploration. Les liens définis par un agent ou un opérateur sont conservés ; réexécuter ne fait que combler les manques.",
-  "Infer": "Inférer"
+  "Infer": "Inférer",
+  "Remediation": "Remédiation",
+  "Remediation copied": "Remédiation copiée"
 }
