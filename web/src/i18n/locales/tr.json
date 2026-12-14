@@ -3077,5 +3077,15 @@
   "Show fix": "Düzeltmeyi göster",
   "Hide fix": "Düzeltmeyi gizle",
   "Unlocks {severity}": "{severity} kilidini açar",
-  "Enables {count} downstream": "{count} alt bulguyu etkinleştirir"
+  "Enables {count} downstream": "{count} alt bulguyu etkinleştirir",
+  "Attack Paths": "Saldırı Yolları",
+  "Chains where findings combine into worse outcomes. Fix the weakest link to break the whole path.": "Bulguların daha kötü sonuçlarda birleştiği zincirler. Tüm yolu kırmak için en zayıf halkayı düzeltin.",
+  "No attack paths yet. Findings aren't linked into chains.": "Henüz saldırı yolu yok. Bulgular zincirlere bağlı değil.",
+  "Couldn't load attack paths.": "Saldırı yolları yüklenemedi.",
+  "Keystones": "Kilit Noktalar",
+  "One fix here breaks multiple paths.": "Buradaki tek bir düzeltme birçok yolu kırar.",
+  "On {count} paths": "{count} yolda",
+  "Weakest link": "En zayıf halka",
+  "{count} hops": "{count} sıçrama",
+  "Some attack paths were omitted.": "Bazı saldırı yolları atlandı."
 }

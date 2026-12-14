@@ -677,6 +677,46 @@ export interface RemediationItem {
   chain_count: number;
 }
 
+// AttackPathNode is one finding on an enumerated attack path.
+export interface AttackPathNode {
+  id: number;
+  ref_code: string;
+  name: string;
+  severity: Severity | "";
+}
+
+// AttackPath is one end-to-end chain of findings, ordered entry → objective. severity
+// is the worst on the path; weakest_link is the least-severe finding on it — the
+// cheapest single fix that breaks the chain — with its own weakest_severity.
+export interface AttackPath {
+  nodes: AttackPathNode[];
+  kinds: string[];
+  length: number;
+  severity: Severity | "";
+  entry: string;
+  objective: string;
+  weakest_link: string;
+  weakest_severity: Severity | "";
+}
+
+// AttackPathKeystone is a finding that lies on path_count paths — a chokepoint where
+// one fix breaks many chains.
+export interface AttackPathKeystone {
+  id: number;
+  ref_code: string;
+  name: string;
+  severity: Severity | "";
+  path_count: number;
+}
+
+// AttackPathReport is the enumerated attack-path graph: paths worst-severity first,
+// keystones most-shared first, and whether enumeration hit its cap.
+export interface AttackPathReport {
+  paths: AttackPath[];
+  keystones: AttackPathKeystone[];
+  truncated: boolean;
+}
+
 // FindingQuery is the findings list pagination/filter/sort parameters.
 export interface FindingQuery {
   page: number;

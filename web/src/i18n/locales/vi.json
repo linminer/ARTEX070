@@ -3077,5 +3077,15 @@
   "Show fix": "Hiện cách khắc phục",
   "Hide fix": "Ẩn cách khắc phục",
   "Unlocks {severity}": "Mở khóa {severity}",
-  "Enables {count} downstream": "Kích hoạt {count} ở hạ nguồn"
+  "Enables {count} downstream": "Kích hoạt {count} ở hạ nguồn",
+  "Attack Paths": "Đường tấn công",
+  "Chains where findings combine into worse outcomes. Fix the weakest link to break the whole path.": "Các chuỗi nơi các phát hiện kết hợp thành hậu quả tệ hơn. Sửa mắt xích yếu nhất để phá vỡ toàn bộ đường đi.",
+  "No attack paths yet. Findings aren't linked into chains.": "Chưa có đường tấn công nào. Các phát hiện chưa được liên kết thành chuỗi.",
+  "Couldn't load attack paths.": "Không thể tải các đường tấn công.",
+  "Keystones": "Điểm then chốt",
+  "One fix here breaks multiple paths.": "Một bản sửa tại đây phá vỡ nhiều đường đi.",
+  "On {count} paths": "Trên {count} đường đi",
+  "Weakest link": "Mắt xích yếu nhất",
+  "{count} hops": "{count} bước",
+  "Some attack paths were omitted.": "Một số đường tấn công đã bị bỏ qua."
 }

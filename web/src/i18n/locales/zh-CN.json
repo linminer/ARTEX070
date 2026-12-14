@@ -3077,5 +3077,15 @@
   "Show fix": "显示修复",
   "Hide fix": "隐藏修复",
   "Unlocks {severity}": "可解锁{severity}",
-  "Enables {count} downstream": "可启用下游 {count} 项"
+  "Enables {count} downstream": "可启用下游 {count} 项",
+  "Attack Paths": "攻击路径",
+  "Chains where findings combine into worse outcomes. Fix the weakest link to break the whole path.": "各发现组合成更严重后果的链条。修复最薄弱环节即可打断整条路径。",
+  "No attack paths yet. Findings aren't linked into chains.": "暂无攻击路径。各发现尚未链接成链条。",
+  "Couldn't load attack paths.": "无法加载攻击路径。",
+  "Keystones": "关键节点",
+  "One fix here breaks multiple paths.": "在此处修复一个即可打断多条路径。",
+  "On {count} paths": "位于 {count} 条路径上",
+  "Weakest link": "最薄弱环节",
+  "{count} hops": "{count} 跳",
+  "Some attack paths were omitted.": "部分攻击路径已省略。"
 }

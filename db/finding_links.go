@@ -163,6 +163,30 @@ ORDER BY id`, findingID)
 	return out, rows.Err()
 }
 
+// AllFindingLinks returns every attack-path edge in the graph, oldest first — the
+// whole edge set with kind/confidence/source intact. Per-path enumeration needs this:
+// FindingLinksTouching is per-finding, and the chain-risk walk keeps only the from/to
+// ids. Returns an empty slice when there are no links.
+func (d *DB) AllFindingLinks() ([]FindingLink, error) {
+	rows, err := d.Query(`
+SELECT id, from_finding_id, to_finding_id, to_asset_id, kind, confidence, source, created_at
+FROM finding_links
+ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []FindingLink{}
+	for rows.Next() {
+		var l FindingLink
+		if err := rows.Scan(&l.ID, &l.FromFindingID, &l.ToFindingID, &l.ToAssetID, &l.Kind, &l.Confidence, &l.Source, &l.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
 // --- ExplorationStore delegators (the agent holds an *ExplorationStore) ---
 
 // AddFindingLink records a finding→finding attack-path edge from the agent/worker

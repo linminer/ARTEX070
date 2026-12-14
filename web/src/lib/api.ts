@@ -21,6 +21,7 @@ import type {
   Asset,
   AssetInterceptRule,
   AssetInterceptRuleInput,
+  AttackPathReport,
   Audit,
   BatchCategoryItem,
   BatchControlItem,
@@ -779,6 +780,9 @@ export const api = {
   // first, for the first-class Remediation view the remediation teams work from.
   remediationWorklist: () =>
     get<{ items: RemediationItem[] }>("/exploration/findings/remediation").then((r) => arr(r.items)),
+  // attackPaths returns the attack paths enumerated across the finding-links graph:
+  // end-to-end chains with their worst severity and weakest link, plus keystone findings.
+  attackPaths: () => get<AttackPathReport>("/exploration/attack-path/paths"),
   // exportFindings triggers the findings page export and downloads the file. scope=selected
   // sends ids (a finding_id list); scope=filtered sends the current filters (the FindingQuery filter fields); scope=all ignores filters.
   exportFindings: async (opts: {
