@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **YOLO mode — one click flips the aggressive-automation knobs.** The System Settings page gains a YOLO card that bundles the four aggression/noise toggles (Turbo default, scope auto-approve, operating mode, noise profile) behind one confirmed "Apply YOLO now", with "Safe defaults" to revert. Which toggles it flips and their values are operator-configurable and re-validated on save, nothing changes until applied, and the card shows the current live state for context. A new global `turbo_default` setting (off by default) lets a new task inherit Turbo only when the create request omits `turbo` — an explicit per-task value always wins — so this is the configurable form of "Turbo defaults on", not a hardcoded default change. These are operator aggression knobs on authorized targets, built reversible and never applied without an explicit click.
+- **Findings carry a category taxonomy with auto-detect, badges and a filter.** The single data-exfiltration heuristic is generalized into a taxonomy — Remote code execution, Pivot, Working credentials, and Data exfiltration — so each finding is auto-labeled (a finding may carry several) from the same keyword-over-vulnclass/name heuristic the exfiltration badge already used, now centralized in one registry (`db.FindingCategoryList`) that backs both the per-category badges on the Findings table and the category filter. Detection stays heuristic; a triage-model-backed classifier is a possible follow-up.
+
+### Fixed
+
+- **LLM provider cards show "No rate limit" instead of "0/s · 0/min".** A rate limit of 0/0 means unlimited, but the provider cards rendered it as "0/s · 0/min", which reads like a stalled live counter rather than "no limit configured". Both-zero now shows "No rate limit", while a configured limit still shows "{rps}/s · {rpm}/min".
+- **The in-app back arrow returns to the previous page on the Task and Agent detail pages.** The ← arrow on a task detail and on an agent detail always jumped to its list, even when you arrived from somewhere else, and grew the history stack. Both now mirror the browser Back button — returning to the actual previous page when there is in-app history, and falling back to the list only on a direct load with no prior history — matching the finding-detail back arrow shipped in 0.10.0.
+- **The sidebar keeps its parent section highlighted on detail pages.** On `/function/tasks/detail`, `/function/findings/detail` and `/system/agents/detail` no sidebar item was highlighted, because the active match was exact-path. The sidebar now highlights the item whose route is the longest path-boundary prefix of the current page, so a detail page keeps its parent list active without double-highlighting a sibling (for example `/system/intercept` versus `/system/intercept/assets`).
+- **A deep link survives sign-in, and the login Back-trap is gone.** An unauthenticated visitor to a protected URL was sent to the login page with no memory of where they were headed (always landing on the task list after signing in), and via a history push that let Back re-enter the protected route and ping-pong to a blank screen. The intended destination is now carried through login and initial setup as a validated, same-origin `returnTo` (protocol-relative, backslash, absolute-URL and auth-page values are rejected, so it can never drive an open redirect), and the redirect uses `replace()` so the protected URL leaves no history entry to re-enter.
+- **The Tasks and Findings lists restore scroll position on Back.** Returning to either list from a detail page (or any in-app Back) landed at the top of a long list instead of where you left off. Both now restore the window scroll position per view — keyed by the active tab, filters and page — matching the Retesting page.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added
@@ -1529,7 +1542,7 @@ First release of this fork. The engine underneath is still upstream's, but this 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/linminer/ARTEX070/compare/v0.10.0...HEAD
 [0.8.0]: https://github.com/linminer/ARTEX070/compare/v0.7.2...v0.8.0
 [0.7.1]: https://github.com/BaaRai/ARTEX/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/BaaRai/ARTEX/compare/v0.6.0...v0.7.0
