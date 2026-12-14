@@ -27,6 +27,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useQueryState } from "@/hooks/use-query-state";
+import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
 import type { RetestListItem, RetestMetrics, RetestQueue } from "@/lib/types";
@@ -55,6 +57,11 @@ type Verdict = "reproduced" | "fixed" | "inconclusive";
 
 // The completed-retest verdicts the Result filter can show or hide.
 const VERDICTS: Verdict[] = ["reproduced", "fixed", "inconclusive"];
+
+// Allowed values for the URL-persisted filters (useQueryState validates against these).
+const SCOPE_VALUES: Scope[] = ["all", "active", "done"];
+const SORT_VALUES: SortField[] = ["queue", "started", "finding", "severity", "retest"];
+const DIR_VALUES: SortDirection[] = ["asc", "desc"];
 
 // Badge colour per verdict: reproduced is an alarm, fixed reads positive, the rest muted.
 const verdictBadgeVariant: Record<Verdict, "destructive" | "default" | "secondary"> = {
@@ -96,13 +103,19 @@ function replayBadge(r: RetestListItem) {
 }
 
 export default function RetestingPage() {
-  const [scope, setScope] = React.useState<Scope>("all");
-  // Completed retests whose verdict is NOT in this set are hidden. Default: all shown.
-  const [shownVerdicts, setShownVerdicts] = React.useState<Set<Verdict>>(() => new Set(VERDICTS));
+  // Primary filters live in the URL so Back/Forward — and returning from a
+  // "View session" navigation — restore the view the user left, matching the
+  // other list pages. Paging and selection stay local, as on those pages.
+  const [scopeStr, setScope] = useQueryState("scope", "all", SCOPE_VALUES);
+  const scope = scopeStr as Scope;
+  const [sortStr, setSort] = useQueryState("sort", "queue", SORT_VALUES);
+  const sort = sortStr as SortField;
+  const [dirStr, setDir] = useQueryState("dir", "desc", DIR_VALUES);
+  const dir = dirStr as SortDirection;
+  // Hidden verdicts travel as a comma-joined "hide" param; shown = all but these.
+  const [hideParam, setHideParam] = useQueryState("hide", "");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(100);
-  const [sort, setSort] = React.useState<SortField>("queue");
-  const [dir, setDir] = React.useState<SortDirection>("desc");
   const [data, setData] = React.useState<{
     items: RetestListItem[];
     total: number;
@@ -119,19 +132,28 @@ export default function RetestingPage() {
   const [queue, setQueue] = React.useState<RetestQueue | null>(null);
   const [queueBusy, setQueueBusy] = React.useState(false);
 
-  // Verdicts to hide (the ones toggled off). hideKey is the stable dependency so
-  // effects re-run on a real change, not on every render's fresh array.
-  const hideVerdicts = React.useMemo(() => VERDICTS.filter((v) => !shownVerdicts.has(v)), [shownVerdicts]);
-  const hideKey = hideVerdicts.join(",");
+  // Verdicts to hide, parsed from the URL "hide" param in canonical order (this
+  // also drops any unknown token). hideKey is the stable dependency so effects
+  // re-run on a real change, not on every render's fresh array.
+  const hideKey = React.useMemo(() => {
+    const present = new Set(hideParam.split(","));
+    return VERDICTS.filter((v) => present.has(v)).join(",");
+  }, [hideParam]);
+  const hideVerdicts = React.useMemo<Verdict[]>(() => (hideKey ? (hideKey.split(",") as Verdict[]) : []), [hideKey]);
+  const shownVerdicts = React.useMemo(() => new Set(VERDICTS.filter((v) => !hideVerdicts.includes(v))), [hideVerdicts]);
 
-  const toggleVerdict = React.useCallback((v: Verdict) => {
-    setShownVerdicts((prev) => {
-      const next = new Set(prev);
-      if (next.has(v)) next.delete(v);
-      else next.add(v);
-      return next;
-    });
-  }, []);
+  const toggleVerdict = React.useCallback(
+    (v: Verdict) => {
+      setHideParam((prev) => {
+        const hidden = new Set(VERDICTS.filter((x) => prev.split(",").includes(x)));
+        // A chip toggles whether its verdict is shown — i.e. absent from "hide".
+        if (hidden.has(v)) hidden.delete(v);
+        else hidden.add(v);
+        return VERDICTS.filter((x) => hidden.has(x)).join(",");
+      });
+    },
+    [setHideParam],
+  );
 
   // Reset to the first page whenever a filter changes; the deps are the trigger.
   // biome-ignore lint/correctness/useExhaustiveDependencies: filter inputs are the intended trigger, not values read in the body
@@ -186,6 +208,13 @@ export default function RetestingPage() {
   const loaded = data?.page === page;
   const items = React.useMemo(() => (loaded ? data.items : []), [loaded, data]);
 
+  // Remember the window scroll position per view (filters + page) so Back from a
+  // session returns to exactly where the user was, not the top of a fresh list.
+  // This page scrolls the window, which App Router resets on Back instead of
+  // restoring. See useScrollRestoration.
+  const viewKey = `${scope}|${sort}|${dir}|${page}|${pageSize}|${hideKey}`;
+  useScrollRestoration(loaded, viewKey);
+
   const onSort = React.useCallback(
     (field: SortField) => {
       if (field === sort) setDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -194,7 +223,7 @@ export default function RetestingPage() {
         setDir("desc");
       }
     },
-    [sort],
+    [sort, setSort, setDir],
   );
 
   // Eligible finding ids on the current page drive the header "select all" box.

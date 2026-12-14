@@ -816,7 +816,9 @@ export default function DashboardPage() {
                     tickLine={false}
                     axisLine={false}
                     tick={{ fontSize: 10 }}
-                    width={44}
+                    // Wide enough for a 6-char tick like "10000M"; at 44 the
+                    // leading digit of the top label was clipped by the axis edge.
+                    width={58}
                   />
                   <ChartTooltip
                     cursor={false}
