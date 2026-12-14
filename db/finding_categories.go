@@ -1,19 +1,25 @@
 package db
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // FindingCategory is one entry in the finding-category taxonomy: a stable key, an
-// English label (the frontend translates it), and the lowercased substrings that mark
-// a finding's vulnclass/name as belonging to the category.
+// English label (the frontend translates it), and the lowercased patterns that mark a
+// finding's vulnclass/name as belonging to the category. Tokens match as case-insensitive
+// substrings; WordTokens match only on word boundaries (for short tokens that would
+// otherwise match inside unrelated words — e.g. "rce" inside "source"/"force"/"resource").
 //
 // FindingCategoryList is the single source of truth: the per-finding category badges
 // (FindingCategoriesFor) and the Findings-page category filter (FindingFilter.Category,
-// via FindingCategoryTokens) both derive from the same token lists, so a badge and the
-// filter can never disagree.
+// via FindingCategoryTokens / FindingCategoryWordTokens) both derive from the same lists,
+// so a badge and the filter can never disagree.
 type FindingCategory struct {
-	Key    string
-	Label  string
-	Tokens []string
+	Key        string
+	Label      string
+	Tokens     []string
+	WordTokens []string
 }
 
 // FindingCategoryList is the ordered taxonomy. A finding may match several categories;
@@ -25,10 +31,14 @@ var FindingCategoryList = []FindingCategory{
 		Key:   "rce",
 		Label: "Remote code execution",
 		Tokens: []string{
-			"rce", "remote code execution", "command injection", "os command injection",
+			"remote code execution", "command injection", "os command injection",
 			"code injection", "arbitrary code execution", "arbitrary command execution",
 			"webshell", "web shell", "server-side template injection", "ssti",
 		},
+		// "rce" on its own is a word-boundary token: as a bare substring it matched
+		// "souRCE", "foRCE", "resouRCE", "commeRCE" and mislabeled ~66 findings. The
+		// boundary form still catches "RCE", "(RCE)", "deserialization-rce", "rce:".
+		WordTokens: []string{"rce"},
 	},
 	{
 		Key:    "pivot",
@@ -70,14 +80,38 @@ var findingCategoryByKey = func() map[string]FindingCategory {
 	return m
 }()
 
-// matches reports whether vulnclass+name contains any of the category's tokens
-// (case-insensitive substring), the same signal IsExfiltrationFinding uses.
+// findingCategoryWordRE holds the compiled word-boundary matcher for each category that
+// has WordTokens (keyed by category key). Built once; Go's \b must stay in step with the
+// Postgres \y boundaries the filter SQL uses (see FindingCategoryWordTokens), so the badge
+// and the filter never drift.
+var findingCategoryWordRE = func() map[string]*regexp.Regexp {
+	m := make(map[string]*regexp.Regexp, len(FindingCategoryList))
+	for _, c := range FindingCategoryList {
+		if len(c.WordTokens) == 0 {
+			continue
+		}
+		quoted := make([]string, len(c.WordTokens))
+		for i, t := range c.WordTokens {
+			quoted[i] = regexp.QuoteMeta(t)
+		}
+		// Tokens are already lowercase and matches() lowercases the haystack, so no
+		// case-insensitive flag is needed.
+		m[c.Key] = regexp.MustCompile(`\b(?:` + strings.Join(quoted, "|") + `)\b`)
+	}
+	return m
+}()
+
+// matches reports whether vulnclass+name contains any of the category's substring Tokens
+// (the same signal IsExfiltrationFinding uses) or any of its WordTokens at a word boundary.
 func (c FindingCategory) matches(vulnClass, name string) bool {
 	hay := strings.ToLower(vulnClass + " " + name)
 	for _, tok := range c.Tokens {
 		if strings.Contains(hay, tok) {
 			return true
 		}
+	}
+	if re := findingCategoryWordRE[c.Key]; re != nil && re.MatchString(hay) {
+		return true
 	}
 	return false
 }
@@ -107,10 +141,18 @@ func NormalizeFindingCategory(s string) string {
 	return ""
 }
 
-// FindingCategoryTokens returns the match tokens for a category key (nil when the key
-// is unknown), for the Findings filter's LIKE construction.
+// FindingCategoryTokens returns the substring match tokens for a category key (nil when
+// the key is unknown), for the Findings filter's LIKE construction.
 func FindingCategoryTokens(key string) []string {
 	return findingCategoryByKey[key].Tokens
+}
+
+// FindingCategoryWordTokens returns the word-boundary match tokens for a category key (nil
+// when the key is unknown or the category has none), for the Findings filter's regex (~)
+// construction. These match only as whole words; the filter wraps them in Postgres \y word
+// boundaries so the SQL agrees with matches()' Go \b boundaries.
+func FindingCategoryWordTokens(key string) []string {
+	return findingCategoryByKey[key].WordTokens
 }
 
 // FindingCategoryLabel returns the English label for a category key, or the key

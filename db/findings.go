@@ -284,17 +284,26 @@ func (f FindingFilter) where() (string, []any) {
 		WHERE r.finding_id = f.id AND r.status = 'completed' AND r.verdict <> ''
 		ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1) = $%d`, len(args)))
 	}
-	// Category filter: recognised (not a stored column) by matching any of the
-	// category's tokens as a case-insensitive substring of vulnclass + name — the same
-	// tokens FindingCategoriesFor uses for the badges, so the two never drift. An
-	// unknown/empty key yields no tokens and so adds no condition.
-	if tokens := FindingCategoryTokens(NormalizeFindingCategory(f.Category)); len(tokens) > 0 {
-		ors := make([]string, 0, len(tokens))
-		for _, tok := range tokens {
+	// Category filter: recognised (not a stored column) by matching the category's
+	// tokens against vulnclass + name — the same tokens FindingCategoriesFor uses for
+	// the badges, so the two never drift. Substring Tokens match via LIKE; WordTokens
+	// match only at word boundaries via Postgres regex (~) with \y, mirroring matches()'
+	// Go \b. An unknown/empty key yields no tokens and so adds no condition.
+	{
+		cat := NormalizeFindingCategory(f.Category)
+		haystack := "lower(f.vulnclass || ' ' || COALESCE(f.name, ''))"
+		var ors []string
+		for _, tok := range FindingCategoryTokens(cat) {
 			args = append(args, "%"+tok+"%")
-			ors = append(ors, fmt.Sprintf("lower(f.vulnclass || ' ' || COALESCE(f.name, '')) LIKE $%d", len(args)))
+			ors = append(ors, fmt.Sprintf("%s LIKE $%d", haystack, len(args)))
 		}
-		conds = append(conds, "("+strings.Join(ors, " OR ")+")")
+		if wtokens := FindingCategoryWordTokens(cat); len(wtokens) > 0 {
+			args = append(args, `\y(`+strings.Join(wtokens, "|")+`)\y`)
+			ors = append(ors, fmt.Sprintf("%s ~ $%d", haystack, len(args)))
+		}
+		if len(ors) > 0 {
+			conds = append(conds, "("+strings.Join(ors, " OR ")+")")
+		}
 	}
 	// task_id is a bigint column, compared as an integer (it cannot go through
 	// the text add above); empty/invalid values are ignored.
