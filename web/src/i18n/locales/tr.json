@@ -3068,5 +3068,11 @@
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Her bulguyu tarar ve keşif soyundaki her etkinleştirici atadan (RCE, pivot veya geçerli kimlik bilgileri) çıkarımsal bağlantılar ekler. Aracı ve operatör tarafından ayarlanmış bağlantılar korunur; yeniden çalıştırmak yalnızca boşlukları doldurur.",
   "Infer": "Çıkar",
   "Remediation": "Düzeltme",
-  "Remediation copied": "Düzeltme kopyalandı"
+  "Remediation copied": "Düzeltme kopyalandı",
+  "Redacted mode": "Maskeleme modu",
+  "Pseudonymize every identifiable field — hostnames, IPs, URLs, domains and email addresses — in the findings list, finding detail, attack-path graph, remediation worklist and the CSV/Markdown/JSON exports, so live engagement data can be demoed without exposing real targets. The server masks the data before it responds; the same host always maps to the same label, so attack chains stay readable. It is a view transform only — stored data is never changed, and turning it off restores the real values.": "Bulgular listesinde, bulgu ayrıntısında, saldırı yolu grafiğinde, düzeltme iş listesinde ve CSV/Markdown/JSON dışa aktarmalarında tanımlanabilir her alanı — ana bilgisayar adları, IP'ler, URL'ler, alan adları ve e-posta adresleri — takma adla değiştirir; böylece canlı angajman verileri gerçek hedefleri ifşa etmeden gösterilebilir. Sunucu verileri yanıt vermeden önce maskeler; aynı ana bilgisayar her zaman aynı etikete eşlenir, böylece saldırı zincirleri okunabilir kalır. Bu yalnızca bir görüntüleme dönüşümüdür — depolanan veriler hiçbir zaman değiştirilmez ve kapatmak gerçek değerleri geri yükler.",
+  "Mask identifiable data": "Tanımlanabilir verileri maskele",
+  "Redacted mode on — identifiable targets are masked across findings, the attack-path graph, the remediation worklist and exports.": "Maskeleme modu açık — tanımlanabilir hedefler bulgularda, saldırı yolu grafiğinde, düzeltme iş listesinde ve dışa aktarmalarda maskelenir.",
+  "Redacted mode off — findings and exports show real targets again.": "Maskeleme modu kapalı — bulgular ve dışa aktarmalar gerçek hedefleri yeniden gösterir.",
+  "Failed to load redacted mode: {error}": "Maskeleme modu yüklenemedi: {error}"
 }

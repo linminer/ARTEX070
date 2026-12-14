@@ -34,6 +34,7 @@ import (
 	"github.com/Autumn-27/artex/llmpolicy"
 	"github.com/Autumn-27/artex/llmpool"
 	"github.com/Autumn-27/artex/llmrec"
+	"github.com/Autumn-27/artex/redact"
 	"github.com/Autumn-27/artex/report"
 	"github.com/Autumn-27/artex/server/perm"
 	"github.com/Autumn-27/artex/traffic"
@@ -206,6 +207,13 @@ type Server struct {
 	archiveStore    *archivestore.Store
 	archiveStoreErr error
 	side            *sideQuestionState
+
+	// redactor pseudonymizes identifiable fields when demo-safety redacted mode is
+	// on (server/redaction.go). Built once, lazily, with a per-process random seed
+	// so pseudonyms are stable within a running server but cannot be correlated
+	// across deployments or reversed from the output. See redactor().
+	redactorOnce sync.Once
+	redactorVal  *redact.Redactor
 }
 
 // provEntry is a cached provider + its config for one LLM profile id.
@@ -2783,7 +2791,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 			for _, f := range fs {
 				out = append(out, findingFromDB(f, assets))
 			}
-			writeJSON(w, 200, out)
+			writeJSON(w, 200, s.maybeRedactFindingDTOs(out))
 			return
 		}
 		page := findingPaginationParam(q.Get("page"), 1, 0)
@@ -2798,6 +2806,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 		for _, f := range fs {
 			out = append(out, findingFromDB(f, assets))
 		}
+		out = s.maybeRedactFindingDTOs(out)
 		writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit})
 		return
 	}
@@ -2856,7 +2865,7 @@ func (s *Server) findings(w http.ResponseWriter, r *http.Request) {
 			s.resolveAssetIDs(sourceAssetIDs),
 		)...)
 	}
-	writeJSON(w, 200, out)
+	writeJSON(w, 200, s.maybeRedactFindingDTOs(out))
 }
 
 // normFilter maps the frontend's "all" sentinel (and empty) to "" so the DB layer
@@ -2959,6 +2968,7 @@ func (s *Server) getFinding(w http.ResponseWriter, r *http.Request) {
 		dto.SourceTaskID = sourceTaskID
 		dto.Inherited = inherited
 	}
+	s.maybeRedactFindingDTO(&dto)
 	writeJSON(w, 200, dto)
 }
 
@@ -3015,10 +3025,18 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.RemoveAll(stage)
-	if err = s.evidenceStore().StageFindingsExport(r.Context(), fs, stage, format == "md-zip"); err != nil {
+	// In redacted mode, never stage raw request/response bodies: they cannot be
+	// safely scrubbed. The per-finding markdown is still produced, from the
+	// redacted findings below.
+	copyBodies := format == "md-zip" && !s.redactionEnabled()
+	if err = s.evidenceStore().StageFindingsExport(r.Context(), fs, stage, copyBodies); err != nil {
 		evidenceError(w, err)
 		return
 	}
+	// Redact after staging: StageFindingsExport repopulates each finding's report
+	// and traffic bindings from the database, so masking must happen on the
+	// enriched rows, right before any export is built from them.
+	fs = s.maybeRedactFindings(fs)
 	now := time.Now()
 	stamp := now.Format("20060102-150405")
 	// Name a single-finding export after its ARTEX reference, so the downloaded
@@ -3055,7 +3073,7 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 		setDownload("text/csv; charset=utf-8", base+".csv")
 		_, _ = w.Write(report.FindingsCSV(fs))
 	case "json":
-		assets := s.resolveFindingAssets(fs)
+		assets := s.maybeRedactAssetMap(s.resolveFindingAssets(fs))
 		out := make([]FindingDTO, 0, len(fs))
 		for _, f := range fs {
 			for i := range f.TrafficBindings {
@@ -3187,6 +3205,11 @@ func (s *Server) findingAttackPath(w http.ResponseWriter, r *http.Request) {
 			findings[fid] = f
 		}
 	}
+	if s.redactionEnabled() {
+		for id, f := range findings {
+			findings[id] = s.redactFinding(f)
+		}
+	}
 	nodes, edges := attackPathGraph(findings, links)
 	writeJSON(w, 200, map[string]any{"nodes": nodes, "edges": edges})
 }
@@ -3214,7 +3237,7 @@ func (s *Server) remediationWorklist(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"items": items})
+	writeJSON(w, 200, map[string]any{"items": s.maybeRedactWorklist(items)})
 }
 
 // patchFinding partially updates a finding: any subset of {status, severity}.
@@ -4644,6 +4667,11 @@ func (s *Server) settingsPayload() map[string]any {
 		// Global default for a new task's Turbo mode when the create-task request omits
 		// turbo (default off); an explicit per-task value always wins.
 		"turbo_default": s.m.TurboDefault(),
+		// Demo-safety redaction (default off): when on, the read APIs serving
+		// engagement data pseudonymize every identifiable field (hostnames, IPs,
+		// URLs, domains, emails) before it leaves the server. View transform only —
+		// stored data is never changed.
+		"redacted_mode": s.m.RedactedMode(),
 		// YOLO preset: the operator's saved aggressive-automation target values. Config
 		// only — the UI applies it in one click through PUT /api/settings; stored, never auto-applied.
 		"yolo_preset": s.yoloPresetView(),
@@ -4748,6 +4776,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// Global default for a new task's Turbo mode when the create-task request omits
 		// turbo (default off). An explicit per-task turbo value always wins. null = unchanged.
 		TurboDefault *bool `json:"turbo_default"`
+		// Demo-safety redaction switch (default off). When on, read APIs pseudonymize
+		// identifiable fields before responding; stored data is untouched. Takes effect
+		// on the next read, no agent rebuild needed. null = unchanged.
+		RedactedMode *bool `json:"redacted_mode"`
 		// YOLO preset definition: the operator's saved aggressive-automation target values
 		// (a present field is included in one-click apply, an absent field is left alone).
 		// null = unchanged. This only stores the definition; it does not apply it.
@@ -4789,6 +4821,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	// value still overrides it at create time. No agent rebuild needed.
 	if req.TurboDefault != nil {
 		if err := s.m.SetTurboDefault(*req.TurboDefault); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	// Demo-safety redaction switch (off by default). Takes effect on the next read
+	// request; stored data is never changed either way.
+	if req.RedactedMode != nil {
+		if err := s.m.SetRedactedMode(*req.RedactedMode); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
