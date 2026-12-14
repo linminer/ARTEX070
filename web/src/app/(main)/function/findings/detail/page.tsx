@@ -5,7 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { ArrowLeftIcon, ArrowUpRightIcon, RotateCcwIcon, ShieldAlertIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, RotateCcwIcon, ShieldAlertIcon, WrenchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/copy-button";
@@ -26,6 +26,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
 import { findingReturnHref } from "@/lib/navigation";
+import { extractRemediation } from "@/lib/remediation";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingReportState, FindingStatus, Severity } from "@/lib/types";
 
@@ -171,6 +172,8 @@ function FindingDetailInner() {
   }
 
   const title = finding.name || finding.vulnclass || t("Uncategorized");
+  // Surface the fix as a first-class element instead of leaving it buried in the report.
+  const remediation = extractRemediation(finding.report);
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
@@ -226,6 +229,22 @@ function FindingDetailInner() {
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.summary || t("(no digest)")}</p>
                 </CardContent>
               </Card>
+              {remediation && (
+                <Card className="border-primary/40 bg-primary/5">
+                  <CardHeader className="flex-row items-center justify-between">
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                      <WrenchIcon className="size-4 text-primary" />
+                      {t("Remediation")}
+                    </CardTitle>
+                    <CopyButton text={remediation} successMessage={t("Remediation copied")} />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="max-h-[50vh] overflow-auto rounded-md bg-background/60 p-3">
+                      <Markdown text={remediation} />
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
               <FindingRetestPanel
                 key={id}
                 findingId={id}
