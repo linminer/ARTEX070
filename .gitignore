@@ -72,3 +72,9 @@ posture-runs/
 
 # benchmark runner output (one dir per run)
 benchmark-results/
+
+# local Docker Compose overrides (per-host ports/config, e.g. the dev console on :8787; not committed)
+/docker-compose.override.yml
+
+# local backlog scratch notes (to track it instead, delete this line and `git add docs/BACKLOG.md`)
+/docs/BACKLOG.md

@@ -12,6 +12,8 @@
 # next.js
 /.next/
 /out/
+# generated on every `next dev` / `next build` (see node_modules/next/.../generate-agent-files.js)
+/AGENTS.md
 
 # production
 /build
