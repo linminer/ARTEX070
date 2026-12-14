@@ -589,6 +589,8 @@ export interface Finding {
   inherited?: boolean;
   assets?: FindingAsset[];
   ts: string;
+  last_retest_at?: string; // most recent completed retest time (RFC3339); omitted when never retested
+  last_retest_verdict?: "reproduced" | "fixed" | "inconclusive"; // most recent completed retest outcome
 }
 
 // FindingsPage is the server-side paginated response of the findings list.

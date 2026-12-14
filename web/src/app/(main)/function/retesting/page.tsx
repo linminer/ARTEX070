@@ -47,7 +47,9 @@ const verdictLabels: Record<"reproduced" | "fixed" | "inconclusive", string> = {
 };
 
 type Scope = "all" | "active" | "done";
-type SortField = "started" | "finding" | "severity" | "retest";
+// "queue" is the default grouping (retesting now, then queued, then the rest); it has
+// no column header, so clicking any header switches to that explicit column sort.
+type SortField = "queue" | "started" | "finding" | "severity" | "retest";
 type SortDirection = "asc" | "desc";
 type Verdict = "reproduced" | "fixed" | "inconclusive";
 
@@ -99,7 +101,7 @@ export default function RetestingPage() {
   const [shownVerdicts, setShownVerdicts] = React.useState<Set<Verdict>>(() => new Set(VERDICTS));
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(100);
-  const [sort, setSort] = React.useState<SortField>("started");
+  const [sort, setSort] = React.useState<SortField>("queue");
   const [dir, setDir] = React.useState<SortDirection>("desc");
   const [data, setData] = React.useState<{
     items: RetestListItem[];

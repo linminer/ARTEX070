@@ -362,6 +362,8 @@ type FindingDTO struct {
 	VerificationNote      string                     `json:"verification_note"`
 	Counterevidence       string                     `json:"counterevidence,omitempty"`      // what was tested and did not work; optional
 	ConfidenceRationale   string                     `json:"confidence_rationale,omitempty"` // why the conclusion holds; optional
+	LastRetestAt          string                     `json:"last_retest_at,omitempty"`       // most recent completed retest time (RFC3339); "" = never retested
+	LastRetestVerdict     string                     `json:"last_retest_verdict,omitempty"`  // reproduced | fixed | inconclusive
 
 	ID           string `json:"id"`
 	FindingID    string `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
@@ -524,6 +526,10 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		Evidence:     f.Evidence,
 		Report:       f.Report,
 		TS:           rfc3339(f.CreatedAt),
+	}
+	if f.LastRetestAt != nil {
+		d.LastRetestAt = rfc3339(*f.LastRetestAt)
+		d.LastRetestVerdict = f.LastRetestVerdict
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {

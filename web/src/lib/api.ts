@@ -982,7 +982,7 @@ export const api = {
   // Global retest list for the Retesting page: every retest across tasks, newest first.
   retestsPage: (params: {
     scope?: "active" | "done";
-    sort?: "started" | "finding" | "severity" | "retest";
+    sort?: "queue" | "started" | "finding" | "severity" | "retest";
     dir?: "asc" | "desc";
     // Completed-retest verdicts to hide (reproduced/fixed/inconclusive). Omitted when none.
     hideVerdicts?: ("reproduced" | "fixed" | "inconclusive")[];

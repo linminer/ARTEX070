@@ -66,7 +66,7 @@ func TestAgentHooksConcurrentSwap(t *testing.T) {
 					t.Errorf("AugmentTools(nil base) = %d tools, want 0", len(out))
 					return
 				}
-				if got := renderSystem("planner", "DEFAULT", PlannerVars{}); got != "DEFAULT" {
+				if got := renderSystem("planner", "DEFAULT", PlannerVars{}); got != "DEFAULT"+EnglishOnlyDirective {
 					t.Errorf("renderSystem = %q, want the default", got)
 					return
 				}

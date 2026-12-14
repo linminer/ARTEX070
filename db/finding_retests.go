@@ -30,22 +30,22 @@ var ErrRetestNotRunning = errors.New("this retest has ended or has not started; 
 // FindingRetest is an immutable historical test once its conversation turn ends.
 // Snapshot is only loaded for the agent, never sent with the history list.
 type FindingRetest struct {
-	ID             int64           `json:"id"`
-	FindingID      int64           `json:"finding_id"`
-	ConversationID *int64          `json:"conversation_id"`
-	Status         string          `json:"status"`
-	Verdict        string          `json:"verdict"`
+	ID             int64  `json:"id"`
+	FindingID      int64  `json:"finding_id"`
+	ConversationID *int64 `json:"conversation_id"`
+	Status         string `json:"status"`
+	Verdict        string `json:"verdict"`
 	// Kind is how the verdict was reached: "agentic" (the LLM retester ran) or
 	// "replay" (the byte-replay tier confirmed reproduction). Default "agentic".
-	Kind           string          `json:"kind"`
-	Notes          string          `json:"notes"`
-	Snapshot       json.RawMessage `json:"snapshot,omitempty"`
-	Summary        string          `json:"summary"`
-	Evidence       string          `json:"evidence"`
-	Error          string          `json:"error"`
-	CreatedAt      time.Time       `json:"created_at"`
-	StartedAt      *time.Time      `json:"started_at"`
-	FinishedAt     *time.Time      `json:"finished_at"`
+	Kind       string          `json:"kind"`
+	Notes      string          `json:"notes"`
+	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
+	Summary    string          `json:"summary"`
+	Evidence   string          `json:"evidence"`
+	Error      string          `json:"error"`
+	CreatedAt  time.Time       `json:"created_at"`
+	StartedAt  *time.Time      `json:"started_at"`
+	FinishedAt *time.Time      `json:"finished_at"`
 }
 
 const retestCols = `id, finding_id, conversation_id, status, verdict, notes, summary, evidence, error, created_at, started_at, finished_at, kind`
@@ -175,7 +175,8 @@ const (
 type RetestSort string
 
 const (
-	RetestSortStarted  RetestSort = "started" // created_at (default)
+	RetestSortQueue    RetestSort = "queue"   // run-state priority: retesting now, then queued, then the rest (default)
+	RetestSortStarted  RetestSort = "started" // created_at
 	RetestSortFinding  RetestSort = "finding"
 	RetestSortSeverity RetestSort = "severity"
 	RetestSortRetest   RetestSort = "retest" // run state / verdict
@@ -197,8 +198,14 @@ func retestOrderBy(sort RetestSort, asc bool) string {
 		return "CASE f.severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 WHEN 'low' THEN 1 ELSE 0 END " + dir + ", r.id DESC"
 	case RetestSortRetest:
 		return "r.status " + dir + ", r.verdict " + dir + ", r.id DESC"
-	default: // RetestSortStarted
+	case RetestSortStarted:
 		return "r.created_at " + dir + ", r.id " + dir
+	default: // RetestSortQueue — the page default. Surface work in flight first:
+		// running (retesting now), then pending (queued), then everything else,
+		// newest activity first within each group. The run-state priority is fixed
+		// regardless of dir (there is no column header to flip it); dir only flips
+		// the within-group recency so the toggle still does something predictable.
+		return "CASE r.status WHEN 'running' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END ASC, r.created_at " + dir + ", r.id DESC"
 	}
 }
 
