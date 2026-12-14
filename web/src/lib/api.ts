@@ -82,6 +82,7 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  RemediationItem,
   ReportingOverview,
   RetestFindingLink,
   RetestQueue,
@@ -774,6 +775,10 @@ export const api = {
     get<FindingAssetTree>(`/exploration/findings/asset-tree?${findingFilterParams(q).toString()}`),
   findingStats: (company?: string) =>
     get<FindingStats>(`/exploration/findings/stats${company ? `?company=${encodeURIComponent(company)}` : ""}`),
+  // remediationWorklist returns every finding that carries remediation guidance, severity
+  // first, for the first-class Remediation view the remediation teams work from.
+  remediationWorklist: () =>
+    get<{ items: RemediationItem[] }>("/exploration/findings/remediation").then((r) => arr(r.items)),
   // exportFindings triggers the findings page export and downloads the file. scope=selected
   // sends ids (a finding_id list); scope=filtered sends the current filters (the FindingQuery filter fields); scope=all ignores filters.
   exportFindings: async (opts: {

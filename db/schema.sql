@@ -1319,6 +1319,15 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS confidence_rationale TEXT NOT NULL
 -- lessons still read status. Server whitelist, no CHECK (same as status).
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report_state TEXT NOT NULL DEFAULT 'none';
 CREATE INDEX IF NOT EXISTS idx_findings_report_state ON findings (report_state, created_at DESC);
+-- Remediation guidance, surfaced as a first-class field instead of being buried in report.
+-- STORED generated column derived from report (mirrors web/src/lib/remediation.ts): the body
+-- of the "## Remediation" section, keeping deeper sub-headings, up to the next level-1/2
+-- heading or end. Always in sync with report, auto-backfilled when added; see migration 0036
+-- for why the body uses a negative lookahead rather than a lazy quantifier.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS remediation TEXT
+    GENERATED ALWAYS AS (
+        nullif(btrim(substring(report FROM '(?is)##[ \t]+Remediation[^\n]*\n((?:(?!\n#{1,2}[ \t]).)*)'), E' \t\n\r'), '')
+    ) STORED;
 -- Stable human-readable reference code for downstream linkage, e.g. ARTEX-F-000123.
 -- STORED generated column derived from the serial id: auto-backfills existing rows
 -- on ALTER, immutable, one per finding. db.FindingRefCode mirrors it in Go for the

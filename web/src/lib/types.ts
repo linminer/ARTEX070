@@ -655,6 +655,22 @@ export interface FindingTaskOption {
   count: number;
 }
 
+// RemediationItem is one row of the remediation worklist: a finding that carries
+// remediation guidance, with just the fields the worklist view and its export need.
+// Severity-ordered server-side; remediation is the fix guidance (Markdown).
+export interface RemediationItem {
+  id: number;
+  ref_code: string;
+  name: string;
+  vulnclass: string;
+  severity: Severity | "";
+  status: FindingStatus;
+  categories: string[];
+  remediation: string;
+  task_id?: number;
+  created_at: string;
+}
+
 // FindingQuery is the findings list pagination/filter/sort parameters.
 export interface FindingQuery {
   page: number;

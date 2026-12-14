@@ -1215,6 +1215,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/asset-tree", perm.Authenticated, s.findingAssetTree)
 	s.handle(mux, "GET /api/exploration/findings/stats", perm.Authenticated, s.findingStats)
 	s.handle(mux, "GET /api/exploration/findings/export", perm.Authenticated, s.findingsExport)
+	s.handle(mux, "GET /api/exploration/findings/remediation", perm.Authenticated, s.remediationWorklist)
 	s.registerFindingTraffic(mux)
 	s.registerReporting(mux)
 	s.handle(mux, "GET /api/exploration/findings/{id}", perm.Authenticated, s.getFinding)
@@ -3203,6 +3204,17 @@ func (s *Server) inferAttackPath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"created": created, "scanned": scanned})
+}
+
+// remediationWorklist returns every finding that carries remediation guidance, severity
+// first, for the first-class Remediation view the remediation teams work from.
+func (s *Server) remediationWorklist(w http.ResponseWriter, r *http.Request) {
+	items, err := s.m.pg.RemediationWorklist()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"items": items})
 }
 
 // patchFinding partially updates a finding: any subset of {status, severity}.
