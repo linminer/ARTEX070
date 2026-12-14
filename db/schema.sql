@@ -1356,6 +1356,29 @@ CREATE TABLE IF NOT EXISTS finding_traffic_bindings (
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_order ON finding_traffic_bindings(finding_id, position, id);
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_snapshot ON finding_traffic_bindings(snapshot_id);
 
+-- Attack-path chaining (migration 0035): curated causal edges between findings.
+-- exploration_edges record what the agent EXPLORED; this records the asserted
+-- CAUSAL kill-chain — "finding A enabled finding B" (or gave access to asset C).
+-- One directed edge from a finding to another finding XOR an asset. source =
+-- agent | inferred | operator; confidence optional. FKs cascade on either end.
+CREATE TABLE IF NOT EXISTS finding_links (
+    id              BIGSERIAL PRIMARY KEY,
+    from_finding_id BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    to_finding_id   BIGINT     REFERENCES findings(id) ON DELETE CASCADE,
+    to_asset_id     BIGINT     REFERENCES assets(id)   ON DELETE CASCADE,
+    kind            TEXT NOT NULL DEFAULT 'enables' CHECK (kind IN ('enables','pivots_to','escalates')),
+    confidence      DOUBLE PRECISION,
+    source          TEXT NOT NULL DEFAULT 'agent' CHECK (source IN ('agent','inferred','operator')),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT finding_links_one_target CHECK ((to_finding_id IS NOT NULL) <> (to_asset_id IS NOT NULL)),
+    CONSTRAINT finding_links_no_self CHECK (to_finding_id IS NULL OR to_finding_id <> from_finding_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_finding_links_edge
+    ON finding_links (from_finding_id, COALESCE(to_finding_id, 0), COALESCE(to_asset_id, 0), kind);
+CREATE INDEX IF NOT EXISTS idx_finding_links_from ON finding_links (from_finding_id);
+CREATE INDEX IF NOT EXISTS idx_finding_links_to_finding ON finding_links (to_finding_id) WHERE to_finding_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_finding_links_to_asset ON finding_links (to_asset_id) WHERE to_asset_id IS NOT NULL;
+
 -- =====================================================================
 -- M. Backend log persistence
 -- =====================================================================
