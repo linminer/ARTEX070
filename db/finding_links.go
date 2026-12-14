@@ -33,9 +33,10 @@ const (
 
 // Finding-link sources (finding_links.source): who asserted the edge.
 const (
-	FindingLinkSourceAgent    = "agent"    // asserted by the worker via report_finding's enabled_by
-	FindingLinkSourceInferred = "inferred" // derived automatically (e.g. cross-task lineage)
-	FindingLinkSourceOperator = "operator" // set by a human operator
+	FindingLinkSourceAgent       = "agent"        // asserted by the worker via report_finding's enabled_by
+	FindingLinkSourceInferred    = "inferred"     // derived by a deterministic pass (DAG lineage, lateral segment)
+	FindingLinkSourceInferredLLM = "inferred_llm" // proposed by the LLM chain reasoner (a model hypothesis)
+	FindingLinkSourceOperator    = "operator"     // set by a human operator
 )
 
 // ValidFindingLinkKind reports whether s is a known attack-path edge kind.
@@ -50,7 +51,7 @@ func ValidFindingLinkKind(s string) bool {
 // ValidFindingLinkSource reports whether s is a known attack-path edge source.
 func ValidFindingLinkSource(s string) bool {
 	switch s {
-	case FindingLinkSourceAgent, FindingLinkSourceInferred, FindingLinkSourceOperator:
+	case FindingLinkSourceAgent, FindingLinkSourceInferred, FindingLinkSourceInferredLLM, FindingLinkSourceOperator:
 		return true
 	}
 	return false

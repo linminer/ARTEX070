@@ -1377,7 +1377,7 @@ CREATE TABLE IF NOT EXISTS finding_links (
     to_asset_id     BIGINT     REFERENCES assets(id)   ON DELETE CASCADE,
     kind            TEXT NOT NULL DEFAULT 'enables' CHECK (kind IN ('enables','pivots_to','escalates')),
     confidence      DOUBLE PRECISION,
-    source          TEXT NOT NULL DEFAULT 'agent' CHECK (source IN ('agent','inferred','operator')),
+    source          TEXT NOT NULL DEFAULT 'agent' CHECK (source IN ('agent','inferred','inferred_llm','operator')),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT finding_links_one_target CHECK ((to_finding_id IS NOT NULL) <> (to_asset_id IS NOT NULL)),
     CONSTRAINT finding_links_no_self CHECK (to_finding_id IS NULL OR to_finding_id <> from_finding_id)
