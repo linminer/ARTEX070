@@ -1277,6 +1277,10 @@ export interface Settings {
   // Global default for a new task's Turbo mode when the create-task request omits turbo
   // (off by default). An explicit per-task turbo value always wins at create time.
   turbo_default?: boolean;
+  // Demo-safety redaction (off by default). When on, the server pseudonymizes every
+  // identifiable field (hostnames, IPs, URLs, domains, emails) in the findings views
+  // and exports before responding. View transform only — stored data is untouched.
+  redacted_mode?: boolean;
   // YOLO preset: the operator's saved aggressive-automation target values. A present field
   // is included in the one-click apply; an absent field is left untouched. This is config
   // only — the Settings UI applies it through a normal settings PUT; storing it applies nothing.

@@ -3087,5 +3087,11 @@
   "On {count} paths": "位于 {count} 条路径上",
   "Weakest link": "最薄弱环节",
   "{count} hops": "{count} 跳",
-  "Some attack paths were omitted.": "部分攻击路径已省略。"
+  "Some attack paths were omitted.": "部分攻击路径已省略。",
+  "Redacted mode": "脱敏模式",
+  "Pseudonymize every identifiable field — hostnames, IPs, URLs, domains and email addresses — in the findings list, finding detail, attack-path graph, remediation worklist and the CSV/Markdown/JSON exports, so live engagement data can be demoed without exposing real targets. The server masks the data before it responds; the same host always maps to the same label, so attack chains stay readable. It is a view transform only — stored data is never changed, and turning it off restores the real values.": "在发现列表、发现详情、攻击路径图、修复工作清单以及 CSV/Markdown/JSON 导出中，对每个可识别字段（主机名、IP、URL、域名和电子邮件地址）进行假名化处理，从而可以演示真实的实战数据而不暴露真实目标。服务器在响应前即完成掩码；同一主机始终映射到同一标签，因此攻击链仍然清晰可读。这仅是一种视图转换——存储的数据永不更改，关闭后即可恢复真实值。",
+  "Mask identifiable data": "掩盖可识别数据",
+  "Redacted mode on — identifiable targets are masked across findings, the attack-path graph, the remediation worklist and exports.": "脱敏模式已开启——发现、攻击路径图、修复工作清单及导出中的可识别目标均被掩盖。",
+  "Redacted mode off — findings and exports show real targets again.": "脱敏模式已关闭——发现与导出重新显示真实目标。",
+  "Failed to load redacted mode: {error}": "加载脱敏模式失败：{error}"
 }

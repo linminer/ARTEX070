@@ -3087,5 +3087,11 @@
   "On {count} paths": "Trên {count} đường đi",
   "Weakest link": "Mắt xích yếu nhất",
   "{count} hops": "{count} bước",
-  "Some attack paths were omitted.": "Một số đường tấn công đã bị bỏ qua."
+  "Some attack paths were omitted.": "Một số đường tấn công đã bị bỏ qua.",
+  "Redacted mode": "Chế độ ẩn danh",
+  "Pseudonymize every identifiable field — hostnames, IPs, URLs, domains and email addresses — in the findings list, finding detail, attack-path graph, remediation worklist and the CSV/Markdown/JSON exports, so live engagement data can be demoed without exposing real targets. The server masks the data before it responds; the same host always maps to the same label, so attack chains stay readable. It is a view transform only — stored data is never changed, and turning it off restores the real values.": "Ẩn danh mọi trường có thể nhận dạng — tên máy chủ, IP, URL, tên miền và địa chỉ email — trong danh sách phát hiện, chi tiết phát hiện, đồ thị đường tấn công, danh sách khắc phục và các bản xuất CSV/Markdown/JSON, để có thể trình diễn dữ liệu tương tác thực mà không để lộ mục tiêu thật. Máy chủ che dữ liệu trước khi phản hồi; cùng một máy chủ luôn ánh xạ tới cùng một nhãn, nên các chuỗi tấn công vẫn dễ đọc. Đây chỉ là phép biến đổi hiển thị — dữ liệu đã lưu không bao giờ bị thay đổi, và tắt nó sẽ khôi phục các giá trị thật.",
+  "Mask identifiable data": "Che dữ liệu nhận dạng",
+  "Redacted mode on — identifiable targets are masked across findings, the attack-path graph, the remediation worklist and exports.": "Đã bật chế độ ẩn danh — các mục tiêu nhận dạng được che trong phát hiện, đồ thị đường tấn công, danh sách khắc phục và các bản xuất.",
+  "Redacted mode off — findings and exports show real targets again.": "Đã tắt chế độ ẩn danh — phát hiện và bản xuất hiển thị lại các mục tiêu thật.",
+  "Failed to load redacted mode: {error}": "Không tải được chế độ ẩn danh: {error}"
 }

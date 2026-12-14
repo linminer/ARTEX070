@@ -61,25 +61,9 @@ func (s *Server) inferLLMChains(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	system, user := db.BuildChainReasonPrompt(cands)
-	maxTok := cfg.MaxTokens
-	if maxTok <= 0 {
-		maxTok = 4096
-	}
-	ctx, cancel := context.WithTimeout(s.ctx, chainReasonTimeout)
-	defer cancel()
-	msg, stop, _, err := prov.Complete(ctx, llm.CompletionRequest{
-		System:    []string{system},
-		Messages:  []llm.Message{llm.UserText(user)},
-		MaxTokens: maxTok,
-	})
+	proposals, stop, err := s.runChainReasoner(prov, cfg, cands)
 	if err != nil {
 		writeErr(w, 502, err.Error())
-		return
-	}
-	proposals, err := db.ParseChainProposals(msg.Text())
-	if err != nil {
-		writeErr(w, 502, "could not parse model reply: "+err.Error())
 		return
 	}
 	created, considered, err := s.m.pg.SaveLLMChainLinks(proposals)
@@ -95,4 +79,33 @@ func (s *Server) inferLLMChains(w http.ResponseWriter, r *http.Request) {
 		"model":       cfg.Model,
 		"stop_reason": stop,
 	})
+}
+
+// runChainReasoner performs one reasoner round trip against a chosen backend: it builds
+// the prompt from the candidate digest, calls the provider with a bounded timeout, and
+// parses the reply into proposals. It does NOT persist — callers decide what to do with
+// the proposals (inferLLMChains saves them as links; the eval handler scores them
+// without writing). Extracting it lets both share one prompt/parse path and lets the
+// eval run many backends dry over the same candidates.
+func (s *Server) runChainReasoner(prov llm.Provider, cfg agent.Config, cands []db.ChainCandidate) ([]db.ChainProposal, string, error) {
+	system, user := db.BuildChainReasonPrompt(cands)
+	maxTok := cfg.MaxTokens
+	if maxTok <= 0 {
+		maxTok = 4096
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, chainReasonTimeout)
+	defer cancel()
+	msg, stop, _, err := prov.Complete(ctx, llm.CompletionRequest{
+		System:    []string{system},
+		Messages:  []llm.Message{llm.UserText(user)},
+		MaxTokens: maxTok,
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	proposals, err := db.ParseChainProposals(msg.Text())
+	if err != nil {
+		return nil, stop, err
+	}
+	return proposals, stop, nil
 }

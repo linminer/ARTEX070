@@ -57,7 +57,7 @@ func (s *Server) findingAssetTree(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, tree)
+	writeJSON(w, 200, s.maybeRedactAssetTree(tree))
 }
 
 // findingGroups serves the task-group page used by the global findings view.
@@ -87,7 +87,7 @@ func (s *Server) findingGroups(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{
-		"items":         groups,
+		"items":         s.maybeRedactFindingGroups(groups),
 		"total":         total,
 		"finding_total": findingTotal,
 		"page":          page,
