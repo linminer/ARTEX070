@@ -1347,6 +1347,7 @@
   "Low": "Faible",
   "Low {count}": "Faible {count}",
   "Fixed {count}": "Corrigé {count}",
+  "Resolved {count}": "Résolu {count}",
   "Low and above": "Faible et plus",
   "Lowercase letters / digits / hyphens, 1–64 characters": "Lettres minuscules / chiffres / tirets, 1 à 64 caractères",
   "Main Agent": "Agent principal",
