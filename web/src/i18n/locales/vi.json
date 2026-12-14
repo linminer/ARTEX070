@@ -3066,5 +3066,7 @@
   "Inferring…": "Đang suy luận…",
   "Infer attack-path links?": "Suy luận các liên kết đường tấn công?",
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Quét mọi phát hiện và thêm các liên kết suy luận từ mỗi tổ tiên hỗ trợ (RCE, pivot hoặc thông tin đăng nhập hợp lệ) trong dòng dõi khám phá của nó. Các liên kết do tác nhân và người vận hành đặt được giữ lại; chạy lại chỉ lấp đầy chỗ trống.",
-  "Infer": "Suy luận"
+  "Infer": "Suy luận",
+  "Remediation": "Khắc phục",
+  "Remediation copied": "Đã sao chép khắc phục"
 }
