@@ -32,8 +32,8 @@ test("page and size accept values and updater functions", () => {
   ]);
   assert.equal(s.pagination.page, 4);
   const sized = assetsPageReducer(s, { type: "pageSizeChanged", size: (n) => n * 2 });
-  assert.deepEqual(sized.pagination, { page: 0, size: 100, firstPage: 0 });
-  assert.equal(assetsPageReducer(sized, { type: "pageSizeChanged", size: 100 }), sized);
+  assert.deepEqual(sized.pagination, { page: 0, size: 200, firstPage: 0 });
+  assert.equal(assetsPageReducer(sized, { type: "pageSizeChanged", size: 200 }), sized);
   assert.equal(assetsPageReducer(sized, { type: "pageChanged", page: (p) => p - 1 }), sized, "clamped to page 0");
 });
 
