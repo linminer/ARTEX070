@@ -19,3 +19,7 @@
 ## Behavior change
 
 <!-- What an operator or an agent will notice. Write "none" when nothing changes. -->
+
+## Changelog
+
+- [ ] Added an entry under `## [Unreleased]` in `CHANGELOG.md`, so cutting a release is rename-and-date rather than reconstruction — or this change is not user-facing ("none").

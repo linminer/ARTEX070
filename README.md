@@ -440,6 +440,16 @@ The two build commands are both needed: `artex-worker` and `artex-egress-proxy` 
 services the runner instantiates per task, and a plain `docker compose up -d --build` skips them
 (the first task then fails with `No such image: artex-egress-proxy:local`, #900).
 
+`.dockerignore` hides `.git` from the build context, so Compose can't derive the version itself and
+a direct `docker compose build` bakes in `ARTEX_VERSION=dev` (or whatever is pinned in `.env`).
+`install.sh` and `update.sh` stamp `ARTEX_VERSION`/`ARTEX_REVISION` from `git describe` for the full
+install/upgrade flow. For the quick iterative "rebuild one service" loop, use the thin wrapper so the
+console reports the real version instead of `dev`:
+
+```bash
+scripts/dev-compose.sh build artex && scripts/dev-compose.sh up -d artex
+```
+
 The checkout build needs the Docker **buildx** plugin (BuildKit). Docker Desktop and
 get.docker.com include it; distro packages and Homebrew's docker CLI (Colima) may not. If
 `docker buildx version` fails, install `docker-buildx-plugin` or `docker-buildx`, or on macOS
