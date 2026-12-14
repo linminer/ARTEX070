@@ -3068,5 +3068,14 @@
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Analisa cada descoberta e adiciona vínculos inferidos de cada ancestral habilitador (RCE, pivô ou credenciais válidas) em sua linhagem de exploração. Os vínculos definidos por agente e por operador são mantidos; executar novamente apenas preenche lacunas.",
   "Infer": "Inferir",
   "Remediation": "Remediação",
-  "Remediation copied": "Remediação copiada"
+  "Every finding's fix, highest-impact first.": "A correção de cada achado, maior impacto primeiro.",
+  "Open findings only": "Apenas achados abertos",
+  "Export Markdown": "Exportar Markdown",
+  "Couldn't load the remediation worklist.": "Não foi possível carregar a lista de remediação.",
+  "No findings have remediation guidance yet.": "Nenhum achado tem orientação de remediação ainda.",
+  "Remediation copied": "Remediação copiada",
+  "Show fix": "Mostrar correção",
+  "Hide fix": "Ocultar correção",
+  "Unlocks {severity}": "Desbloqueia {severity}",
+  "Enables {count} downstream": "Habilita {count} a jusante"
 }

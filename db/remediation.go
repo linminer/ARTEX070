@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"sort"
 	"time"
 )
 
@@ -20,12 +21,22 @@ type RemediationItem struct {
 	Remediation string    `json:"remediation"`
 	TaskID      *int64    `json:"task_id,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
+	// ChainSeverity is the finding's severity after chain-risk uplift: the most
+	// severe of itself and everything it enables downstream (see ChainRiskFor). It
+	// equals Severity when the finding leads nowhere worse, and is the field the
+	// worklist prioritizes on — a low finding that unlocks a critical surfaces high.
+	ChainSeverity string `json:"chain_severity"`
+	// ChainCount is how many distinct findings this one enables downstream — its
+	// blast radius, and the "fix once, break many" number.
+	ChainCount int `json:"chain_count"`
 }
 
 // RemediationWorklist returns every finding that carries remediation guidance, ordered by
-// severity (critical first) then most recent, so a remediation team works the highest-impact
-// fixes first. remediation is the generated column derived from report (migration 0036), so
-// this reads the fix guidance without ever loading the full report blobs.
+// CHAIN-RISK severity (critical first) then most recent, so a remediation team works the
+// highest-impact fixes first — including a non-critical finding that is dangerous only
+// because of what it chains into. remediation is the generated column derived from report
+// (migration 0036), so this reads the fix guidance without ever loading the full report
+// blobs; the chain-risk uplift comes from ChainRiskFor over the finding_links graph.
 func (d *DB) RemediationWorklist() ([]*RemediationItem, error) {
 	const q = `
 		SELECT f.id, COALESCE(f.ref_code, ''), COALESCE(f.name, ''), COALESCE(f.vulnclass, ''),
@@ -58,7 +69,39 @@ func (d *DB) RemediationWorklist() ([]*RemediationItem, error) {
 		if it.Categories == nil {
 			it.Categories = []string{}
 		}
+		it.ChainSeverity = it.Severity // default; overwritten by the chain-risk pass below
 		out = append(out, it)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Chain-risk uplift: raise each item's effective severity to the worst finding it
+	// enables downstream, then re-order so those uplifted items sort with their peers.
+	ids := make([]int64, len(out))
+	for i, it := range out {
+		ids[i] = it.ID
+	}
+	risk, err := d.ChainRiskFor(ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range out {
+		if r, ok := risk[it.ID]; ok {
+			if r.EffectiveSeverity != "" {
+				it.ChainSeverity = r.EffectiveSeverity
+			}
+			it.ChainCount = r.DownstreamCount
+		}
+	}
+	// Stable re-sort by effective (chain) severity, then own severity, then recency —
+	// the SQL already delivered the own-severity/recency order, so equal chain-risk
+	// items keep it.
+	sort.SliceStable(out, func(i, j int) bool {
+		if ri, rj := chainSeverityRank(out[i].ChainSeverity), chainSeverityRank(out[j].ChainSeverity); ri != rj {
+			return ri < rj
+		}
+		return chainSeverityRank(out[i].Severity) < chainSeverityRank(out[j].Severity)
+	})
+	return out, nil
 }

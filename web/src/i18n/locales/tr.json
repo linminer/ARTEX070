@@ -3068,5 +3068,14 @@
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Her bulguyu tarar ve keşif soyundaki her etkinleştirici atadan (RCE, pivot veya geçerli kimlik bilgileri) çıkarımsal bağlantılar ekler. Aracı ve operatör tarafından ayarlanmış bağlantılar korunur; yeniden çalıştırmak yalnızca boşlukları doldurur.",
   "Infer": "Çıkar",
   "Remediation": "Düzeltme",
-  "Remediation copied": "Düzeltme kopyalandı"
+  "Every finding's fix, highest-impact first.": "Her bulgunun düzeltmesi, en yüksek etkiden başlayarak.",
+  "Open findings only": "Yalnızca açık bulgular",
+  "Export Markdown": "Markdown dışa aktar",
+  "Couldn't load the remediation worklist.": "Düzeltme iş listesi yüklenemedi.",
+  "No findings have remediation guidance yet.": "Henüz hiçbir bulgunun düzeltme rehberi yok.",
+  "Remediation copied": "Düzeltme kopyalandı",
+  "Show fix": "Düzeltmeyi göster",
+  "Hide fix": "Düzeltmeyi gizle",
+  "Unlocks {severity}": "{severity} kilidini açar",
+  "Enables {count} downstream": "{count} alt bulguyu etkinleştirir"
 }

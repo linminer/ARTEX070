@@ -3068,5 +3068,14 @@
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Quét mọi phát hiện và thêm các liên kết suy luận từ mỗi tổ tiên hỗ trợ (RCE, pivot hoặc thông tin đăng nhập hợp lệ) trong dòng dõi khám phá của nó. Các liên kết do tác nhân và người vận hành đặt được giữ lại; chạy lại chỉ lấp đầy chỗ trống.",
   "Infer": "Suy luận",
   "Remediation": "Khắc phục",
-  "Remediation copied": "Đã sao chép khắc phục"
+  "Every finding's fix, highest-impact first.": "Cách khắc phục cho từng phát hiện, ưu tiên tác động cao nhất.",
+  "Open findings only": "Chỉ phát hiện đang mở",
+  "Export Markdown": "Xuất Markdown",
+  "Couldn't load the remediation worklist.": "Không thể tải danh sách công việc khắc phục.",
+  "No findings have remediation guidance yet.": "Chưa có phát hiện nào có hướng dẫn khắc phục.",
+  "Remediation copied": "Đã sao chép khắc phục",
+  "Show fix": "Hiện cách khắc phục",
+  "Hide fix": "Ẩn cách khắc phục",
+  "Unlocks {severity}": "Mở khóa {severity}",
+  "Enables {count} downstream": "Kích hoạt {count} ở hạ nguồn"
 }
