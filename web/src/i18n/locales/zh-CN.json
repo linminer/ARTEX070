@@ -3052,5 +3052,6 @@
   "Remote code execution": "远程代码执行",
   "Pivot": "跳板",
   "Working credentials": "有效凭据",
-  "Data exfiltration": "数据外泄"
+  "Data exfiltration": "数据外泄",
+  "Misconfiguration": "配置错误"
 }

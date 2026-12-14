@@ -3052,5 +3052,6 @@
   "Remote code execution": "Thực thi mã từ xa",
   "Pivot": "Pivot",
   "Working credentials": "Thông tin đăng nhập hợp lệ",
-  "Data exfiltration": "Rò rỉ dữ liệu"
+  "Data exfiltration": "Rò rỉ dữ liệu",
+  "Misconfiguration": "Cấu hình sai"
 }

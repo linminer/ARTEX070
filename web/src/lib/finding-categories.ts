@@ -25,6 +25,11 @@ export const FINDING_CATEGORIES: FindingCategoryMeta[] = [
     label: t("Data exfiltration"),
     badgeClass: "border-rose-500/40 text-rose-600 dark:text-rose-400",
   },
+  {
+    key: "misconfiguration",
+    label: t("Misconfiguration"),
+    badgeClass: "border-sky-500/40 text-sky-600 dark:text-sky-400",
+  },
 ];
 
 const byKey = new Map(FINDING_CATEGORIES.map((c) => [c.key, c]));

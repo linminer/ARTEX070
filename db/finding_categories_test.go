@@ -22,6 +22,9 @@ func TestFindingCategoriesFor(t *testing.T) {
 		{"credential stuffing", "", []string{"working_credentials"}},
 		{"Data exfiltration", "bulk export of PII", []string{"exfiltration"}},
 		{"data leak", "", []string{"exfiltration"}},
+		{"Security misconfiguration", "verbose error disclosure", []string{"misconfiguration"}},
+		{"CORS misconfiguration", "", []string{"misconfiguration"}},
+		{"Insecure default configuration", "", []string{"misconfiguration"}},
 		{"SQL Injection", "union-based", nil}, // not in the taxonomy
 		{"", "", nil},
 	}

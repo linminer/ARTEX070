@@ -51,6 +51,14 @@ var FindingCategoryList = []FindingCategory{
 		Label:  "Data exfiltration",
 		Tokens: exfiltrationTokens,
 	},
+	{
+		// Broad by nature; "misconfig" already covers "misconfiguration",
+		// "misconfigured", and the common prefixed forms (CORS/TLS/SSL/security
+		// misconfiguration), so keep the rest of the list tight to avoid over-labeling.
+		Key:    "misconfiguration",
+		Label:  "Misconfiguration",
+		Tokens: []string{"misconfig", "insecure configuration", "insecure default"},
+	},
 }
 
 // findingCategoryByKey indexes the taxonomy for O(1) lookup and validation.
