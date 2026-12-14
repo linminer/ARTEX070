@@ -3019,5 +3019,9 @@
   "Still vulnerable": "Vẫn còn lỗ hổng",
   "Fixed (retested)": "Đã khắc phục (đã kiểm thử lại)",
   "Any category": "Mọi danh mục",
-  "Exfiltration": "Rò rỉ dữ liệu"
+  "Exfiltration": "Rò rỉ dữ liệu",
+  "Remote code execution": "Thực thi mã từ xa",
+  "Pivot": "Pivot",
+  "Working credentials": "Thông tin đăng nhập hợp lệ",
+  "Data exfiltration": "Rò rỉ dữ liệu"
 }

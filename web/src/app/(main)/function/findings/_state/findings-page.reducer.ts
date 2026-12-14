@@ -98,8 +98,8 @@ export type FindingsFilters = {
   verificationStatus: "all" | VerificationStatus;
   /** Latest completed retest outcome: "reproduced" = still vulnerable, "fixed". */
   retestVerdict: "all" | RetestVerdict;
-  /** Recognised category filter; currently only "exfiltration". */
-  category: "all" | "exfiltration";
+  /** Recognised category filter: "all" (any) or a finding-category key (see src/lib/finding-categories.ts). */
+  category: string;
   vulnclass: string;
   task: string;
   sort: FindingSort;

@@ -217,14 +217,15 @@ type FindingFilter struct {
 	// findings column — it reads the latest completed row in finding_retests.
 	RetestVerdict string
 	VulnClass     string
-	// ExfiltrationOnly narrows to data-exfiltration findings, recognised from the
-	// finding's class/name by exfiltrationTokens (the same list that drives the
-	// per-finding badge), so this filter and the badge always agree. Not a single
-	// column, so it can't use add() — it builds a LIKE per token over vulnclass+name.
-	ExfiltrationOnly bool
-	TaskID           string // task id (in string form; empty/invalid = do not filter by task)
-	Query            string // fuzzy search keyword over name/class/summary/evidence/report body/ref code
-	Sort             string // "severity" | "time"
+	// Category narrows to one finding-category taxonomy key (see db.FindingCategoryList):
+	// "" = no category filter. It is recognised from the finding's class/name by that
+	// category's tokens — the same lists that drive the per-finding badges, so this
+	// filter and the badges always agree. Not a stored column, so it can't use add() —
+	// it builds a LIKE per token over vulnclass+name. An unknown key is treated as "".
+	Category string
+	TaskID   string // task id (in string form; empty/invalid = do not filter by task)
+	Query    string // fuzzy search keyword over name/class/summary/evidence/report body/ref code
+	Sort     string // "severity" | "time"
 	// AssetScope is a node key of the asset tree (a:<id> / c:<id> / r:<domain> /
 	// __none__); selecting a node means selecting its whole subtree.
 	// Empty = do not filter by asset.
@@ -283,12 +284,13 @@ func (f FindingFilter) where() (string, []any) {
 		WHERE r.finding_id = f.id AND r.status = 'completed' AND r.verdict <> ''
 		ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1) = $%d`, len(args)))
 	}
-	// Exfiltration category: recognised (not a stored column) by matching any
-	// exfiltrationToken as a case-insensitive substring of vulnclass + name — the
-	// same tokens IsExfiltrationFinding uses for the badge, so the two never drift.
-	if f.ExfiltrationOnly {
-		ors := make([]string, 0, len(exfiltrationTokens))
-		for _, tok := range exfiltrationTokens {
+	// Category filter: recognised (not a stored column) by matching any of the
+	// category's tokens as a case-insensitive substring of vulnclass + name — the same
+	// tokens FindingCategoriesFor uses for the badges, so the two never drift. An
+	// unknown/empty key yields no tokens and so adds no condition.
+	if tokens := FindingCategoryTokens(NormalizeFindingCategory(f.Category)); len(tokens) > 0 {
+		ors := make([]string, 0, len(tokens))
+		for _, tok := range tokens {
 			args = append(args, "%"+tok+"%")
 			ors = append(ors, fmt.Sprintf("lower(f.vulnclass || ' ' || COALESCE(f.name, '')) LIKE $%d", len(args)))
 		}

@@ -3019,5 +3019,9 @@
   "Still vulnerable": "仍可利用",
   "Fixed (retested)": "已修复（已复测）",
   "Any category": "所有类别",
-  "Exfiltration": "数据外泄"
+  "Exfiltration": "数据外泄",
+  "Remote code execution": "远程代码执行",
+  "Pivot": "跳板",
+  "Working credentials": "有效凭据",
+  "Data exfiltration": "数据外泄"
 }

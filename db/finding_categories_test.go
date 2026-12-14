@@ -1,0 +1,87 @@
+package db
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestFindingCategoriesFor(t *testing.T) {
+	cases := []struct {
+		vulnClass string
+		name      string
+		want      []string
+	}{
+		{"Remote Code Execution", "", []string{"rce"}},
+		{"os command injection", "shell via ping param", []string{"rce"}},
+		{"SSTI", "Server-Side Template Injection in search", []string{"rce"}},
+		{"web shell uploaded", "", []string{"rce"}},
+		{"lateral movement", "pivot to internal host", []string{"pivot"}},
+		{"Pivoting", "lateral-movement via SMB", []string{"pivot"}},
+		{"RCE used to pivot", "default credential reused for lateral movement", []string{"rce", "pivot", "working_credentials"}},
+		{"Default credentials", "admin:admin accepted", []string{"working_credentials"}},
+		{"credential stuffing", "", []string{"working_credentials"}},
+		{"Data exfiltration", "bulk export of PII", []string{"exfiltration"}},
+		{"data leak", "", []string{"exfiltration"}},
+		{"SQL Injection", "union-based", nil}, // not in the taxonomy
+		{"", "", nil},
+	}
+	for _, c := range cases {
+		got := FindingCategoriesFor(c.vulnClass, c.name)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("FindingCategoriesFor(%q, %q) = %v, want %v", c.vulnClass, c.name, got, c.want)
+		}
+	}
+}
+
+// The exfiltration category must recognise exactly what IsExfiltrationFinding does,
+// since the two share exfiltrationTokens and are shown as one badge/filter.
+func TestExfiltrationCategoryMatchesLegacyDetector(t *testing.T) {
+	samples := []struct{ vc, name string }{
+		{"Data exfiltration", "bulk export"},
+		{"exfil pipe", ""},
+		{"data theft", "via curl"},
+		{"SQL Injection", "union"},
+		{"RCE", ""},
+	}
+	for _, s := range samples {
+		legacy := IsExfiltrationFinding(s.vc, s.name)
+		var viaTaxonomy bool
+		for _, k := range FindingCategoriesFor(s.vc, s.name) {
+			if k == "exfiltration" {
+				viaTaxonomy = true
+			}
+		}
+		if legacy != viaTaxonomy {
+			t.Errorf("exfiltration mismatch for (%q,%q): legacy=%v taxonomy=%v", s.vc, s.name, legacy, viaTaxonomy)
+		}
+	}
+}
+
+func TestNormalizeFindingCategory(t *testing.T) {
+	cases := map[string]string{
+		"rce":                     "rce",
+		"RCE":                     "rce",
+		"  Working_Credentials  ": "working_credentials",
+		"exfiltration":            "exfiltration",
+		"pivot":                   "pivot",
+		"nonsense":                "",
+		"":                        "",
+		"all":                     "", // the UI's "any category" sentinel is not a real key
+	}
+	for in, want := range cases {
+		if got := NormalizeFindingCategory(in); got != want {
+			t.Errorf("NormalizeFindingCategory(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// FindingCategoryTokens backs the filter SQL; an unknown key must yield no tokens so
+// the filter adds no condition (rather than matching everything or erroring).
+func TestFindingCategoryTokens(t *testing.T) {
+	if got := FindingCategoryTokens("rce"); len(got) == 0 {
+		t.Error("rce should have tokens")
+	}
+	if got := FindingCategoryTokens("nope"); got != nil {
+		t.Errorf("unknown key tokens = %v, want nil", got)
+	}
+}

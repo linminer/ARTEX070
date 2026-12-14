@@ -44,6 +44,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useQueryState } from "@/hooks/use-query-state";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { FINDING_CATEGORIES } from "@/lib/finding-categories";
 import { formatShortDateTime } from "@/lib/format";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { updateQuery } from "@/lib/navigation";
@@ -228,8 +229,8 @@ export default function FindingsPage() {
         ) {
           restored.retestVerdict = parsed.retestVerdict as "all" | RetestVerdict;
         }
-        if (parsed.category === "all" || parsed.category === "exfiltration") {
-          restored.category = parsed.category as "all" | "exfiltration";
+        if (parsed.category === "all" || FINDING_CATEGORIES.some((c) => c.key === parsed.category)) {
+          restored.category = parsed.category as string;
         }
         if (typeof parsed.vulnclass === "string" && parsed.vulnclass) restored.vulnclass = parsed.vulnclass;
         if (typeof parsed.task === "string" && parsed.task) restored.task = parsed.task;
@@ -1176,16 +1177,17 @@ export default function FindingsPage() {
             </SelectContent>
           </Select>
 
-          <Select
-            value={category}
-            onValueChange={(v) => dispatch({ type: "filterChanged", patch: { category: v as "all" | "exfiltration" } })}
-          >
+          <Select value={category} onValueChange={(v) => dispatch({ type: "filterChanged", patch: { category: v } })}>
             <SelectTrigger size="sm" className="w-40">
               <SelectValue placeholder={t("Category")} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("Any category")}</SelectItem>
-              <SelectItem value="exfiltration">{t("Exfiltration")}</SelectItem>
+              {FINDING_CATEGORIES.map((c) => (
+                <SelectItem key={c.key} value={c.key}>
+                  {c.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 

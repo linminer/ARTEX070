@@ -3019,5 +3019,9 @@
   "Still vulnerable": "Toujours vulnérable",
   "Fixed (retested)": "Corrigé (nouveau test)",
   "Any category": "Toutes les catégories",
-  "Exfiltration": "Exfiltration"
+  "Exfiltration": "Exfiltration",
+  "Remote code execution": "Exécution de code à distance",
+  "Pivot": "Pivot",
+  "Working credentials": "Identifiants valides",
+  "Data exfiltration": "Exfiltration de données"
 }
