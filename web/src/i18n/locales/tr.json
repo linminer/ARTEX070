@@ -3075,5 +3075,7 @@
   "No findings have remediation guidance yet.": "Henüz hiçbir bulgunun düzeltme rehberi yok.",
   "Remediation copied": "Düzeltme kopyalandı",
   "Show fix": "Düzeltmeyi göster",
-  "Hide fix": "Düzeltmeyi gizle"
+  "Hide fix": "Düzeltmeyi gizle",
+  "Unlocks {severity}": "{severity} kilidini açar",
+  "Enables {count} downstream": "{count} alt bulguyu etkinleştirir"
 }

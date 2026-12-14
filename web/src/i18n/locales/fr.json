@@ -3075,5 +3075,7 @@
   "No findings have remediation guidance yet.": "Aucun constat n'a encore de recommandation de remédiation.",
   "Remediation copied": "Remédiation copiée",
   "Show fix": "Afficher le correctif",
-  "Hide fix": "Masquer le correctif"
+  "Hide fix": "Masquer le correctif",
+  "Unlocks {severity}": "Débloque {severity}",
+  "Enables {count} downstream": "Active {count} en aval"
 }

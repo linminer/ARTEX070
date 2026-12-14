@@ -31,6 +31,19 @@ const SEV_LABEL: Record<Severity, string> = {
 // otherwise closed out), hidden by the default "Open findings only" toggle.
 const CLOSED_STATUSES = new Set(["fixed", "resolved", "false_positive", "ignored", "duplicate", "risk_accepted"]);
 
+const SEVERITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+function severityRank(s: string): number {
+  return SEVERITY_RANK[s.toLowerCase()] ?? 4;
+}
+function severityLabel(s: string): string {
+  return SEV_LABEL[s as Severity] ?? s;
+}
+// A finding is chain-uplifted when it enables something more severe than itself —
+// the signal that it should be worked earlier than its own severity suggests.
+function isUplifted(it: RemediationItem): boolean {
+  return it.chain_severity !== "" && severityRank(it.chain_severity) < severityRank(it.severity);
+}
+
 function categoryBadgeClass(key: string): string {
   return FINDING_CATEGORIES.find((c) => c.key === key)?.badgeClass ?? "";
 }
@@ -52,10 +65,29 @@ function csvCell(v: string | number): string {
 }
 
 // buildCsv emits one row per finding; remediation keeps its Markdown, quoted as one cell.
+// chain_severity/chain_count carry the chain-risk uplift so an export is prioritized too.
 function buildCsv(items: RemediationItem[]): string {
-  const header = ["ref_code", "severity", "status", "name", "categories", "remediation"];
+  const header = [
+    "ref_code",
+    "severity",
+    "chain_severity",
+    "chain_count",
+    "status",
+    "name",
+    "categories",
+    "remediation",
+  ];
   const rows = items.map((it) =>
-    [it.ref_code, it.severity, it.status, it.name || it.vulnclass, it.categories.join("; "), it.remediation]
+    [
+      it.ref_code,
+      it.severity,
+      it.chain_severity,
+      it.chain_count,
+      it.status,
+      it.name || it.vulnclass,
+      it.categories.join("; "),
+      it.remediation,
+    ]
       .map(csvCell)
       .join(","),
   );
@@ -68,7 +100,8 @@ function buildMarkdown(items: RemediationItem[]): string {
     .map((it) => {
       const title = it.name || it.vulnclass || it.ref_code;
       const meta = [it.severity, it.status, ...it.categories.map(findingCategoryLabel)].filter(Boolean).join(" · ");
-      return `## ${title}${it.ref_code ? ` (${it.ref_code})` : ""}\n\n${meta}\n\n${it.remediation}\n`;
+      const chain = isUplifted(it) ? ` — unlocks ${it.chain_severity}` : "";
+      return `## ${title}${it.ref_code ? ` (${it.ref_code})` : ""}\n\n${meta}${chain}\n\n${it.remediation}\n`;
     })
     .join("\n---\n\n");
 }
@@ -151,6 +184,16 @@ export default function RemediationPage() {
                       {findingCategoryLabel(c)}
                     </Badge>
                   ))}
+                  {isUplifted(it) && (
+                    <Badge variant="outline" className="border-destructive/50 text-destructive">
+                      {t("Unlocks {severity}", { severity: severityLabel(it.chain_severity) })}
+                    </Badge>
+                  )}
+                  {it.chain_count > 0 && (
+                    <span className="text-muted-foreground text-xs">
+                      {t("Enables {count} downstream", { count: it.chain_count })}
+                    </span>
+                  )}
                   <div className="flex-1" />
                   <CopyButton text={it.remediation} successMessage={t("Remediation copied")} />
                   <Button variant="ghost" size="sm" onClick={() => toggle(it.id)} aria-expanded={isOpen}>
