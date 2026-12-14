@@ -220,8 +220,11 @@ func TestReplayAndMatchEscalatesOnChange(t *testing.T) {
 
 	cases := map[string]http.HandlerFunc{
 		"status change": func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(403); _, _ = w.Write(proof) },
-		"body change":   func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200); _, _ = w.Write([]byte("patched!!\n")) },
-		"empty body":    func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) },
+		"body change": func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(200)
+			_, _ = w.Write([]byte("patched!!\n"))
+		},
+		"empty body": func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) },
 	}
 	for name, h := range cases {
 		srv := httptest.NewServer(h)
@@ -246,7 +249,10 @@ func TestReplayAndMatchDoesNotFollowRedirects(t *testing.T) {
 		w.WriteHeader(302)
 		_, _ = w.Write(body302)
 	})
-	mux.HandleFunc("/b", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200); _, _ = w.Write([]byte("elsewhere\n")) })
+	mux.HandleFunc("/b", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("elsewhere\n"))
+	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 

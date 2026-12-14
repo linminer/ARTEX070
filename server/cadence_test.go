@@ -16,9 +16,9 @@ func TestParseOperatingMode(t *testing.T) {
 		{"stealth", ModeStealth, true},
 		{"default", ModeDefault, true},
 		{"aggressive", ModeAggressive, true},
-		{"", ModeDefault, true},        // unset = today's behavior
+		{"", ModeDefault, true},           // unset = today's behavior
 		{"  STEALTH ", ModeStealth, true}, // trimmed + case-insensitive
-		{"turbo", ModeDefault, false},  // unknown rejected, falls back to default
+		{"turbo", ModeDefault, false},     // unknown rejected, falls back to default
 	}
 	for _, c := range cases {
 		got, ok := parseOperatingMode(c.in)

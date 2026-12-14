@@ -255,8 +255,10 @@ export default function DashboardPage() {
     return m;
   }, [findings]);
 
-  // Findings a retest verified as fixed — surfaced alongside the severity split.
-  const findingsFixed = React.useMemo(() => findings.filter((f) => f.status === "fixed").length, [findings]);
+  // Findings in the terminal Resolved state — surfaced alongside the severity split.
+  // Fixed is temporary (set when a retest stops reproducing); Resolved is set manually
+  // once fixes are submitted to engineering, so it's the meaningful exec-facing count.
+  const findingsResolved = React.useMemo(() => findings.filter((f) => f.status === "resolved").length, [findings]);
 
   const sortedTasks = React.useMemo(
     () =>
@@ -522,7 +524,7 @@ export default function DashboardPage() {
             <span className="text-red-400">{t("High {count}", { count: findingsBySev.high })}</span>
             <span className="text-amber-400">{t("Medium {count}", { count: findingsBySev.medium })}</span>
             <span className="text-slate-400">{t("Low {count}", { count: findingsBySev.low })}</span>
-            <span className="text-emerald-500">{t("Fixed {count}", { count: findingsFixed })}</span>
+            <span className="text-emerald-500">{t("Resolved {count}", { count: findingsResolved })}</span>
           </CardContent>
         </Card>
 

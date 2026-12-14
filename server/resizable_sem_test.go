@@ -282,7 +282,7 @@ func TestResizableSemPriorityFIFOWithinSeverity(t *testing.T) {
 func TestSeverityRank(t *testing.T) {
 	cases := map[string]int{
 		"critical": 4, "high": 3, "medium": 2, "low": 1,
-		"":  0, "info": 0, "unknown": 0,
+		"": 0, "info": 0, "unknown": 0,
 		"CRITICAL": 4, " High ": 3, // case- and space-insensitive
 	}
 	for in, want := range cases {

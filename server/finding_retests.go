@@ -42,7 +42,7 @@ type retestListDTO struct {
 
 // listRetests powers the tier-1 Retesting page: every retest across all tasks,
 // optionally narrowed by ?scope=active|done, sorted by ?sort + ?dir (defaults to
-// newest-started first), paginated.
+// run-state priority: retesting now, then queued, then the rest), paginated.
 func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -59,9 +59,9 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	}
 	sort := db.RetestSort(q.Get("sort"))
 	switch sort {
-	case db.RetestSortStarted, db.RetestSortFinding, db.RetestSortSeverity, db.RetestSortRetest:
+	case db.RetestSortQueue, db.RetestSortStarted, db.RetestSortFinding, db.RetestSortSeverity, db.RetestSortRetest:
 	default:
-		sort = db.RetestSortStarted
+		sort = db.RetestSortQueue
 	}
 	asc := q.Get("dir") == "asc"
 	// Completed retests of these verdicts are hidden (comma-separated:

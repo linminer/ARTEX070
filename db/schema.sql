@@ -1253,6 +1253,20 @@ CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status, created_at DE
 -- The "by asset" view looks findings up via asset_ids @> '[<id>]'; without this GIN index that is a full table scan.
 CREATE INDEX IF NOT EXISTS idx_findings_asset_ids ON findings USING GIN(asset_ids jsonb_path_ops);
 
+-- Append-only log of finding disposition-status transitions (Reporting page: discovered/resolved/backlog over
+-- time, MTTR). Forward-only — not backfilled, so series are exact only from the 0034 deploy onward. One row per
+-- real change: the initial 'pending' event from AddFinding (from_status NULL), later changes from SetFindingStatusTx
+-- (the single chokepoint for manual triage, bulk triage, and the retest "fixed" auto-transition). from == to not recorded.
+CREATE TABLE IF NOT EXISTS finding_status_events (
+    id          BIGSERIAL PRIMARY KEY,
+    finding_id  BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    from_status TEXT,                -- NULL on the initial creation event
+    to_status   TEXT NOT NULL,
+    changed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finding_status_events_finding ON finding_status_events(finding_id, changed_at);
+CREATE INDEX IF NOT EXISTS idx_finding_status_events_changed_at ON finding_status_events(changed_at);
+
 -- Manual retests are independent sessions; the verdict is stored separately from the original finding's disposition status.
 CREATE TABLE IF NOT EXISTS finding_retests (
     id BIGSERIAL PRIMARY KEY,

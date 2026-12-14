@@ -1216,6 +1216,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/stats", perm.Authenticated, s.findingStats)
 	s.handle(mux, "GET /api/exploration/findings/export", perm.Authenticated, s.findingsExport)
 	s.registerFindingTraffic(mux)
+	s.registerReporting(mux)
 	s.handle(mux, "GET /api/exploration/findings/{id}", perm.Authenticated, s.getFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/lineage", perm.Authenticated, s.findingLineage)
 	s.handle(mux, "POST /api/exploration/findings/{id}/deepen", perm.Authenticated, s.deepenFinding)
@@ -4434,12 +4435,12 @@ func (s *Server) settingsPayload() map[string]any {
 	}
 	limits := notifyLimits(s.m.pg)
 	return map[string]any{
-		"traffic_capture":          s.m.TrafficEnabled(),
-		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		"traffic_capture":       s.m.TrafficEnabled(),
+		"agent_traffic_binding": s.m.pg.GetBool(settingAgentTrafficBinding, false),
 		// Auto-approve agent scope (default off): when on, agent/auto-discovered
 		// network scope is operator-approved on write, so worker egress opens at
 		// once and the scope-approval banner never blocks an agent. See db.SettingAutoApproveScope.
-		"scope_auto_approve": s.m.pg.GetBool(db.SettingAutoApproveScope, false),
+		"scope_auto_approve":       s.m.pg.GetBool(db.SettingAutoApproveScope, false),
 		"triage_profile_id":        s.triageProfileID(),
 		"triage_min_confidence":    s.triageMinConfidence(),
 		"llm_record":               s.m.LLMRecordEnabled(),
@@ -4529,7 +4530,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// network scope discovered while it was off is swept to approved too, so
 		// flipping it on unblocks the existing backlog, not just new discoveries.
 		AutoApproveScope *bool `json:"scope_auto_approve"`
-		LLMRecord           *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
+		LLMRecord        *bool `json:"llm_record"` // LLM recording switch (default off); takes effect immediately, no agent rebuild needed
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey/KeenableKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear. The Keenable
 		// key is optional even when its backend is selected: empty uses the keyless public endpoint.

@@ -49,7 +49,9 @@ const verdictLabels: Record<"reproduced" | "fixed" | "inconclusive", string> = {
 };
 
 type Scope = "all" | "active" | "done";
-type SortField = "started" | "finding" | "severity" | "retest";
+// "queue" is the default grouping (retesting now, then queued, then the rest); it has
+// no column header, so clicking any header switches to that explicit column sort.
+type SortField = "queue" | "started" | "finding" | "severity" | "retest";
 type SortDirection = "asc" | "desc";
 type Verdict = "reproduced" | "fixed" | "inconclusive";
 
@@ -58,7 +60,7 @@ const VERDICTS: Verdict[] = ["reproduced", "fixed", "inconclusive"];
 
 // Allowed values for the URL-persisted filters (useQueryState validates against these).
 const SCOPE_VALUES: Scope[] = ["all", "active", "done"];
-const SORT_VALUES: SortField[] = ["started", "finding", "severity", "retest"];
+const SORT_VALUES: SortField[] = ["queue", "started", "finding", "severity", "retest"];
 const DIR_VALUES: SortDirection[] = ["asc", "desc"];
 
 // Badge colour per verdict: reproduced is an alarm, fixed reads positive, the rest muted.
@@ -106,7 +108,7 @@ export default function RetestingPage() {
   // other list pages. Paging and selection stay local, as on those pages.
   const [scopeStr, setScope] = useQueryState("scope", "all", SCOPE_VALUES);
   const scope = scopeStr as Scope;
-  const [sortStr, setSort] = useQueryState("sort", "started", SORT_VALUES);
+  const [sortStr, setSort] = useQueryState("sort", "queue", SORT_VALUES);
   const sort = sortStr as SortField;
   const [dirStr, setDir] = useQueryState("dir", "desc", DIR_VALUES);
   const dir = dirStr as SortDirection;
