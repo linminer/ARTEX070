@@ -134,6 +134,25 @@ test("clearSession drops the token and the cookie and goes to /login", () => {
     assert.ok(b.document.cookie.includes("max-age=0"));
     assert.ok(b.document.cookie.includes("SameSite=Lax"));
     assert.equal(b.document.cookie.includes("; Secure"), protocol === "https:");
+    // No current path known → plain /login (no returnTo).
+    assert.equal(b.window.location.href, "/login");
+  }
+});
+
+test("clearSession remembers the expired page as returnTo", () => {
+  const b = browser(() => assert.fail("no request expected"));
+  b.window.location.pathname = "/function/findings/detail";
+  b.window.location.search = "?id=5";
+  b.clearSession();
+  assert.equal(b.window.location.href, "/login?returnTo=%2Ffunction%2Ffindings%2Fdetail%3Fid%3D5");
+});
+
+test("clearSession never round-trips an auth page as returnTo", () => {
+  for (const path of ["/login", "/setup", "/"]) {
+    const b = browser(() => assert.fail("no request expected"));
+    b.window.location.pathname = path;
+    b.window.location.search = "";
+    b.clearSession();
     assert.equal(b.window.location.href, "/login");
   }
 });

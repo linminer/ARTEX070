@@ -1,6 +1,20 @@
-import { findingReturnHref, NAVIGATION_EVENT, readQuery, updateQuery } from "./navigation.ts";
+import {
+  findingReturnHref,
+  loginHrefWithReturn,
+  NAVIGATION_EVENT,
+  readQuery,
+  readReturnTo,
+  sanitizeReturnPath,
+  updateQuery,
+} from "./navigation.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+
+// sanitizeReturnPath / readReturnTo / loginHrefWithReturn resolve against
+// window.location.origin; a bare origin is all they need.
+function withOrigin(origin = "https://artex.test") {
+  globalThis.window = { location: { origin, pathname: "/", search: "" } };
+}
 
 function browser(href) {
   const entries = [href];
@@ -99,4 +113,62 @@ test("finding return destinations are local and preserve the task context", () =
   assert.equal(findingReturnHref(null), "/function/findings");
   assert.equal(findingReturnHref("7"), "/function/tasks/detail?id=7&tab=findings");
   assert.equal(findingReturnHref("x&tab=report"), "/function/tasks/detail?id=x%26tab%3Dreport&tab=findings");
+});
+
+test("sanitizeReturnPath passes a plain in-app path, query and hash included", () => {
+  withOrigin();
+  assert.equal(sanitizeReturnPath("/function/findings/detail?id=5"), "/function/findings/detail?id=5");
+  assert.equal(sanitizeReturnPath("/function/tasks#row"), "/function/tasks#row");
+  // Encoded form decodes to the same safe path.
+  assert.equal(sanitizeReturnPath("%2Ffunction%2Ftasks"), "/function/tasks");
+});
+
+test("sanitizeReturnPath rejects every open-redirect vector and falls back", () => {
+  withOrigin();
+  for (const evil of [
+    "//evil.com",
+    "/\\evil.com",
+    "https://evil.com",
+    "http://evil.com/x",
+    "//evil.com/%2e%2e",
+    "javascript:alert(1)",
+    "%252F%252Fevil.com", // double-encoded // — decodes to %2F%2F..., not a leading /
+    " /x", // leading space is not "/"
+    "",
+    null,
+    undefined,
+  ]) {
+    assert.equal(sanitizeReturnPath(evil), "/function/tasks", `vector: ${String(evil)}`);
+  }
+  // A caller-supplied fallback is honored.
+  assert.equal(sanitizeReturnPath("//evil.com", "/safe"), "/safe");
+});
+
+test("sanitizeReturnPath never round-trips the auth pages", () => {
+  withOrigin();
+  assert.equal(sanitizeReturnPath("/login"), "/function/tasks");
+  assert.equal(sanitizeReturnPath("/login?returnTo=/x"), "/function/tasks");
+  assert.equal(sanitizeReturnPath("/setup"), "/function/tasks");
+});
+
+test("readReturnTo reads and validates the returnTo query param", () => {
+  withOrigin();
+  assert.equal(readReturnTo("?returnTo=%2Ffunction%2Ffindings"), "/function/findings");
+  assert.equal(readReturnTo("?returnTo=%2F%2Fevil.com"), "/function/tasks");
+  assert.equal(readReturnTo(""), "/function/tasks");
+  assert.equal(readReturnTo("?other=1", "/home"), "/home");
+});
+
+test("loginHrefWithReturn remembers a real destination and skips auth pages", () => {
+  withOrigin();
+  assert.equal(
+    loginHrefWithReturn("/function/tasks/detail?id=7"),
+    "/login?returnTo=%2Ffunction%2Ftasks%2Fdetail%3Fid%3D7",
+  );
+  assert.equal(loginHrefWithReturn("/"), "/login");
+  assert.equal(loginHrefWithReturn("/login"), "/login");
+  assert.equal(loginHrefWithReturn("/setup?x=1"), "/login");
+  // Reads window.location when no target is given.
+  globalThis.window = { location: { origin: "https://artex.test", pathname: "/function/traffic", search: "?host=a" } };
+  assert.equal(loginHrefWithReturn(), "/login?returnTo=%2Ffunction%2Ftraffic%3Fhost%3Da");
 });
