@@ -3066,5 +3066,14 @@
   "Inferring…": "Inférence…",
   "Infer attack-path links?": "Inférer les liens de chemin d'attaque ?",
   "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Analyse chaque découverte et ajoute des liens inférés depuis chaque ancêtre habilitant (RCE, pivot ou identifiants valides) de sa lignée d'exploration. Les liens définis par un agent ou un opérateur sont conservés ; réexécuter ne fait que combler les manques.",
-  "Infer": "Inférer"
+  "Infer": "Inférer",
+  "Remediation": "Remédiation",
+  "Every finding's fix, highest-impact first.": "Le correctif de chaque constat, par impact décroissant.",
+  "Open findings only": "Constats ouverts uniquement",
+  "Export Markdown": "Exporter en Markdown",
+  "Couldn't load the remediation worklist.": "Impossible de charger la liste de remédiation.",
+  "No findings have remediation guidance yet.": "Aucun constat n'a encore de recommandation de remédiation.",
+  "Remediation copied": "Remédiation copiée",
+  "Show fix": "Afficher le correctif",
+  "Hide fix": "Masquer le correctif"
 }
