@@ -128,10 +128,19 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 	if nodeID > 0 {
 		nid = &nodeID
 	}
+	// Insert the finding and its initial status event atomically, so the Reporting
+	// page's status-event log has a creation row (from_status NULL) for every finding
+	// and backlog-over-time can be reconstructed from the event stream alone.
 	var id int64
 	err := d.QueryRow(
-		`INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+		`WITH f AS (
+			INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, status
+		), e AS (
+			INSERT INTO finding_status_events (finding_id, from_status, to_status)
+			SELECT id, NULL, status FROM f
+		)
+		SELECT id FROM f`,
 		tid, nid, vulnclass, name, severity, summary, evidence, worker, string(aidsJSON),
 	).Scan(&id)
 	return id, err
