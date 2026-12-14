@@ -3048,5 +3048,9 @@
   "Revert to safe defaults?": "还原为安全默认值？",
   "Turns Turbo default and auto-approve off, cadence back to Default and target noise Off. Running tasks keep their current approvals; this changes new work.": "关闭 Turbo 默认和自动批准，将节奏恢复为默认、目标噪声恢复为关闭。运行中的任务保留当前审批；这只影响新的工作。",
   "Reverted to safe defaults.": "已还原为安全默认值。",
-  "Revert": "还原"
+  "Revert": "还原",
+  "Remote code execution": "远程代码执行",
+  "Pivot": "跳板",
+  "Working credentials": "有效凭据",
+  "Data exfiltration": "数据外泄"
 }

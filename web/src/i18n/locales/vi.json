@@ -3048,5 +3048,9 @@
   "Revert to safe defaults?": "Khôi phục về mặc định an toàn?",
   "Turns Turbo default and auto-approve off, cadence back to Default and target noise Off. Running tasks keep their current approvals; this changes new work.": "Tắt Turbo mặc định và tự động duyệt, đưa nhịp độ về Mặc định và độ ồn mục tiêu về Tắt. Các tác vụ đang chạy giữ nguyên phê duyệt hiện tại; điều này chỉ thay đổi công việc mới.",
   "Reverted to safe defaults.": "Đã khôi phục về mặc định an toàn.",
-  "Revert": "Khôi phục"
+  "Revert": "Khôi phục",
+  "Remote code execution": "Thực thi mã từ xa",
+  "Pivot": "Pivot",
+  "Working credentials": "Thông tin đăng nhập hợp lệ",
+  "Data exfiltration": "Rò rỉ dữ liệu"
 }

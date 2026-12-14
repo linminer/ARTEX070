@@ -3048,5 +3048,9 @@
   "Revert to safe defaults?": "Reverter para os padrões seguros?",
   "Turns Turbo default and auto-approve off, cadence back to Default and target noise Off. Running tasks keep their current approvals; this changes new work.": "Desliga o Turbo padrão e a aprovação automática, volta a cadência para Padrão e o ruído do alvo para Desativado. Tarefas em execução mantêm suas aprovações; isto muda apenas o trabalho novo.",
   "Reverted to safe defaults.": "Revertido para os padrões seguros.",
-  "Revert": "Reverter"
+  "Revert": "Reverter",
+  "Remote code execution": "Execução remota de código",
+  "Pivot": "Pivô",
+  "Working credentials": "Credenciais válidas",
+  "Data exfiltration": "Exfiltração de dados"
 }

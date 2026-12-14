@@ -3048,5 +3048,9 @@
   "Revert to safe defaults?": "Güvenli varsayılanlara dönülsün mü?",
   "Turns Turbo default and auto-approve off, cadence back to Default and target noise Off. Running tasks keep their current approvals; this changes new work.": "Turbo varsayılanını ve otomatik onayı kapatır, tempoyu Varsayılana ve hedef gürültüsünü Kapalıya döndürür. Çalışan görevler mevcut onaylarını korur; bu yalnızca yeni işleri etkiler.",
   "Reverted to safe defaults.": "Güvenli varsayılanlara dönüldü.",
-  "Revert": "Geri al"
+  "Revert": "Geri al",
+  "Remote code execution": "Uzaktan kod yürütme",
+  "Pivot": "Pivot",
+  "Working credentials": "Geçerli kimlik bilgileri",
+  "Data exfiltration": "Veri sızdırma"
 }

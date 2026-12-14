@@ -574,7 +574,7 @@ export interface Finding {
   ref_code?: string; // stable human-readable id "ARTEX-F-000123" for downstream linkage (derived from the findings-table id)
   vulnclass: string;
   name?: string; // vulnerability name; display falls back to vulnclass when empty
-  exfiltration?: boolean; // recognised as a data-exfiltration issue (from vulnclass/name); drives the category badge+filter
+  categories?: string[]; // auto-detected finding-category keys (from vulnclass/name); drives the category badges + filter. Keys mirror db.FindingCategoryList / src/lib/finding-categories.ts
   severity: Severity;
   status: FindingStatus;
   report_state?: FindingReportState; // workflow stage after triage; default none
@@ -665,8 +665,8 @@ export interface FindingQuery {
   verificationStatus?: "all" | VerificationStatus;
   // latest completed retest outcome; "all"/empty = no retest filter
   retestVerdict?: "all" | RetestVerdict;
-  // recognised category filter; currently only "exfiltration". "all"/empty = no category filter
-  category?: "all" | "exfiltration";
+  // recognised category filter: a finding-category key (see src/lib/finding-categories.ts) or "all"/empty = no category filter
+  category?: string;
   vulnclass?: string;
   task?: string; // task id; "all"/empty = no task filter
   query?: string;

@@ -3048,5 +3048,9 @@
   "Revert to safe defaults?": "Rétablir les valeurs sûres ?",
   "Turns Turbo default and auto-approve off, cadence back to Default and target noise Off. Running tasks keep their current approvals; this changes new work.": "Désactive Turbo par défaut et l'approbation auto, remet la cadence sur Par défaut et le bruit sur la cible sur Désactivé. Les tâches en cours conservent leurs approbations ; cela n'affecte que les nouveaux travaux.",
   "Reverted to safe defaults.": "Valeurs sûres rétablies.",
-  "Revert": "Rétablir"
+  "Revert": "Rétablir",
+  "Remote code execution": "Exécution de code à distance",
+  "Pivot": "Pivot",
+  "Working credentials": "Identifiants valides",
+  "Data exfiltration": "Exfiltration de données"
 }

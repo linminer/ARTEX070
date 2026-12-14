@@ -37,6 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/i18n";
+import { findingCategoryBadgeClass, findingCategoryLabel } from "@/lib/finding-categories";
 import { formatShortDateTime } from "@/lib/format";
 import { statusMeta, type Tone, toneClasses } from "@/lib/status";
 import type {
@@ -318,11 +319,11 @@ export function FindingsTable({
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
                     <div className="flex flex-wrap items-center gap-1">
-                      {f.exfiltration && (
-                        <Badge variant="outline" className="border-rose-500/40 text-rose-600">
-                          {t("Exfiltration")}
+                      {f.categories?.map((c) => (
+                        <Badge key={c} variant="outline" className={findingCategoryBadgeClass(c)}>
+                          {findingCategoryLabel(c)}
                         </Badge>
-                      )}
+                      ))}
                       <Badge variant="outline">{t("Traffic evidence: {count}", { count: f.traffic_count ?? 0 })}</Badge>
                       <VerificationBadge finding={f} />
                       <LastRetestBadge finding={f} />
