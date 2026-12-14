@@ -3056,5 +3056,15 @@
   "Misconfiguration": "配置错误",
   "Attack path": "攻击路径",
   "No attack path": "无攻击路径",
-  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "暂无攻击路径——此漏洞尚未关联任何使能发现。当智能体报告一个由先前发现衔接而来的发现时（enabled_by），系统会记录这些关联。"
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "暂无攻击路径——此漏洞尚未关联任何使能发现。当智能体报告一个由先前发现衔接而来的发现时（enabled_by），系统会记录这些关联。",
+  "Attack-path inference": "攻击路径推断",
+  "Derive attack-path links between existing findings from the exploration graph: every finding reached through a prior RCE, pivot, or working-credentials finding gets an inferred link, so kill-chains already in your data appear on each finding’s Attack path tab. Re-runnable and idempotent — it only adds links and never overwrites an agent- or operator-set one.": "从探索图谱推断现有发现之间的攻击路径链接：每个经由先前的 RCE、横向移动或有效凭据发现到达的发现都会获得一个推断链接，使数据中已存在的攻击链显示在每个发现的“攻击路径”标签页中。可重复运行且幂等——它只添加链接，绝不覆盖由代理或操作员设置的链接。",
+  "Last run: added {created} link(s) across {scanned} finding(s).": "上次运行：在 {scanned} 个发现中添加了 {created} 个链接。",
+  "Inferred {created} attack-path link(s) across {scanned} finding(s).": "已在 {scanned} 个发现中推断出 {created} 个攻击路径链接。",
+  "Inference failed: {error}": "推断失败：{error}",
+  "Infer attack paths": "推断攻击路径",
+  "Inferring…": "推断中…",
+  "Infer attack-path links?": "推断攻击路径链接？",
+  "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "扫描每个发现，并从其探索谱系中每个使能祖先（RCE、横向移动或有效凭据）添加推断链接。由代理和操作员设置的链接将被保留；再次运行只会填补空缺。",
+  "Infer": "推断"
 }

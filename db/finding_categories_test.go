@@ -15,6 +15,15 @@ func TestFindingCategoriesFor(t *testing.T) {
 		{"os command injection", "shell via ping param", []string{"rce"}},
 		{"SSTI", "Server-Side Template Injection in search", []string{"rce"}},
 		{"web shell uploaded", "", []string{"rce"}},
+		// "rce" is a word-boundary token: bounded forms match...
+		{"RCE", "deserialization-rce in /api", []string{"rce"}},
+		{"Java deserialization (RCE)", "", []string{"rce"}},
+		{"rce: command exec via upload", "", []string{"rce"}},
+		// ...but "rce" inside an unrelated word must NOT (the bug this fixes).
+		{"Information disclosure", "source map exposes code", nil},
+		{"Broken access control", "unbound SourceAccount parameter", nil},
+		{"Missing rate limiting", "OTP brute-force accepted", nil},
+		{"Resource exhaustion", "unbounded upload", nil},
 		{"lateral movement", "pivot to internal host", []string{"pivot"}},
 		{"Pivoting", "lateral-movement via SMB", []string{"pivot"}},
 		{"RCE used to pivot", "default credential reused for lateral movement", []string{"rce", "pivot", "working_credentials"}},
@@ -86,5 +95,24 @@ func TestFindingCategoryTokens(t *testing.T) {
 	}
 	if got := FindingCategoryTokens("nope"); got != nil {
 		t.Errorf("unknown key tokens = %v, want nil", got)
+	}
+}
+
+// FindingCategoryWordTokens backs the filter's word-boundary regex. "rce" lives here (not
+// in Tokens) so the badge and the filter agree that it matches only as a whole word.
+func TestFindingCategoryWordTokens(t *testing.T) {
+	got := FindingCategoryWordTokens("rce")
+	if !reflect.DeepEqual(got, []string{"rce"}) {
+		t.Errorf("rce word tokens = %v, want [rce]", got)
+	}
+	// "rce" must NOT also be a substring token, or the LIKE branch would re-introduce
+	// the mid-word false positives the regex branch exists to prevent.
+	for _, tok := range FindingCategoryTokens("rce") {
+		if tok == "rce" {
+			t.Error(`"rce" must not be a substring token; it is a word token`)
+		}
+	}
+	if got := FindingCategoryWordTokens("exfiltration"); got != nil {
+		t.Errorf("exfiltration word tokens = %v, want nil", got)
 	}
 }

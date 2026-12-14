@@ -1018,6 +1018,9 @@ export const api = {
     }),
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
+  // Operator-triggered backfill: derive source='inferred' attack-path links between
+  // existing findings from the exploration DAG. Re-runnable and idempotent.
+  inferAttackPath: () => post<{ created: number; scanned: number }>("/exploration/attack-path/infer", {}),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(

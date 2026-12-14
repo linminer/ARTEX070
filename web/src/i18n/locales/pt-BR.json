@@ -3056,5 +3056,15 @@
   "Misconfiguration": "Configuração incorreta",
   "Attack path": "Caminho de ataque",
   "No attack path": "Nenhum caminho de ataque",
-  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Ainda não há caminho de ataque — esta vulnerabilidade não foi vinculada a nenhuma descoberta habilitadora. Os vínculos são registrados quando o agente relata uma descoberta encadeada a partir de outra anterior (enabled_by)."
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Ainda não há caminho de ataque — esta vulnerabilidade não foi vinculada a nenhuma descoberta habilitadora. Os vínculos são registrados quando o agente relata uma descoberta encadeada a partir de outra anterior (enabled_by).",
+  "Attack-path inference": "Inferência de caminho de ataque",
+  "Derive attack-path links between existing findings from the exploration graph: every finding reached through a prior RCE, pivot, or working-credentials finding gets an inferred link, so kill-chains already in your data appear on each finding’s Attack path tab. Re-runnable and idempotent — it only adds links and never overwrites an agent- or operator-set one.": "Deduza os vínculos de caminho de ataque entre descobertas existentes a partir do grafo de exploração: cada descoberta alcançada por meio de uma descoberta anterior de RCE, pivô ou credenciais válidas recebe um vínculo inferido, para que as cadeias de ataque já presentes nos seus dados apareçam na aba Caminho de ataque de cada descoberta. Reexecutável e idempotente — apenas adiciona vínculos e nunca sobrescreve um vínculo definido por um agente ou operador.",
+  "Last run: added {created} link(s) across {scanned} finding(s).": "Última execução: {created} vínculo(s) adicionado(s) em {scanned} descoberta(s).",
+  "Inferred {created} attack-path link(s) across {scanned} finding(s).": "{created} vínculo(s) de caminho de ataque inferido(s) em {scanned} descoberta(s).",
+  "Inference failed: {error}": "Falha na inferência: {error}",
+  "Infer attack paths": "Inferir caminhos de ataque",
+  "Inferring…": "Inferindo…",
+  "Infer attack-path links?": "Inferir vínculos de caminho de ataque?",
+  "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Analisa cada descoberta e adiciona vínculos inferidos de cada ancestral habilitador (RCE, pivô ou credenciais válidas) em sua linhagem de exploração. Os vínculos definidos por agente e por operador são mantidos; executar novamente apenas preenche lacunas.",
+  "Infer": "Inferir"
 }

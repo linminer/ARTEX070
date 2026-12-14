@@ -3056,5 +3056,15 @@
   "Misconfiguration": "Cấu hình sai",
   "Attack path": "Đường tấn công",
   "No attack path": "Không có đường tấn công",
-  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Chưa có đường tấn công — lỗ hổng này chưa được liên kết với bất kỳ phát hiện hỗ trợ nào. Các liên kết được ghi lại khi tác nhân báo cáo một phát hiện mà nó nối tiếp từ một phát hiện trước đó (enabled_by)."
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Chưa có đường tấn công — lỗ hổng này chưa được liên kết với bất kỳ phát hiện hỗ trợ nào. Các liên kết được ghi lại khi tác nhân báo cáo một phát hiện mà nó nối tiếp từ một phát hiện trước đó (enabled_by).",
+  "Attack-path inference": "Suy luận đường tấn công",
+  "Derive attack-path links between existing findings from the exploration graph: every finding reached through a prior RCE, pivot, or working-credentials finding gets an inferred link, so kill-chains already in your data appear on each finding’s Attack path tab. Re-runnable and idempotent — it only adds links and never overwrites an agent- or operator-set one.": "Suy ra các liên kết đường tấn công giữa các phát hiện hiện có từ đồ thị khám phá: mỗi phát hiện đạt được thông qua một phát hiện RCE, pivot hoặc thông tin đăng nhập hợp lệ trước đó sẽ nhận được một liên kết suy luận, để các chuỗi tấn công đã có trong dữ liệu của bạn xuất hiện trên tab Đường tấn công của mỗi phát hiện. Có thể chạy lại và idempotent — nó chỉ thêm liên kết và không bao giờ ghi đè liên kết do tác nhân hoặc người vận hành đặt.",
+  "Last run: added {created} link(s) across {scanned} finding(s).": "Lần chạy gần nhất: đã thêm {created} liên kết trên {scanned} phát hiện.",
+  "Inferred {created} attack-path link(s) across {scanned} finding(s).": "Đã suy ra {created} liên kết đường tấn công trên {scanned} phát hiện.",
+  "Inference failed: {error}": "Suy luận thất bại: {error}",
+  "Infer attack paths": "Suy luận đường tấn công",
+  "Inferring…": "Đang suy luận…",
+  "Infer attack-path links?": "Suy luận các liên kết đường tấn công?",
+  "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Quét mọi phát hiện và thêm các liên kết suy luận từ mỗi tổ tiên hỗ trợ (RCE, pivot hoặc thông tin đăng nhập hợp lệ) trong dòng dõi khám phá của nó. Các liên kết do tác nhân và người vận hành đặt được giữ lại; chạy lại chỉ lấp đầy chỗ trống.",
+  "Infer": "Suy luận"
 }
