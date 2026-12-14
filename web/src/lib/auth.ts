@@ -1,3 +1,5 @@
+import { loginHrefWithReturn } from "@/lib/navigation";
+
 const TOKEN_KEY = "artex_token";
 const COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
 
@@ -23,7 +25,8 @@ export function clearSession(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem(TOKEN_KEY);
   clearTokenCookie();
-  window.location.href = "/login";
+  // Remember the page the expired session was on, so re-login returns there.
+  window.location.href = loginHrefWithReturn();
 }
 
 export const auth = {
