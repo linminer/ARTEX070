@@ -3,7 +3,7 @@
 import * as React from "react";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { ArrowLeftIcon, ArrowUpRightIcon, RotateCcwIcon, ShieldAlertIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -69,6 +69,18 @@ function FindingDetailInner() {
   const id = searchParams.get("id") ?? "";
   const backHref = findingReturnHref(searchParams.get("from_task") ?? searchParams.get("context_task"));
   const contextTaskId = searchParams.get("context_task") ?? "";
+  const router = useRouter();
+  // The in-app back arrow mirrors the browser Back button: return to the actual
+  // previous page (e.g. the retest session that linked here) when there is in-app
+  // history, and fall back to the findings list / task findings tab only on a
+  // direct load with no prior history.
+  const goBack = React.useCallback(() => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(backHref);
+    }
+  }, [router, backHref]);
   const [finding, setFinding] = React.useState<Finding | null>(null);
   const [loaded, setLoaded] = React.useState(false);
   // Conversation id of a running/pending retest for this finding, surfaced by the
@@ -165,10 +177,8 @@ function FindingDetailInner() {
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <SidebarTrigger className="-ml-1" />
-          <Button asChild variant="ghost" size="icon" className="size-7">
-            <Link href={backHref}>
-              <ArrowLeftIcon />
-            </Link>
+          <Button variant="ghost" size="icon" className="size-7" onClick={goBack} aria-label={t("Back to findings")}>
+            <ArrowLeftIcon />
           </Button>
           <ShieldAlertIcon className="size-4 text-muted-foreground" />
           <h1 className="max-w-md truncate text-sm font-semibold" title={title}>
