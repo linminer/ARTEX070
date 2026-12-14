@@ -127,6 +127,38 @@ export function VerificationBadge({ finding }: { finding: Pick<Finding, "verific
   );
 }
 
+// Last-retest verdict → label/tone, mirroring the Retesting page's wording.
+const LAST_RETEST_META: Record<"reproduced" | "fixed" | "inconclusive", { label: string; tone: Tone }> = {
+  reproduced: { label: t("Still reproducible"), tone: "red" },
+  fixed: { label: t("Fixed"), tone: "green" },
+  inconclusive: { label: t("Inconclusive"), tone: "amber" },
+};
+
+// LastRetestBadge makes "when was this last retested" obvious on the findings list:
+// the most recent completed retest's time, coloured by its verdict, with the full
+// timestamp + outcome on hover. Renders nothing for a finding never retested.
+export function LastRetestBadge({ finding }: { finding: Pick<Finding, "last_retest_at" | "last_retest_verdict"> }) {
+  if (!finding.last_retest_at) return null;
+  const meta = finding.last_retest_verdict ? LAST_RETEST_META[finding.last_retest_verdict] : undefined;
+  const time = formatShortDateTime(finding.last_retest_at, { seconds: false });
+  const full = formatShortDateTime(finding.last_retest_at, { seconds: true, year: true });
+  const title = meta
+    ? t("Last retested {datetime} · {verdict}", { datetime: full, verdict: meta.label })
+    : t("Last retested {datetime}", { datetime: full });
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 font-medium text-xs",
+        meta ? toneClasses[meta.tone] : toneClasses.slate,
+      )}
+      title={title}
+    >
+      <RotateCcwIcon className="size-3" />
+      {t("Retested {time}", { time })}
+    </span>
+  );
+}
+
 export const UNASSIGNED_TASK = "__unassigned__";
 
 // Inline edit buffer: the expanded row's name/category/severity.
@@ -293,6 +325,7 @@ export function FindingsTable({
                       )}
                       <Badge variant="outline">{t("Traffic evidence: {count}", { count: f.traffic_count ?? 0 })}</Badge>
                       <VerificationBadge finding={f} />
+                      <LastRetestBadge finding={f} />
                     </div>
                   </div>
                 </TableCell>
