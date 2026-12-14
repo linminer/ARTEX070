@@ -657,6 +657,14 @@ FROM findings WHERE id=$1 FOR UPDATE`, id).
 	if _, err := tx.ExecContext(ctx, `UPDATE findings SET status=$2 WHERE id=$1`, id, status); err != nil {
 		return from, true, false, false, err
 	}
+	// Append-only status-change log for the Reporting page. Recorded here so every
+	// real transition is captured once — manual triage, bulk triage, and the retest
+	// "fixed" auto-transition all funnel through this function past the from==status guard.
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO finding_status_events (finding_id, from_status, to_status) VALUES ($1, $2, $3)`,
+		id, from, status); err != nil {
+		return from, true, false, false, err
+	}
 	if nodeID.Valid {
 		if _, err := tx.ExecContext(ctx, `UPDATE exploration_nodes
 			SET payload = jsonb_set(payload, '{status}', to_jsonb($1::text))

@@ -2124,3 +2124,69 @@ export interface InterceptPendingSummary {
   total: number;
   agents: { agent_name: string; count: number }[];
 }
+
+// ── Reporting page (GET /api/reporting/overview) ──────────────────────────────
+// Executive view of findings & fixes over time. Series provenance: discovered and
+// the current snapshot are exact over all history; resolved/fixed/backlog/MTTR are
+// forward-only (begin at tracking_since); retests are exact.
+
+// Counts split by severity; "unknown" collects empty/unrecognized severities.
+export interface ReportingSeverityCounts {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  unknown: number;
+}
+
+// A per-bucket row carrying severity-split counts (bucket = ISO timestamp of the bucket start).
+export interface ReportingSeverityBucket extends ReportingSeverityCounts {
+  bucket: string;
+}
+
+export interface ReportingResolutionBucket {
+  bucket: string;
+  resolved: number;
+  fixed: number;
+}
+
+export interface ReportingMTTRBucket {
+  bucket: string;
+  mean_hours: number;
+  count: number;
+}
+
+export interface ReportingRetestBucket {
+  bucket: string;
+  reproduced: number;
+  fixed: number;
+  inconclusive: number;
+}
+
+export interface ReportingOverview {
+  range_start: string;
+  range_end: string;
+  bucket: "day" | "week" | "month";
+  tracking_since?: string; // earliest status event; event-derived series are meaningful only from here
+
+  // Current snapshot (exact).
+  total_findings: number;
+  open_findings: number; // pending + in_progress + confirmed
+  fixed_findings: number;
+  resolved_findings: number;
+  status_distribution: Record<string, number>;
+  open_by_severity: ReportingSeverityCounts;
+
+  // Window KPIs.
+  discovered_in_range: number;
+  resolved_in_range: number;
+  fixed_in_range: number;
+  mttr_hours?: number; // mean create→resolved hours over the window; omitted when none resolved
+
+  // Dense time series (one entry per bucket across the range).
+  discovered: ReportingSeverityBucket[];
+  resolutions: ReportingResolutionBucket[];
+  backlog: ReportingSeverityBucket[];
+  mttr_trend: ReportingMTTRBucket[];
+  retests: ReportingRetestBucket[];
+}

@@ -82,6 +82,7 @@ import type {
   NotificationMeta,
   PromptVar,
   PromptVersion,
+  ReportingOverview,
   RetestFindingLink,
   RetestQueue,
   RetestsPage,
@@ -994,6 +995,15 @@ export const api = {
     if (params.dir) p.set("dir", params.dir);
     if (params.hideVerdicts && params.hideVerdicts.length > 0) p.set("hide_verdicts", params.hideVerdicts.join(","));
     return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
+  },
+  // Executive Reporting page: findings & fixes over time. days is the lookback
+  // window (default 90); bucket controls series granularity (auto when omitted).
+  reportingOverview: (params?: { days?: number; bucket?: "day" | "week" | "month" }) => {
+    const p = new URLSearchParams();
+    if (params?.days) p.set("days", String(params.days));
+    if (params?.bucket) p.set("bucket", params.bucket);
+    const qs = p.toString();
+    return get<ReportingOverview>(`/reporting/overview${qs ? `?${qs}` : ""}`);
   },
   pauseRetestQueue: () => post<RetestQueue>("/exploration/retests/pause", {}),
   resumeRetestQueue: () => post<RetestQueue>("/exploration/retests/resume", {}),
