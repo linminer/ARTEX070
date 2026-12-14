@@ -1286,7 +1286,13 @@ export default function LLMPage() {
 
                     <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-muted-foreground text-xs">
                       {p.api_key_hint && <span>{p.api_key_hint}</span>}
-                      <span>{t("{rps}/s · {rpm}/min", { rps: p.rate_per_second, rpm: p.rate_per_minute })}</span>
+                      {/* 0/0 means unlimited (see the editor's rate-limit help); show that plainly
+                          rather than "0/s · 0/min", which reads like a stalled live counter. */}
+                      {p.rate_per_second || p.rate_per_minute ? (
+                        <span>{t("{rps}/s · {rpm}/min", { rps: p.rate_per_second, rpm: p.rate_per_minute })}</span>
+                      ) : (
+                        <span>{t("No rate limit")}</span>
+                      )}
                       {p.proxy && <span className="truncate">{t("Proxy {proxy}", { proxy: p.proxy })}</span>}
                       {p.reasoning_effort && (
                         <span>
