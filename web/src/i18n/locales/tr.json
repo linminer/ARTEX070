@@ -1347,6 +1347,7 @@
   "Low": "Düşük",
   "Low {count}": "Düşük {count}",
   "Fixed {count}": "Düzeltildi {count}",
+  "Resolved {count}": "Çözüldü {count}",
   "Low and above": "Düşük ve üzeri",
   "Lowercase letters / digits / hyphens, 1–64 characters": "Küçük harf / rakam / kısa çizgi, 1–64 karakter",
   "Main Agent": "Ana ajan",
