@@ -1212,6 +1212,23 @@ export interface Settings {
   // Engine operating cadence (default = today's behavior): tunes per-task worker concurrency
   // and inter-action jitter. Read live by the worker loop, so a change applies to running tasks.
   operating_mode?: OperatingModeName;
+  // Global default for a new task's Turbo mode when the create-task request omits turbo
+  // (off by default). An explicit per-task turbo value always wins at create time.
+  turbo_default?: boolean;
+  // YOLO preset: the operator's saved aggressive-automation target values. A present field
+  // is included in the one-click apply; an absent field is left untouched. This is config
+  // only — the Settings UI applies it through a normal settings PUT; storing it applies nothing.
+  yolo_preset?: YoloPreset;
+}
+
+// YoloPreset holds the target values the one-click "YOLO" apply writes. Each field is
+// optional: present = included in the apply (with this value), absent = that toggle is
+// left alone. Mirrors the server-side yoloPreset struct.
+export interface YoloPreset {
+  turbo_default?: boolean;
+  scope_auto_approve?: boolean;
+  operating_mode?: OperatingModeName;
+  noise_profile?: NoiseProfileName;
 }
 
 export type NoiseProfileName = "off" | "quiet" | "balanced" | "aggressive";

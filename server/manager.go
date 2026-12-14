@@ -353,6 +353,16 @@ const (
 	// Task concurrency cap: switch + limit. Off by default; when on the default limit is 5 (see defaultConcurrencyLimit).
 	settingConcurrencyOn    = "task_concurrency_enabled"
 	settingConcurrencyLimit = "task_concurrency_limit"
+	// settingTurboDefault is the global default for a new task's Turbo mode, used only
+	// when the create-task request omits turbo (an explicit per-task value always wins).
+	// Off by default — this is the operator-configurable form of "Turbo defaults on",
+	// and one of the toggles the YOLO preset can flip. See resolveTaskTurbo.
+	settingTurboDefault = "turbo_default"
+	// settingYoloPreset stores the operator's YOLO preset as JSON: the set of
+	// aggressive-automation target values (turbo_default, scope_auto_approve,
+	// operating_mode, noise_profile) the Settings UI applies in one click. This is
+	// configuration only — it is stored and read back, never auto-applied. See yoloPreset.
+	settingYoloPreset = "yolo_preset"
 	// Experimental: noa model-driven context compaction (norma v0.4.0). Off by default —
 	// when on, the four agent kinds wired into the platform (planner/worker/main
 	// agent/chat) have context compaction taken over by noa, replacing the built-in compaction. Read once per run; toggling affects only runs started afterwards.
@@ -425,6 +435,18 @@ func (m *Manager) Workers() int {
 		return defaultWorkers
 	}
 	return n
+}
+
+// TurboDefault reports the global default for a new task's Turbo mode, applied when
+// the create-task request omits an explicit turbo value. Off unless an operator
+// turned it on (directly or via the YOLO preset).
+func (m *Manager) TurboDefault() bool {
+	return m.pg.GetBool(settingTurboDefault, false)
+}
+
+// SetTurboDefault persists the global Turbo default for new tasks.
+func (m *Manager) SetTurboDefault(on bool) error {
+	return m.pg.SetBool(settingTurboDefault, on)
 }
 
 // OperatingMode returns the live engine cadence (default when unset/invalid).
