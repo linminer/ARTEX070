@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
+### Added
+
+- **Executive Reporting page — findings and fixes over time.** A new Reporting page charts discovered vs. resolved findings over time, the open-finding backlog, and mean time to resolve, with export of the underlying series. It reads an append-only finding status-event log (migration `0034_finding_status_events.sql`) recorded at the single `SetFindingStatusTx` chokepoint every status-changing path passes through, so each real disposition change is captured. The series are forward-only: history before the migration is not backfilled (no reliable prior source), so counts are exact only from this upgrade onward.
+- **The Findings list shows each finding's last-retest time.** The Findings table now carries a badge with when a finding was last retested, so a stale verdict is visible without opening the finding.
+
+### Changed
+
+- **The Retesting page defaults to queue order.** The page now opens sorted by the retest queue (severity-ordered admission), matching the order retests actually run in, instead of by start time. The sort stays user-selectable and is kept in the URL.
+- **The Confirmed-findings dashboard tile counts Resolved, not Fixed.** The green sub-stat on the Confirmed findings tile counted findings in the temporary `fixed` state; it now counts `resolved` (the terminal disposition) and is relabelled "Resolved {count}", so a finding that regresses out of `fixed` is no longer counted as done.
+- **The quickstart explains which interface the console listens on.** The README quickstart now documents `ARTEX_BIND_ADDR` and which interface the console binds to, so a LAN or remote deployment is reachable without guesswork.
+
+### Fixed
+
+- **Archive restore no longer fails on the generated `ref_code` column.** Restoring an archive wrote to `findings.ref_code`, a generated column, and Postgres refused the insert (SQLSTATE 428C9); the restore now builds an explicit column list that excludes generated columns. The same change corrects a retest-filter test comparing the wrong type and a stale task-assembly test, and applies repository-wide gofmt/biome formatting.
+- **The Retesting page restores scroll position and filters on Back.** Returning to the Retesting page from a session view now restores the scroll position and the active filters instead of resetting to the top with filters cleared. A dashboard chart axis-clipping glitch is fixed alongside it.
+- **The finding detail back arrow returns to the previous page.** The in-app back arrow (←) on a finding always jumped to the findings list, even when you arrived from a retest session. It now mirrors the browser Back button — returning to the actual previous page when there is in-app history, and falling back to the findings list only on a direct load with no prior history.
+
 ## [0.9.0] - 2026-12-13
 
 ### Security
