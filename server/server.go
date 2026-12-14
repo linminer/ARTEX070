@@ -1223,6 +1223,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/{id}/attack-path", perm.Authenticated, s.findingAttackPath)
 	s.handle(mux, "POST /api/exploration/attack-path/infer", perm.Authenticated, s.inferAttackPath)
 	s.handle(mux, "POST /api/exploration/attack-path/infer-llm", perm.Authenticated, s.inferLLMChains)
+	s.handle(mux, "POST /api/exploration/attack-path/eval", perm.Authenticated, s.evalLLMChains)
 	s.handle(mux, "POST /api/exploration/findings/{id}/deepen", perm.Authenticated, s.deepenFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/retests", perm.Authenticated, s.listFindingRetests)
 	s.handle(mux, "GET /api/exploration/findings/retests/active", perm.Authenticated, s.listActiveFindingRetests)
