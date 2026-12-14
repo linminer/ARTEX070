@@ -42,6 +42,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useQueryState } from "@/hooks/use-query-state";
+import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
 import { FINDING_CATEGORIES } from "@/lib/finding-categories";
@@ -142,6 +143,10 @@ export default function FindingsPage() {
     .map((item) => item.id)
     .join(",");
   const retestRefreshVersion = React.useRef(0);
+  // True once the grouped view's first fetch has settled (the flat and asset views
+  // carry their own loaded flags). Gates scroll restoration so it runs after the
+  // list has its real height — see useScrollRestoration.
+  const [groupsEverLoaded, setGroupsEverLoaded] = React.useState(false);
   const filterFingerprint = JSON.stringify([
     severity,
     status,
@@ -157,6 +162,13 @@ export default function FindingsPage() {
   ]);
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
+
+  // Restore window scroll on Back, keyed by the active view (view + filters +
+  // whichever pager is showing) so each distinct list remembers its own position.
+  // Ready once preferences hydrated and the active view's primary list has loaded.
+  const viewLoaded = view === "flat" ? flat.loaded : view === "asset" ? assetTree.loaded : groupsEverLoaded;
+  const scrollViewKey = `${view}|${filterFingerprint}|${flatPage}|${flatPageSize}|${page}|${pageSize}`;
+  useScrollRestoration(preferencesHydrated && viewLoaded, scrollViewKey);
 
   // One lightweight request covers all rows/views, avoiding per-row fetches of full retest history; wait for the previous round to finish before polling again.
   React.useEffect(() => {
@@ -467,6 +479,7 @@ export default function FindingsPage() {
         company,
       });
       if (request !== groupsRequest.current || activeFilterFingerprint.current !== requestFilter) return;
+      setGroupsEverLoaded(true);
       dispatch({
         type: "groupsLoaded",
         groups: result.items,
