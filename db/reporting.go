@@ -110,9 +110,9 @@ type ReportingOverview struct {
 
 	// Current snapshot (exact, all-history).
 	TotalFindings      int            `json:"total_findings"`
-	OpenFindings       int            `json:"open_findings"`      // pending+in_progress+confirmed
-	FixedFindings      int            `json:"fixed_findings"`     // fixed
-	ResolvedFindings   int            `json:"resolved_findings"`  // resolved
+	OpenFindings       int            `json:"open_findings"`     // pending+in_progress+confirmed
+	FixedFindings      int            `json:"fixed_findings"`    // fixed
+	ResolvedFindings   int            `json:"resolved_findings"` // resolved
 	StatusDistribution map[string]int `json:"status_distribution"`
 	OpenBySeverity     SeverityCounts `json:"open_by_severity"`
 
@@ -123,11 +123,11 @@ type ReportingOverview struct {
 	MTTRHours         *float64 `json:"mttr_hours,omitempty"` // mean create->resolved over the window; nil if none
 
 	// Time series (one entry per bucket across the full range; empty buckets are zero).
-	Discovered  []SeverityBucket   `json:"discovered"`   // by created_at (exact)
-	Resolutions []ResolutionBucket `json:"resolutions"`  // resolved/fixed transitions (forward-only)
-	Backlog     []SeverityBucket   `json:"backlog"`      // open backlog at bucket end (forward-only)
-	MTTRTrend   []MTTRBucket       `json:"mttr_trend"`   // forward-only
-	Retests     []RetestBucket     `json:"retests"`      // by finished_at (exact)
+	Discovered  []SeverityBucket   `json:"discovered"`  // by created_at (exact)
+	Resolutions []ResolutionBucket `json:"resolutions"` // resolved/fixed transitions (forward-only)
+	Backlog     []SeverityBucket   `json:"backlog"`     // open backlog at bucket end (forward-only)
+	MTTRTrend   []MTTRBucket       `json:"mttr_trend"`  // forward-only
+	Retests     []RetestBucket     `json:"retests"`     // by finished_at (exact)
 }
 
 // bucketTruncField maps a bucket granularity to a date_trunc field name.
