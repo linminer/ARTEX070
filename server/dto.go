@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Autumn-27/artex/db"
@@ -540,6 +542,79 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		d.IntentID = "" // node_id is the finding node, not the intent; keep IntentID empty
 	}
 	return d
+}
+
+// ---- Attack path (curated causal chain) ----
+
+// attackPathFindingNode renders one finding as a TaskNode for the attack-path
+// graph, reusing the exploration-graph canvas's node shape (type="finding", a
+// payload the canvas's finding summary reads as name+summary). The finding's
+// category taxonomy is surfaced by prefixing the displayed name with its category
+// label(s) (e.g. "[Remote code execution] SQLi via id") and is also carried in a
+// categories field for clients that color by it. The node id is the standalone
+// findings-table id — the same id space finding_links edges use.
+func attackPathFindingNode(f *db.DBFinding) TaskNodeDTO {
+	name := f.Name
+	if name == "" {
+		name = f.VulnClass
+	}
+	cats := db.FindingCategoriesFor(f.VulnClass, f.Name)
+	if len(cats) > 0 {
+		labels := make([]string, 0, len(cats))
+		for _, k := range cats {
+			labels = append(labels, db.FindingCategoryLabel(k))
+		}
+		name = "[" + strings.Join(labels, ", ") + "] " + name
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"vulnclass":  f.VulnClass,
+		"name":       name,
+		"severity":   f.Severity,
+		"summary":    f.Summary,
+		"categories": cats,
+		"ref_code":   f.RefCode,
+	})
+	status := f.Status
+	if status == "" {
+		status = db.FindingPending
+	}
+	return TaskNodeDTO{
+		ID:       i64s(f.ID),
+		Type:     "finding",
+		Payload:  string(payload),
+		Priority: 9,
+		State:    status,
+		Origin:   f.Worker,
+		TS:       rfc3339(f.CreatedAt),
+	}
+}
+
+// attackPathGraph builds the {nodes, edges} the attack-path tab renders. nodes are
+// the given findings (keyed by findings-table id); edges are the finding→finding
+// links, labelled by link kind (enables / pivots_to / escalates). Asset-target
+// links are not rendered as nodes in this slice (the shared canvas has no asset
+// node kind) — only finding→finding edges whose both endpoints are present appear.
+func attackPathGraph(findings map[int64]*db.DBFinding, links []db.FindingLink) ([]TaskNodeDTO, []EdgeDTO) {
+	ids := make([]int64, 0, len(findings))
+	for id := range findings {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	nodes := make([]TaskNodeDTO, 0, len(ids))
+	for _, id := range ids {
+		nodes = append(nodes, attackPathFindingNode(findings[id]))
+	}
+	edges := make([]EdgeDTO, 0, len(links))
+	for _, l := range links {
+		if l.ToFindingID == nil {
+			continue // finding→asset links are stored but not drawn in this slice
+		}
+		if findings[l.FromFindingID] == nil || findings[*l.ToFindingID] == nil {
+			continue
+		}
+		edges = append(edges, EdgeDTO{Src: i64s(l.FromFindingID), Dst: i64s(*l.ToFindingID), Rel: l.Kind})
+	}
+	return nodes, edges
 }
 
 // ---- Activity (frontend "Activity") ----

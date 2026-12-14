@@ -112,3 +112,14 @@ func NormalizeFindingCategory(s string) string {
 func FindingCategoryTokens(key string) []string {
 	return findingCategoryByKey[key].Tokens
 }
+
+// FindingCategoryLabel returns the English label for a category key, or the key
+// itself when unknown. The frontend (web/src/lib/finding-categories.ts) localizes
+// these; this server-side form is for payloads that surface the taxonomy as text
+// (e.g. the attack-path graph node labels).
+func FindingCategoryLabel(key string) string {
+	if c, ok := findingCategoryByKey[key]; ok {
+		return c.Label
+	}
+	return key
+}

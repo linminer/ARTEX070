@@ -1219,6 +1219,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.registerReporting(mux)
 	s.handle(mux, "GET /api/exploration/findings/{id}", perm.Authenticated, s.getFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/lineage", perm.Authenticated, s.findingLineage)
+	s.handle(mux, "GET /api/exploration/findings/{id}/attack-path", perm.Authenticated, s.findingAttackPath)
 	s.handle(mux, "POST /api/exploration/findings/{id}/deepen", perm.Authenticated, s.deepenFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/retests", perm.Authenticated, s.listFindingRetests)
 	s.handle(mux, "GET /api/exploration/findings/retests/active", perm.Authenticated, s.listActiveFindingRetests)
@@ -3124,6 +3125,68 @@ func (s *Server) findingLineage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"nodes": taskNodeDTOs(nodes), "edges": edgeDTOs(edges)})
+}
+
+// findingAttackPath returns the curated attack-path graph for a finding: the
+// finding plus the findings causally linked to it (finding_links), as a
+// {nodes, edges} payload the exploration-graph canvas renders. Edges are labelled
+// by link kind (enables / pivots_to / escalates). Distinct from findingLineage,
+// which shows the exploration sub-DAG the agent traversed to reach the finding;
+// this shows the asserted kill-chain between findings. Returns an empty graph
+// (not an error) when the finding has no links yet.
+func (s *Server) findingAttackPath(w http.ResponseWriter, r *http.Request) {
+	id := int64(atoiDefault(r.PathValue("id"), 0))
+	if id <= 0 {
+		writeErr(w, 400, "bad finding id")
+		return
+	}
+	anchor, err := s.m.pg.GetFinding(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if anchor == nil {
+		writeErr(w, 404, "finding not found")
+		return
+	}
+	links, err := s.m.pg.FindingLinksTouching(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	empty := map[string]any{"nodes": []any{}, "edges": []any{}}
+	// Collect every finding that the finding→finding links touch. An unlinked
+	// finding (or one with only finding→asset links, not drawn in this slice)
+	// yields an empty graph, so the tab shows its empty state.
+	ids := map[int64]bool{}
+	for _, l := range links {
+		if l.ToFindingID != nil {
+			ids[l.FromFindingID] = true
+			ids[*l.ToFindingID] = true
+		}
+	}
+	if len(ids) == 0 {
+		writeJSON(w, 200, empty)
+		return
+	}
+	ids[id] = true // keep the anchor in the graph
+	findings := make(map[int64]*db.DBFinding, len(ids))
+	findings[id] = anchor
+	for fid := range ids {
+		if _, ok := findings[fid]; ok {
+			continue
+		}
+		f, err := s.m.pg.GetFinding(fid)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if f != nil {
+			findings[fid] = f
+		}
+	}
+	nodes, edges := attackPathGraph(findings, links)
+	writeJSON(w, 200, map[string]any{"nodes": nodes, "edges": edges})
 }
 
 // patchFinding partially updates a finding: any subset of {status, severity}.

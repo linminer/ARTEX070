@@ -3053,5 +3053,8 @@
   "Pivot": "Pivot",
   "Working credentials": "Identifiants valides",
   "Data exfiltration": "Exfiltration de données",
-  "Misconfiguration": "Mauvaise configuration"
+  "Misconfiguration": "Mauvaise configuration",
+  "Attack path": "Chemin d'attaque",
+  "No attack path": "Aucun chemin d'attaque",
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Aucun chemin d'attaque pour l'instant — cette vulnérabilité n'est liée à aucune découverte habilitante. Les liens sont enregistrés lorsque l'agent signale une découverte qu'il a enchaînée à partir d'une précédente (enabled_by)."
 }

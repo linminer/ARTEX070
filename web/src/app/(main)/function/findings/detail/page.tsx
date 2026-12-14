@@ -35,6 +35,7 @@ import {
   ReportStateBadge,
   VerificationBadge,
 } from "../_components/findings-table";
+import { FindingAttackPathView } from "./attack-path";
 import { FindingLineageView } from "./lineage";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -86,7 +87,7 @@ function FindingDetailInner() {
   // Conversation id of a running/pending retest for this finding, surfaced by the
   // retest panel so the header can offer a prominent jump back to that session.
   const [retestConvId, setRetestConvId] = React.useState<number | null>(null);
-  const [tab, setTab] = useQueryState("tab", "overview", ["overview", "lineage"]);
+  const [tab, setTab] = useQueryState("tab", "overview", ["overview", "lineage", "attack_path"]);
 
   const load = React.useCallback(() => {
     if (!id) {
@@ -206,6 +207,7 @@ function FindingDetailInner() {
         <TabsList>
           <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
           <TabsTrigger value="lineage">{t("Exploration graph")}</TabsTrigger>
+          <TabsTrigger value="attack_path">{t("Attack path")}</TabsTrigger>
         </TabsList>
       </header>
 
@@ -454,6 +456,11 @@ function FindingDetailInner() {
         {/* Exploration graph: the attack chain traced back from the task's initial node to this finding's node */}
         <TabsContent value="lineage" className="mt-0">
           <FindingLineageView findingId={finding.id} />
+        </TabsContent>
+
+        {/* Attack path: the curated causal kill-chain of findings linked to this one (finding_links). */}
+        <TabsContent value="attack_path" className="mt-0">
+          <FindingAttackPathView findingId={finding.id} />
         </TabsContent>
       </div>
     </Tabs>

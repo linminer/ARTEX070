@@ -3053,5 +3053,8 @@
   "Pivot": "Pivot",
   "Working credentials": "Geçerli kimlik bilgileri",
   "Data exfiltration": "Veri sızdırma",
-  "Misconfiguration": "Hatalı yapılandırma"
+  "Misconfiguration": "Hatalı yapılandırma",
+  "Attack path": "Saldırı yolu",
+  "No attack path": "Saldırı yolu yok",
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Henüz saldırı yolu yok — bu güvenlik açığı herhangi bir olanak sağlayan bulguya bağlanmadı. Bağlantılar, aracı önceki bir bulgudan zincirlediği bir bulguyu raporladığında kaydedilir (enabled_by)."
 }

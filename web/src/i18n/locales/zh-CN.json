@@ -3053,5 +3053,8 @@
   "Pivot": "跳板",
   "Working credentials": "有效凭据",
   "Data exfiltration": "数据外泄",
-  "Misconfiguration": "配置错误"
+  "Misconfiguration": "配置错误",
+  "Attack path": "攻击路径",
+  "No attack path": "无攻击路径",
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "暂无攻击路径——此漏洞尚未关联任何使能发现。当智能体报告一个由先前发现衔接而来的发现时（enabled_by），系统会记录这些关联。"
 }
