@@ -2297,7 +2297,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		InterceptRules:      interceptRules,
 		LLMRotate:           req.LLMRotate,
 		TargetGate:          req.TargetGate,
-		Turbo:               req.Turbo != nil && *req.Turbo,
+		Turbo:               s.resolveTaskTurbo(req.Turbo),
 		TurboChangedBy:      s.approver(r), TurboClientIP: clientIP(r, s.trustedProxies),
 	})
 	if err != nil {
@@ -4425,6 +4425,74 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.settingsPayload())
 }
 
+// resolveTaskTurbo decides a new task's Turbo mode: an explicit value in the
+// create-task request always wins; when omitted, the global turbo_default setting
+// applies (off unless an operator — directly or via the YOLO preset — turned it on).
+func (s *Server) resolveTaskTurbo(reqTurbo *bool) bool {
+	if reqTurbo != nil {
+		return *reqTurbo
+	}
+	return s.m.TurboDefault()
+}
+
+// yoloPreset is the operator's saved set of target values for the aggressive-
+// automation toggles. A non-nil field means "include this toggle in the one-click
+// apply, with this value"; a nil field means the toggle is left untouched. It is
+// configuration the Settings UI reads and writes; applying it is a separate step
+// that goes through the normal, validated PUT /api/settings path.
+type yoloPreset struct {
+	TurboDefault     *bool   `json:"turbo_default,omitempty"`
+	ScopeAutoApprove *bool   `json:"scope_auto_approve,omitempty"`
+	OperatingMode    *string `json:"operating_mode,omitempty"`
+	NoiseProfile     *string `json:"noise_profile,omitempty"`
+}
+
+// defaultYoloPreset is the preset served when the operator has not saved one: all
+// four toggles included at their most aggressive values. It is only a default
+// definition — nothing is applied until the operator clicks apply.
+func defaultYoloPreset() yoloPreset {
+	on := true
+	aggressive := "aggressive"
+	return yoloPreset{
+		TurboDefault:     &on,
+		ScopeAutoApprove: &on,
+		OperatingMode:    &aggressive,
+		NoiseProfile:     &aggressive,
+	}
+}
+
+// validateYoloPreset rejects an unknown operating_mode or noise_profile before the
+// preset is stored, so a saved preset is always sound. The values are validated
+// again when applied through PUT /api/settings.
+func validateYoloPreset(p yoloPreset) error {
+	if p.OperatingMode != nil {
+		if _, ok := parseOperatingMode(*p.OperatingMode); !ok {
+			return errors.New("yolo_preset.operating_mode must be stealth, default or aggressive")
+		}
+	}
+	if p.NoiseProfile != nil {
+		if _, ok := egress.ProfileByName(*p.NoiseProfile); !ok {
+			return errors.New("yolo_preset.noise_profile must be off, quiet, balanced or aggressive")
+		}
+	}
+	return nil
+}
+
+// yoloPresetView returns the stored YOLO preset, or the aggressive default when none
+// is saved. Configuration only: the Settings UI uses it to populate the YOLO card and
+// the one-click apply; it has no effect on the engine until applied.
+func (s *Server) yoloPresetView() yoloPreset {
+	v, ok, _ := s.m.pg.GetSetting(settingYoloPreset)
+	if !ok || strings.TrimSpace(v) == "" {
+		return defaultYoloPreset()
+	}
+	var p yoloPreset
+	if err := json.Unmarshal([]byte(v), &p); err != nil {
+		return defaultYoloPreset()
+	}
+	return p
+}
+
 func (s *Server) settingsPayload() map[string]any {
 	on, backend, braveKey, tavilyKey, keenableKey, proxy := s.m.WebSearch()
 	globalProxy, poolEntry := s.globalProxyView()
@@ -4482,6 +4550,12 @@ func (s *Server) settingsPayload() map[string]any {
 		// Engine operating cadence (default = today's behavior): tunes per-task worker
 		// concurrency and inter-action jitter; read live, so a change applies to running tasks.
 		"operating_mode": string(s.m.OperatingMode()),
+		// Global default for a new task's Turbo mode when the create-task request omits
+		// turbo (default off); an explicit per-task value always wins.
+		"turbo_default": s.m.TurboDefault(),
+		// YOLO preset: the operator's saved aggressive-automation target values. Config
+		// only — the UI applies it in one click through PUT /api/settings; stored, never auto-applied.
+		"yolo_preset": s.yoloPresetView(),
 	}
 }
 
@@ -4580,6 +4654,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// Engine operating cadence: stealth|default|aggressive; null = unchanged. Read
 		// live by the worker loop, so it applies to running tasks with no restart.
 		OperatingMode *string `json:"operating_mode"`
+		// Global default for a new task's Turbo mode when the create-task request omits
+		// turbo (default off). An explicit per-task turbo value always wins. null = unchanged.
+		TurboDefault *bool `json:"turbo_default"`
+		// YOLO preset definition: the operator's saved aggressive-automation target values
+		// (a present field is included in one-click apply, an absent field is left alone).
+		// null = unchanged. This only stores the definition; it does not apply it.
+		YoloPreset *yoloPreset `json:"yolo_preset"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
@@ -4612,6 +4693,31 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		setActiveOperatingMode(mode)
+	}
+	// Global Turbo default for new tasks (off by default); an explicit per-task turbo
+	// value still overrides it at create time. No agent rebuild needed.
+	if req.TurboDefault != nil {
+		if err := s.m.SetTurboDefault(*req.TurboDefault); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	// YOLO preset definition. Validated before storing so a saved preset is always
+	// sound; storing it applies nothing — the UI applies it via a separate settings PUT.
+	if req.YoloPreset != nil {
+		if err := validateYoloPreset(*req.YoloPreset); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		raw, err := json.Marshal(*req.YoloPreset)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if err := s.m.pg.SetSetting(settingYoloPreset, string(raw)); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
 	}
 	// Triage settings are checked before either is stored. A profile id that does
 	// not exist resolves to "off" at run time, which reads as a broken dedup rather
