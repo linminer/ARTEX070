@@ -3052,5 +3052,6 @@
   "Remote code execution": "Exécution de code à distance",
   "Pivot": "Pivot",
   "Working credentials": "Identifiants valides",
-  "Data exfiltration": "Exfiltration de données"
+  "Data exfiltration": "Exfiltration de données",
+  "Misconfiguration": "Mauvaise configuration"
 }

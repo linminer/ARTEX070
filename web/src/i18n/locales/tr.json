@@ -3052,5 +3052,6 @@
   "Remote code execution": "Uzaktan kod yürütme",
   "Pivot": "Pivot",
   "Working credentials": "Geçerli kimlik bilgileri",
-  "Data exfiltration": "Veri sızdırma"
+  "Data exfiltration": "Veri sızdırma",
+  "Misconfiguration": "Hatalı yapılandırma"
 }
