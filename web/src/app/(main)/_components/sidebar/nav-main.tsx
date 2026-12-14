@@ -129,20 +129,45 @@ export function NavMain({ items }: NavMainProps) {
     }
   })();
 
+  // Highlight the nav item whose url is the most specific (longest) prefix of the
+  // current path. This keeps a detail subroute (e.g. /function/findings/detail)
+  // highlighting its parent list item ("Findings"), which an exact `path === url`
+  // match did not, while still preferring a more specific sibling — so
+  // /system/intercept/assets lights up "Asset Interception", not "Interception
+  // Rules". Match is exact or on a "/" boundary so /function/findings never matches
+  // an unrelated /function/findings-something route.
+  const activeUrl = React.useMemo(() => {
+    const urls: string[] = [];
+    for (const group of items) {
+      for (const item of group.items) {
+        if (hasSubItems(item)) {
+          for (const sub of item.subItems) urls.push(sub.url);
+        } else {
+          urls.push(item.url);
+        }
+      }
+    }
+    let best = "";
+    for (const url of urls) {
+      if ((path === url || path.startsWith(`${url}/`)) && url.length > best.length) best = url;
+    }
+    return best;
+  }, [items, path]);
+
   const isItemActive = (item: NavMainItem) => {
     if (hasSubItems(item)) {
-      return item.subItems.some((sub) => path.startsWith(sub.url));
+      return item.subItems.some((sub) => sub.url === activeUrl);
     }
 
-    return path === item.url;
+    return item.url === activeUrl;
   };
 
   const isSubItemActive = (url: string) => {
-    return path === url;
+    return url === activeUrl;
   };
 
   const isSubmenuOpen = (item: NavMainParentItem) => {
-    return item.subItems.some((sub) => path.startsWith(sub.url));
+    return item.subItems.some((sub) => sub.url === activeUrl);
   };
 
   return (
