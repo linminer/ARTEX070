@@ -85,6 +85,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "retesting", title: t("Retesting"), url: "/function/retesting", icon: RotateCcw },
       { id: "findings", title: t("Findings"), url: "/function/findings", icon: Bug },
       { id: "remediation", title: t("Remediation"), url: "/function/remediation", icon: Wrench },
+      { id: "attack-paths", title: t("Attack Paths"), url: "/function/attack-paths", icon: ShieldAlert },
       { id: "reporting", title: t("Reporting"), url: "/function/reporting", icon: ChartColumnBig },
       { id: "assets", title: t("Assets"), url: "/function/assets", icon: Network },
       { id: "sync", title: t("Asset Sync"), url: "/function/sync", icon: FolderSync },
