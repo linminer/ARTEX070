@@ -1220,6 +1220,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/{id}", perm.Authenticated, s.getFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/lineage", perm.Authenticated, s.findingLineage)
 	s.handle(mux, "GET /api/exploration/findings/{id}/attack-path", perm.Authenticated, s.findingAttackPath)
+	s.handle(mux, "POST /api/exploration/attack-path/infer", perm.Authenticated, s.inferAttackPath)
 	s.handle(mux, "POST /api/exploration/findings/{id}/deepen", perm.Authenticated, s.deepenFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/retests", perm.Authenticated, s.listFindingRetests)
 	s.handle(mux, "GET /api/exploration/findings/retests/active", perm.Authenticated, s.listActiveFindingRetests)
@@ -3187,6 +3188,21 @@ func (s *Server) findingAttackPath(w http.ResponseWriter, r *http.Request) {
 	}
 	nodes, edges := attackPathGraph(findings, links)
 	writeJSON(w, 200, map[string]any{"nodes": nodes, "edges": edges})
+}
+
+// inferAttackPath runs the attack-path inference pass over existing findings: it
+// derives source='inferred' finding_links from the exploration DAG — every
+// enabling ancestor (RCE, pivot, or working credentials) of each finding — so
+// kill-chains already present in the data surface on the Attack path tab without a
+// new agent run. Operator-triggered and re-runnable; idempotent, and it never
+// overwrites an agent- or operator-asserted link. Returns {created, scanned}.
+func (s *Server) inferAttackPath(w http.ResponseWriter, r *http.Request) {
+	created, scanned, err := s.m.pg.InferAttackPathLinks()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"created": created, "scanned": scanned})
 }
 
 // patchFinding partially updates a finding: any subset of {status, severity}.

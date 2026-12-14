@@ -21,6 +21,7 @@ import {
   type SettingsSwitch,
   systemSettingsPageReducer,
 } from "./_state/system-settings-page.reducer";
+import { AttackPathInferenceCard } from "./attack-path-inference-card";
 import { NoiseProfileCard } from "./noise-profile-card";
 import { OperatingModeCard } from "./operating-mode-card";
 import { YoloModeCard } from "./yolo-mode-card";
@@ -397,6 +398,7 @@ export default function SystemSettingsPage() {
         <OperatingModeCard />
         <NoiseProfileCard />
         <YoloModeCard />
+        <AttackPathInferenceCard />
         <DNSLogCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">

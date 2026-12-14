@@ -3056,5 +3056,15 @@
   "Misconfiguration": "Hatalı yapılandırma",
   "Attack path": "Saldırı yolu",
   "No attack path": "Saldırı yolu yok",
-  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Henüz saldırı yolu yok — bu güvenlik açığı herhangi bir olanak sağlayan bulguya bağlanmadı. Bağlantılar, aracı önceki bir bulgudan zincirlediği bir bulguyu raporladığında kaydedilir (enabled_by)."
+  "No attack path yet — this vulnerability has not been linked to any enabling finding. Links are recorded when the agent reports a finding it chained off a prior one (enabled_by).": "Henüz saldırı yolu yok — bu güvenlik açığı herhangi bir olanak sağlayan bulguya bağlanmadı. Bağlantılar, aracı önceki bir bulgudan zincirlediği bir bulguyu raporladığında kaydedilir (enabled_by).",
+  "Attack-path inference": "Saldırı yolu çıkarımı",
+  "Derive attack-path links between existing findings from the exploration graph: every finding reached through a prior RCE, pivot, or working-credentials finding gets an inferred link, so kill-chains already in your data appear on each finding’s Attack path tab. Re-runnable and idempotent — it only adds links and never overwrites an agent- or operator-set one.": "Keşif grafiğinden mevcut bulgular arasındaki saldırı yolu bağlantılarını çıkarın: önceki bir RCE, pivot veya geçerli kimlik bilgileri bulgusu aracılığıyla ulaşılan her bulgu çıkarımsal bir bağlantı alır, böylece verilerinizde zaten var olan saldırı zincirleri her bulgunun Saldırı yolu sekmesinde görünür. Yeniden çalıştırılabilir ve idempotent — yalnızca bağlantı ekler ve bir aracı ya da operatör tarafından ayarlanmış bağlantının üzerine asla yazmaz.",
+  "Last run: added {created} link(s) across {scanned} finding(s).": "Son çalıştırma: {scanned} bulgu genelinde {created} bağlantı eklendi.",
+  "Inferred {created} attack-path link(s) across {scanned} finding(s).": "{scanned} bulgu genelinde {created} saldırı yolu bağlantısı çıkarıldı.",
+  "Inference failed: {error}": "Çıkarım başarısız: {error}",
+  "Infer attack paths": "Saldırı yollarını çıkar",
+  "Inferring…": "Çıkarılıyor…",
+  "Infer attack-path links?": "Saldırı yolu bağlantıları çıkarılsın mı?",
+  "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.": "Her bulguyu tarar ve keşif soyundaki her etkinleştirici atadan (RCE, pivot veya geçerli kimlik bilgileri) çıkarımsal bağlantılar ekler. Aracı ve operatör tarafından ayarlanmış bağlantılar korunur; yeniden çalıştırmak yalnızca boşlukları doldurur.",
+  "Infer": "Çıkar"
 }
