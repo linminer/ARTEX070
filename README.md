@@ -70,6 +70,24 @@ printed at startup:
 docker compose logs artex | grep "Setup token"
 ```
 
+**Which interface the console listens on.** The quick-start `.env` publishes the console on
+**loopback only** (`ARTEX_BIND_ADDR=127.0.0.1`), reachable only from the machine running Docker —
+the default most single-operator setups want. To reach it from another device, set the interface
+in `.env` **before** `docker compose up` (the published host port follows `ARTEX_BIND_ADDR`):
+
+```bash
+# .env
+ARTEX_BIND_ADDR=0.0.0.0      # all interfaces — reach it at http://<this-host-ip>:7878 from your LAN
+# ARTEX_BIND_ADDR=10.0.0.5   # or pin one host IP
+```
+
+The first-run setup-token and admin-login flow is the same on every interface; only who can reach
+the port changes. ARTEX drives an offensive toolchain, so publish it past `127.0.0.1` only on a
+network you trust — it is guarded by the setup token and your admin login, and if it sits behind a
+reverse proxy also set `ARTEX_TRUSTED_PROXIES` (see [Configuration](#configuration) and
+[Security](SECURITY.md)). The `./install.sh` path prompts for this choice and writes
+`ARTEX_BIND_ADDR` to `.env` for you.
+
 > **On Docker Desktop for Windows or macOS**, add the Desktop overlay so agent isolation holds:
 > run the two build commands above, then start with
 > `docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d`. Without it the
