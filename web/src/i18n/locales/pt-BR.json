@@ -3075,5 +3075,7 @@
   "No findings have remediation guidance yet.": "Nenhum achado tem orientação de remediação ainda.",
   "Remediation copied": "Remediação copiada",
   "Show fix": "Mostrar correção",
-  "Hide fix": "Ocultar correção"
+  "Hide fix": "Ocultar correção",
+  "Unlocks {severity}": "Desbloqueia {severity}",
+  "Enables {count} downstream": "Habilita {count} a jusante"
 }

@@ -3075,5 +3075,7 @@
   "No findings have remediation guidance yet.": "Chưa có phát hiện nào có hướng dẫn khắc phục.",
   "Remediation copied": "Đã sao chép khắc phục",
   "Show fix": "Hiện cách khắc phục",
-  "Hide fix": "Ẩn cách khắc phục"
+  "Hide fix": "Ẩn cách khắc phục",
+  "Unlocks {severity}": "Mở khóa {severity}",
+  "Enables {count} downstream": "Kích hoạt {count} ở hạ nguồn"
 }

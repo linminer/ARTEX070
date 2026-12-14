@@ -669,6 +669,12 @@ export interface RemediationItem {
   remediation: string;
   task_id?: number;
   created_at: string;
+  // chain_severity is the finding's severity after chain-risk uplift: the worst of
+  // itself and everything it enables downstream. Equals severity when it leads
+  // nowhere worse; the worklist is ordered by it. chain_count is the blast radius —
+  // how many findings this one enables downstream.
+  chain_severity: Severity | "";
+  chain_count: number;
 }
 
 // FindingQuery is the findings list pagination/filter/sort parameters.

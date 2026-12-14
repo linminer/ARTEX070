@@ -3075,5 +3075,7 @@
   "No findings have remediation guidance yet.": "尚无发现包含修复指南。",
   "Remediation copied": "已复制修复方案",
   "Show fix": "显示修复",
-  "Hide fix": "隐藏修复"
+  "Hide fix": "隐藏修复",
+  "Unlocks {severity}": "可解锁{severity}",
+  "Enables {count} downstream": "可启用下游 {count} 项"
 }
