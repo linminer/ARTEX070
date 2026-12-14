@@ -121,6 +121,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQueryState } from "@/hooks/use-query-state";
+import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
 import { COVERAGE_PROFILES } from "@/lib/coverage-frontier";
@@ -393,6 +394,14 @@ export default function TasksPage() {
     [ordered, page, pageSize],
   );
 
+  // Restore window scroll on Back, keyed by the active view so each tab/filter/page
+  // combination remembers its own position. Ready once the first fetch settled and
+  // the saved filters hydrated, i.e. the list has its final height.
+  // listLoaded flips true in load() once the first task fetch settles.
+  const [listLoaded, setListLoaded] = React.useState(false);
+  const scrollViewKey = `${activeTab}|${query}|${statusFilter}|${categoryFilter}|${sortField}|${sortDirection}|${page}|${pageSize}`;
+  useScrollRestoration(listLoaded && filtersHydrated, scrollViewKey);
+
   // Multi-select delete: the selection survives paging/filter changes and only shrinks when a task truly disappears (deleted or no longer returned by the backend).
   const toggleSelected = React.useCallback((id: string, checked: boolean) => {
     dispatch({ type: "taskSelectionToggled", id, checked });
@@ -426,6 +435,7 @@ export default function TasksPage() {
     api
       .tasks(companyId)
       .then((r) => {
+        setListLoaded(true);
         const next = r.tasks.map((t) => (t.id === r.active ? { ...t, active: true } : t));
         const sig = JSON.stringify(next);
         if (sig === lastRef.current) return;
