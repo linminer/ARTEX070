@@ -3191,19 +3191,35 @@ func (s *Server) findingAttackPath(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"nodes": nodes, "edges": edges})
 }
 
-// inferAttackPath runs the attack-path inference pass over existing findings: it
-// derives source='inferred' finding_links from the exploration DAG — every
-// enabling ancestor (RCE, pivot, or working credentials) of each finding — so
+// inferAttackPath runs the attack-path inference passes over existing findings so
 // kill-chains already present in the data surface on the Attack path tab without a
-// new agent run. Operator-triggered and re-runnable; idempotent, and it never
-// overwrites an agent- or operator-asserted link. Returns {created, scanned}.
+// new agent run. Two passes, both source='inferred', idempotent, and neither ever
+// overwrites an agent- or operator-asserted link:
+//   - the DAG pass (InferAttackPathLinks): every enabling ancestor (RCE, pivot, or
+//     working credentials) of each finding within one exploration's lineage.
+//   - the lateral pass (InferLateralLinks): across internal network segments —
+//     every enabler on a segment enables the other hosts on it, catching chains
+//     that span separate explorations the DAG pass cannot connect.
+//
+// created is the combined count of links newly added; lateral_created/_scanned
+// break out the lateral pass. Operator-triggered and re-runnable.
 func (s *Server) inferAttackPath(w http.ResponseWriter, r *http.Request) {
 	created, scanned, err := s.m.pg.InferAttackPathLinks()
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"created": created, "scanned": scanned})
+	latCreated, latScanned, err := s.m.pg.InferLateralLinks()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"created":         created + latCreated,
+		"scanned":         scanned,
+		"lateral_created": latCreated,
+		"lateral_scanned": latScanned,
+	})
 }
 
 // remediationWorklist returns every finding that carries remediation guidance, severity
