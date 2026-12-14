@@ -207,7 +207,9 @@ export default function BackupPage() {
                 <UploadIcon className="size-3.5" />
                 {t("Choose backup file")}
               </Button>
-              {restoreFile && <span className="text-muted-foreground max-w-[14rem] truncate text-xs">{restoreFile.name}</span>}
+              {restoreFile && (
+                <span className="text-muted-foreground max-w-[14rem] truncate text-xs">{restoreFile.name}</span>
+              )}
             </div>
 
             {restoreFile && (
@@ -226,11 +228,7 @@ export default function BackupPage() {
             )}
 
             <div>
-              <Button
-                variant="destructive"
-                onClick={startRestore}
-                disabled={!restoreFile || !confirmed || restoring}
-              >
+              <Button variant="destructive" onClick={startRestore} disabled={!restoreFile || !confirmed || restoring}>
                 {restoring ? t("Restoring…") : t("Restore database")}
               </Button>
             </div>

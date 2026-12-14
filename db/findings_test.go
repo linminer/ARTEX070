@@ -487,7 +487,7 @@ func TestFindingsPageRetestVerdictFilter(t *testing.T) {
 	// order spaces finished_at apart so "latest completed" is deterministic.
 	retest := func(findingID int64, status, verdict string, order int) {
 		if _, rErr := d.Exec(`INSERT INTO finding_retests(finding_id, status, verdict, snapshot, finished_at)
-			VALUES ($1,$2,$3,'{}'::jsonb, now() + ($4::text || ' seconds')::interval)`, findingID, status, verdict, order); rErr != nil {
+			VALUES ($1,$2,$3,'{}'::jsonb, now() + ($4 * interval '1 second'))`, findingID, status, verdict, order); rErr != nil {
 			t.Fatalf("insert retest: %v", rErr)
 		}
 	}

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import Link from "next/link";
+
 import {
   ArrowUpIcon,
   Bot,
@@ -22,7 +24,6 @@ import {
   XIcon,
   ZapIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { toast } from "sonner";
 
 import { ApprovalExecutionFocus, useApprovalFocus, useApprovalHistory } from "@/components/approval-execution-focus";
@@ -818,9 +819,7 @@ function ChatView({
         >
           <RotateCcwIcon className="text-muted-foreground size-3.5 shrink-0" />
           <span className="text-muted-foreground shrink-0">{t("Retest of")}</span>
-          {retestFinding.ref_code && (
-            <code className="shrink-0 font-mono text-[11px]">{retestFinding.ref_code}</code>
-          )}
+          {retestFinding.ref_code && <code className="shrink-0 font-mono text-[11px]">{retestFinding.ref_code}</code>}
           {retestFinding.name && <span className="min-w-0 truncate font-medium">{retestFinding.name}</span>}
           <ExternalLinkIcon className="text-muted-foreground ml-auto size-3.5 shrink-0" />
         </Link>

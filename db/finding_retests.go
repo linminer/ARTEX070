@@ -30,22 +30,22 @@ var ErrRetestNotRunning = errors.New("this retest has ended or has not started; 
 // FindingRetest is an immutable historical test once its conversation turn ends.
 // Snapshot is only loaded for the agent, never sent with the history list.
 type FindingRetest struct {
-	ID             int64           `json:"id"`
-	FindingID      int64           `json:"finding_id"`
-	ConversationID *int64          `json:"conversation_id"`
-	Status         string          `json:"status"`
-	Verdict        string          `json:"verdict"`
+	ID             int64  `json:"id"`
+	FindingID      int64  `json:"finding_id"`
+	ConversationID *int64 `json:"conversation_id"`
+	Status         string `json:"status"`
+	Verdict        string `json:"verdict"`
 	// Kind is how the verdict was reached: "agentic" (the LLM retester ran) or
 	// "replay" (the byte-replay tier confirmed reproduction). Default "agentic".
-	Kind           string          `json:"kind"`
-	Notes          string          `json:"notes"`
-	Snapshot       json.RawMessage `json:"snapshot,omitempty"`
-	Summary        string          `json:"summary"`
-	Evidence       string          `json:"evidence"`
-	Error          string          `json:"error"`
-	CreatedAt      time.Time       `json:"created_at"`
-	StartedAt      *time.Time      `json:"started_at"`
-	FinishedAt     *time.Time      `json:"finished_at"`
+	Kind       string          `json:"kind"`
+	Notes      string          `json:"notes"`
+	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
+	Summary    string          `json:"summary"`
+	Evidence   string          `json:"evidence"`
+	Error      string          `json:"error"`
+	CreatedAt  time.Time       `json:"created_at"`
+	StartedAt  *time.Time      `json:"started_at"`
+	FinishedAt *time.Time      `json:"finished_at"`
 }
 
 const retestCols = `id, finding_id, conversation_id, status, verdict, notes, summary, evidence, error, created_at, started_at, finished_at, kind`

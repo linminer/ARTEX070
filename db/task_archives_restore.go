@@ -415,8 +415,59 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 	if rawRowCount(raw) == 0 {
 		return nil
 	}
-	_, err = tx.Exec(`INSERT INTO `+table+` SELECT * FROM json_populate_recordset(NULL::`+table+`,$1::json)`, string(raw))
+	cols, err := insertableArchiveColumns(tx, table)
+	if err != nil {
+		return err
+	}
+	list := quoteArchiveColumns(cols)
+	_, err = tx.Exec(`INSERT INTO `+table+` (`+list+`) SELECT `+list+` FROM json_populate_recordset(NULL::`+table+`,$1::json)`, string(raw))
 	return err
+}
+
+// insertableArchiveColumns returns table's writable columns in column order,
+// excluding generated columns (e.g. findings.ref_code). The older
+// `INSERT INTO t SELECT *` form tried to write the generated column, which
+// Postgres rejects (SQLSTATE 428C9, "cannot insert a non-DEFAULT value into
+// column"). $1::regclass resolves table through the same search_path as the
+// NULL::t cast above, so the two always agree on which table this is.
+func insertableArchiveColumns(tx *sql.Tx, table string) ([]string, error) {
+	rows, err := tx.Query(`
+		SELECT attname
+		FROM pg_attribute
+		WHERE attrelid = $1::regclass
+		  AND attnum > 0
+		  AND NOT attisdropped
+		  AND attgenerated = ''
+		ORDER BY attnum`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var cols []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		cols = append(cols, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(cols) == 0 {
+		return nil, fmt.Errorf("archive restore: table %q has no insertable columns", table)
+	}
+	return cols, nil
+}
+
+// quoteArchiveColumns double-quotes each identifier so the column list is safe
+// to interpolate into the INSERT statement.
+func quoteArchiveColumns(names []string) string {
+	quoted := make([]string, len(names))
+	for i, n := range names {
+		quoted[i] = `"` + strings.ReplaceAll(n, `"`, `""`) + `"`
+	}
+	return strings.Join(quoted, ", ")
 }
 
 func insertArchiveJSONSequenceRows(tx *sql.Tx, table string, reader io.Reader) (int64, error) {
