@@ -358,6 +358,13 @@ const (
 	// Off by default — this is the operator-configurable form of "Turbo defaults on",
 	// and one of the toggles the YOLO preset can flip. See resolveTaskTurbo.
 	settingTurboDefault = "turbo_default"
+	// settingRedactedMode is the demo-safety switch (default off): when on, the
+	// read APIs that serve engagement data pseudonymize every identifiable field
+	// (hostnames, IPs, URLs, domains, emails) before it leaves the server, so live
+	// findings can be demoed without exposing real targets. It is a view transform
+	// only — stored data is never changed. See server/redaction.go and the redact
+	// package.
+	settingRedactedMode = "redacted_mode"
 	// settingYoloPreset stores the operator's YOLO preset as JSON: the set of
 	// aggressive-automation target values (turbo_default, scope_auto_approve,
 	// operating_mode, noise_profile) the Settings UI applies in one click. This is
@@ -447,6 +454,20 @@ func (m *Manager) TurboDefault() bool {
 // SetTurboDefault persists the global Turbo default for new tasks.
 func (m *Manager) SetTurboDefault(on bool) error {
 	return m.pg.SetBool(settingTurboDefault, on)
+}
+
+// RedactedMode reports whether demo-safety redaction is on. When true, the read
+// APIs serving engagement data pseudonymize every identifiable field before it
+// leaves the server. Off unless an operator turned it on.
+func (m *Manager) RedactedMode() bool {
+	return m.pg.GetBool(settingRedactedMode, false)
+}
+
+// SetRedactedMode persists the demo-safety redaction switch. It takes effect on
+// the next read request — no agent rebuild or restart is needed, and stored data
+// is never touched either way.
+func (m *Manager) SetRedactedMode(on bool) error {
+	return m.pg.SetBool(settingRedactedMode, on)
 }
 
 // OperatingMode returns the live engine cadence (default when unset/invalid).

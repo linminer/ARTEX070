@@ -3077,5 +3077,11 @@
   "Show fix": "Afficher le correctif",
   "Hide fix": "Masquer le correctif",
   "Unlocks {severity}": "Débloque {severity}",
-  "Enables {count} downstream": "Active {count} en aval"
+  "Enables {count} downstream": "Active {count} en aval",
+  "Redacted mode": "Mode expurgé",
+  "Pseudonymize every identifiable field — hostnames, IPs, URLs, domains and email addresses — in the findings list, finding detail, attack-path graph, remediation worklist and the CSV/Markdown/JSON exports, so live engagement data can be demoed without exposing real targets. The server masks the data before it responds; the same host always maps to the same label, so attack chains stay readable. It is a view transform only — stored data is never changed, and turning it off restores the real values.": "Pseudonymise chaque champ identifiable — noms d'hôtes, IP, URL, domaines et adresses e-mail — dans la liste des découvertes, le détail d'une découverte, le graphe de chemin d'attaque, la liste de remédiation et les exports CSV/Markdown/JSON, afin de présenter des données d'engagement réelles sans exposer les cibles réelles. Le serveur masque les données avant de répondre ; un même hôte correspond toujours au même libellé, de sorte que les chaînes d'attaque restent lisibles. C'est une transformation d'affichage uniquement — les données stockées ne sont jamais modifiées, et la désactivation restaure les valeurs réelles.",
+  "Mask identifiable data": "Masquer les données identifiables",
+  "Redacted mode on — identifiable targets are masked across findings, the attack-path graph, the remediation worklist and exports.": "Mode expurgé activé — les cibles identifiables sont masquées dans les découvertes, le graphe de chemin d'attaque, la liste de remédiation et les exports.",
+  "Redacted mode off — findings and exports show real targets again.": "Mode expurgé désactivé — les découvertes et les exports affichent de nouveau les cibles réelles.",
+  "Failed to load redacted mode: {error}": "Échec du chargement du mode expurgé : {error}"
 }

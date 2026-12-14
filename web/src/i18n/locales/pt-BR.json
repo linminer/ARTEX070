@@ -3077,5 +3077,11 @@
   "Show fix": "Mostrar correção",
   "Hide fix": "Ocultar correção",
   "Unlocks {severity}": "Desbloqueia {severity}",
-  "Enables {count} downstream": "Habilita {count} a jusante"
+  "Enables {count} downstream": "Habilita {count} a jusante",
+  "Redacted mode": "Modo redigido",
+  "Pseudonymize every identifiable field — hostnames, IPs, URLs, domains and email addresses — in the findings list, finding detail, attack-path graph, remediation worklist and the CSV/Markdown/JSON exports, so live engagement data can be demoed without exposing real targets. The server masks the data before it responds; the same host always maps to the same label, so attack chains stay readable. It is a view transform only — stored data is never changed, and turning it off restores the real values.": "Pseudonimiza cada campo identificável — nomes de host, IPs, URLs, domínios e endereços de e-mail — na lista de achados, no detalhe do achado, no grafo de caminho de ataque, na lista de remediação e nas exportações CSV/Markdown/JSON, para que dados reais do engajamento possam ser demonstrados sem expor os alvos reais. O servidor mascara os dados antes de responder; o mesmo host sempre corresponde ao mesmo rótulo, então as cadeias de ataque continuam legíveis. É apenas uma transformação de exibição — os dados armazenados nunca são alterados, e desativá-lo restaura os valores reais.",
+  "Mask identifiable data": "Mascarar dados identificáveis",
+  "Redacted mode on — identifiable targets are masked across findings, the attack-path graph, the remediation worklist and exports.": "Modo redigido ativado — alvos identificáveis são mascarados nos achados, no grafo de caminho de ataque, na lista de remediação e nas exportações.",
+  "Redacted mode off — findings and exports show real targets again.": "Modo redigido desativado — achados e exportações voltam a mostrar os alvos reais.",
+  "Failed to load redacted mode: {error}": "Falha ao carregar o modo redigido: {error}"
 }
