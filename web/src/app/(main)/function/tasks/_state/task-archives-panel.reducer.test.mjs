@@ -7,7 +7,7 @@ const archive = (id) => ({ id, task_id: String(id), state: "ready" });
 
 test("the spinner shows until the first load settles", () => {
   assert.equal(initial.list.loaded, false);
-  assert.deepEqual(initial.pagination, { page: 1, size: 20, firstPage: 1 });
+  assert.deepEqual(initial.pagination, { page: 1, size: 100, firstPage: 1 });
   const s = reduce([{ type: "list/loaded", items: [archive(1)], total: 7 }, { type: "list/loadFinished" }]);
   assert.equal(s.list.loaded, true);
   assert.equal(s.list.total, 7);
