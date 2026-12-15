@@ -3139,5 +3139,7 @@
   "Export selected": "Xuất mục đã chọn",
   "Export the selected findings": "Xuất các phát hiện đã chọn",
   "Markdown summary (.md)": "Tóm tắt Markdown (.md)",
-  "Markdown per finding (.zip)": "Markdown theo từng phát hiện (.zip)"
+  "Markdown per finding (.zip)": "Markdown theo từng phát hiện (.zip)",
+  "{count} skipped — already fixed or resolved": "{count} đã bỏ qua — đã sửa hoặc đã giải quyết",
+  "This finding is already fixed or resolved; not retested": "Phát hiện này đã được sửa hoặc đã giải quyết; không kiểm tra lại"
 }

@@ -27,6 +27,11 @@ func truncateRunes(s string, n int) string {
 
 var ErrRetestNotRunning = errors.New("this retest has ended or has not started; please start a new retest from the finding details")
 
+// ErrFindingRemediated is returned by CreateFindingRetest when the finding is
+// already fixed or resolved. Retesting exists to drive a finding to that state,
+// so once it is there a re-run only burns an agent run — callers skip it.
+var ErrFindingRemediated = errors.New("finding is already fixed or resolved; retest skipped")
+
 // FindingRetest is an immutable historical test once its conversation turn ends.
 // Snapshot is only loaded for the agent, never sent with the history list.
 type FindingRetest struct {
@@ -381,14 +386,21 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 	}
 	defer tx.Rollback()
 	var title string
+	var status string
 	var snapshot []byte
-	err = tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), 'Uncategorized'),
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), 'Uncategorized'), f.status,
 	jsonb_build_object('finding', to_jsonb(f),
 	 'assets', COALESCE((SELECT jsonb_agg(to_jsonb(a)) FROM assets a WHERE f.asset_ids @> to_jsonb(ARRAY[a.id])), '[]'::jsonb),
 	 'constraints', COALESCE((SELECT jsonb_agg(to_jsonb(c)) FROM task_constraints c JOIN tasks t ON t.exploration_id=c.exploration_id WHERE t.id=f.task_id), '[]'::jsonb))
-	FROM findings f WHERE f.id=$1 FOR UPDATE OF f`, findingID).Scan(&title, &snapshot)
+	FROM findings f WHERE f.id=$1 FOR UPDATE OF f`, findingID).Scan(&title, &status, &snapshot)
 	if err != nil {
 		return nil, nil, false, err
+	}
+	// A finding that is already fixed or resolved has reached the goal of retesting;
+	// re-running one only burns an agent run. Skip it (the row is locked above, so
+	// this races cleanly against a concurrent status change).
+	if status == FindingFixed || status == FindingResolved {
+		return nil, nil, false, ErrFindingRemediated
 	}
 	r, err := scanRetest(tx.QueryRowContext(ctx, `SELECT `+retestCols+` FROM finding_retests WHERE finding_id=$1 AND status IN ('pending','running')`, findingID))
 	if err != nil {

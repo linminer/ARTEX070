@@ -913,7 +913,7 @@ export default function FindingsPage() {
         }
         const { created, retest } = r.value;
         if (created) started++;
-        if (retest.conversation_id != null && ["pending", "running"].includes(retest.status)) {
+        if (retest && retest.conversation_id != null && ["pending", "running"].includes(retest.status)) {
           const active: ActiveFindingRetest = {
             id: retest.id,
             finding_id: targets[i],

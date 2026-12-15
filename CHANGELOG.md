@@ -6,8 +6,13 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Fixed
+
+- **Retests skip findings that are already fixed or resolved.** A finding reaches the retest goal once it is fixed/resolved, so re-running a retest on it only burns an agent run — yet teams pasting ID lists (or re-selecting in bulk) kept re-testing remediated findings, which then churned back as `inconclusive`. `CreateFindingRetest` now refuses a remediated finding at the single chokepoint every launch path shares, so nothing retests one regardless of entry point (single, bulk, or paste). The paste preview leaves remediated matches unchecked and labels them with their status; the single, bulk, and batch launches report the skip (`N skipped — already fixed or resolved`) instead of silently creating a run.
+
 ### Added
 
+- **Finding-state column on the Retesting page.** Each row now shows the finding's current status (Pending / Fixed / Resolved / …) next to the retest verdict, so it is obvious when a finding has already been remediated — and why a remediated finding is no longer offered a retest or a Mark Fixed override.
 - **Export selected retests from the Retesting page.** The Completed tab now lets you tick the retests you care about and hit **Export selected** — Markdown summary, Markdown-per-finding `.zip`, CSV, or JSON — the same export the Findings page offers, so a batch of retested findings can be handed to a team in one click. Selection on the Completed tab covers every finished retest (fixed included, for a full report); on the other tabs the checkboxes keep their re-run meaning. Reuses the existing findings-export endpoint, so there is no new backend surface.
 
 ## [0.13.6] - 2026-12-15 — Retests no longer block on target approval
