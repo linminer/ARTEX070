@@ -3135,5 +3135,9 @@
   "Launch {count} retests": "Lancer {count} retests",
   "Mark Fixed": "Marquer comme corrigé",
   "Marked finding Fixed": "Constat marqué comme corrigé",
-  "Override the inconclusive verdict and mark this finding Fixed": "Remplacer le verdict non concluant et marquer ce constat comme corrigé"
+  "Override the inconclusive verdict and mark this finding Fixed": "Remplacer le verdict non concluant et marquer ce constat comme corrigé",
+  "Export selected": "Exporter la sélection",
+  "Export the selected findings": "Exporter les découvertes sélectionnées",
+  "Markdown summary (.md)": "Résumé Markdown (.md)",
+  "Markdown per finding (.zip)": "Markdown par découverte (.zip)"
 }

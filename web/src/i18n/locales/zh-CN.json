@@ -3135,5 +3135,9 @@
   "Launch {count} retests": "发起 {count} 项复测",
   "Mark Fixed": "标记为已修复",
   "Marked finding Fixed": "已将该发现标记为已修复",
-  "Override the inconclusive verdict and mark this finding Fixed": "覆盖无法确认的结论，并将该发现标记为已修复"
+  "Override the inconclusive verdict and mark this finding Fixed": "覆盖无法确认的结论，并将该发现标记为已修复",
+  "Export selected": "导出所选",
+  "Export the selected findings": "导出所选发现",
+  "Markdown summary (.md)": "Markdown 摘要 (.md)",
+  "Markdown per finding (.zip)": "每个发现一个 Markdown (.zip)"
 }

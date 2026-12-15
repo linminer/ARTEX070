@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Export selected retests from the Retesting page.** The Completed tab now lets you tick the retests you care about and hit **Export selected** — Markdown summary, Markdown-per-finding `.zip`, CSV, or JSON — the same export the Findings page offers, so a batch of retested findings can be handed to a team in one click. Selection on the Completed tab covers every finished retest (fixed included, for a full report); on the other tabs the checkboxes keep their re-run meaning. Reuses the existing findings-export endpoint, so there is no new backend surface.
+
 ## [0.13.6] - 2026-12-15 — Retests no longer block on target approval
 
 ### Fixed

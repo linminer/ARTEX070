@@ -3135,5 +3135,9 @@
   "Launch {count} retests": "Bắt đầu {count} lần kiểm thử lại",
   "Mark Fixed": "Đánh dấu Đã sửa",
   "Marked finding Fixed": "Đã đánh dấu phát hiện là Đã sửa",
-  "Override the inconclusive verdict and mark this finding Fixed": "Ghi đè kết luận chưa kết luận được và đánh dấu phát hiện này là Đã sửa"
+  "Override the inconclusive verdict and mark this finding Fixed": "Ghi đè kết luận chưa kết luận được và đánh dấu phát hiện này là Đã sửa",
+  "Export selected": "Xuất mục đã chọn",
+  "Export the selected findings": "Xuất các phát hiện đã chọn",
+  "Markdown summary (.md)": "Tóm tắt Markdown (.md)",
+  "Markdown per finding (.zip)": "Markdown theo từng phát hiện (.zip)"
 }
