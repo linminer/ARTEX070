@@ -6,6 +6,8 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.6] - 2026-12-15 — Retests no longer block on target approval
+
 ### Fixed
 
 - **Retests no longer block on target approval.** A per-finding retest inherited the `target_gate` of the finding's parent task, so retests of findings on scoped tasks (which default the gate on) blocked on `TARGET_APPROVAL_PENDING` — at scale the agent got `approval_pending`, never reached the target, and the run landed `inconclusive`. Retest conversations are now always created with `target_gate=false`: a retest only re-verifies a finding whose target was already operator-approved when the finding was produced, so re-asking per retest adds no safety and only stalls verification. Pins are still never copied into the retest conversation.
