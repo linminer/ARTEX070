@@ -57,7 +57,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
-import { FINDING_CATEGORIES } from "@/lib/finding-categories";
+import { AFFECTED_PARTIES, FINDING_CATEGORIES, affectedPartyLabel } from "@/lib/finding-categories";
 import { formatShortDateTime } from "@/lib/format";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { updateQuery } from "@/lib/navigation";
@@ -130,6 +130,7 @@ export default function FindingsPage() {
     verificationStatus,
     retestVerdict,
     category,
+    affectedParty,
     vulnclass,
     task,
     sort,
@@ -166,6 +167,7 @@ export default function FindingsPage() {
     verificationStatus,
     retestVerdict,
     category,
+    affectedParty,
     vulnclass,
     task,
     sort,
@@ -226,6 +228,7 @@ export default function FindingsPage() {
           verificationStatus?: unknown;
           retestVerdict?: unknown;
           category?: unknown;
+          affectedParty?: unknown;
           vulnclass?: unknown;
           task?: unknown;
           sort?: unknown;
@@ -256,6 +259,9 @@ export default function FindingsPage() {
         if (parsed.category === "all" || FINDING_CATEGORIES.some((c) => c.key === parsed.category)) {
           restored.category = parsed.category as string;
         }
+        if (parsed.affectedParty === "all" || AFFECTED_PARTIES.some((p) => p === parsed.affectedParty)) {
+          restored.affectedParty = parsed.affectedParty as string;
+        }
         if (typeof parsed.vulnclass === "string" && parsed.vulnclass) restored.vulnclass = parsed.vulnclass;
         if (typeof parsed.task === "string" && parsed.task) restored.task = parsed.task;
         if (parsed.sort === "severity" || parsed.sort === "time") restored.sort = parsed.sort;
@@ -285,6 +291,7 @@ export default function FindingsPage() {
         verificationStatus,
         retestVerdict,
         category,
+        affectedParty,
         vulnclass,
         task,
         sort,
@@ -295,6 +302,7 @@ export default function FindingsPage() {
     reportState,
     retestVerdict,
     category,
+    affectedParty,
     severity,
     sort,
     status,
@@ -338,6 +346,7 @@ export default function FindingsPage() {
           verificationStatus,
           retestVerdict,
           category,
+          affectedParty,
           vulnclass,
           task,
           query,
@@ -388,6 +397,7 @@ export default function FindingsPage() {
         verificationStatus,
         retestVerdict,
         category,
+        affectedParty,
         vulnclass,
         task,
         query,
@@ -415,6 +425,7 @@ export default function FindingsPage() {
     verificationStatus,
     retestVerdict,
     category,
+    affectedParty,
     vulnclass,
     task,
     query,
@@ -436,6 +447,7 @@ export default function FindingsPage() {
         verificationStatus,
         retestVerdict,
         category,
+        affectedParty,
         vulnclass,
         task,
         query,
@@ -464,6 +476,7 @@ export default function FindingsPage() {
     verificationStatus,
     retestVerdict,
     category,
+    affectedParty,
     vulnclass,
     task,
     query,
@@ -484,6 +497,7 @@ export default function FindingsPage() {
         verificationStatus,
         retestVerdict,
         category,
+        affectedParty,
         vulnclass,
         task,
         query,
@@ -512,6 +526,7 @@ export default function FindingsPage() {
     verificationStatus,
     retestVerdict,
     category,
+    affectedParty,
     vulnclass,
     task,
     query,
@@ -535,6 +550,7 @@ export default function FindingsPage() {
           verificationStatus,
           retestVerdict,
           category,
+          affectedParty,
           vulnclass,
           task: key,
           query,
@@ -564,6 +580,7 @@ export default function FindingsPage() {
       verificationStatus,
       retestVerdict,
       category,
+      affectedParty,
       vulnclass,
       query,
       sort,
@@ -794,6 +811,34 @@ export default function FindingsPage() {
         if (r.blocked > 0) {
           toast.warning(t("{count} findings were already submitted and left unchanged", { count: r.blocked }));
         }
+        void loadFlat();
+        if (view === "asset") void loadAssetTree();
+        api
+          .findingStats(company)
+          .then((s) => dispatch({ type: "statsRefreshed", stats: s }))
+          .catch(() => {
+            // The list reload remains valid even if the aggregate refresh fails.
+          });
+      } catch (e) {
+        toast.error(t("Bulk update failed: {error}", { error: (e as Error).message }));
+      } finally {
+        dispatch({ type: "request/finished", key: "bulkUpdate" });
+      }
+    },
+    [bulkBusy, loadAssetTree, loadFlat, selectedIds, view, company],
+  );
+
+  // applyBulkAffectedParty tags every selected finding with the same affected party,
+  // then reloads the current view so the affected-party filter (if set) re-applies.
+  const applyBulkAffectedParty = React.useCallback(
+    async (next: "self" | "external" | "unknown") => {
+      if (selectedIds.size === 0 || bulkBusy) return;
+      dispatch({ type: "request/started", key: "bulkUpdate" });
+      try {
+        const r = await api.bulkSetFindingAffectedParty([...selectedIds], next);
+        dispatch({ type: "selection/cleared" });
+        const label = affectedPartyLabel(next);
+        toast.success(t('Set affected party of {count} findings to "{label}"', { count: r.updated, label }));
         void loadFlat();
         if (view === "asset") void loadAssetTree();
         api
@@ -1242,6 +1287,23 @@ export default function FindingsPage() {
             </SelectContent>
           </Select>
 
+          <Select
+            value={affectedParty}
+            onValueChange={(v) => dispatch({ type: "filterChanged", patch: { affectedParty: v } })}
+          >
+            <SelectTrigger size="sm" className="w-40">
+              <SelectValue placeholder={t("Affected party")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("Any affected party")}</SelectItem>
+              {AFFECTED_PARTIES.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {affectedPartyLabel(p)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
           <Select value={vulnclass} onValueChange={(v) => dispatch({ type: "filterChanged", patch: { vulnclass: v } })}>
             <SelectTrigger size="sm" className="w-40">
               <SelectValue placeholder={t("Vulnerability type")} />
@@ -1338,6 +1400,28 @@ export default function FindingsPage() {
                     {FINDING_REPORT_STATES.map((st) => (
                       <SelectItem key={st} value={st}>
                         {REPORT_STATE_META[st].label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value=""
+                  onValueChange={(v) => {
+                    if (v) void applyBulkAffectedParty(v as "self" | "external" | "unknown");
+                  }}
+                  disabled={bulkBusy}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-44"
+                    aria-label={t("Set the affected party of the selected findings")}
+                  >
+                    <SelectValue placeholder={bulkBusy ? t("Updating…") : t("Set affected party")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AFFECTED_PARTIES.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {affectedPartyLabel(p)}
                       </SelectItem>
                     ))}
                   </SelectContent>

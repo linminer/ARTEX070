@@ -578,6 +578,7 @@ export interface Finding {
   severity: Severity;
   status: FindingStatus;
   report_state?: FindingReportState; // workflow stage after triage; default none
+  affected_party?: "self" | "external" | "unknown"; // whose asset/secret the finding concerns: FADV-owned ("self"), a customer/outside vendor ("external"), or undecided ("unknown", default)
   summary: string;
   evidence: string;
   report?: string; // detailed report (Markdown); returned only by the detail endpoint, empty in lists
@@ -729,6 +730,8 @@ export interface FindingQuery {
   retestVerdict?: "all" | RetestVerdict;
   // recognised category filter: a finding-category key (see src/lib/finding-categories.ts) or "all"/empty = no category filter
   category?: string;
+  // affected-party filter: "self" | "external" | "unknown", or "all"/empty = no affected-party filter
+  affectedParty?: string;
   vulnclass?: string;
   task?: string; // task id; "all"/empty = no task filter
   query?: string;

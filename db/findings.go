@@ -33,6 +33,7 @@ type DBFinding struct {
 	AssetIDs           []int64
 	Status             string
 	ReportState        string // none / submitted / accepted / rejected / duplicate; separate from Status
+	AffectedParty      string // self / external / unknown — whose asset/secret this concerns
 	PoELevel           int    // proof-of-exploitation level 0-4 (S1); 0 = none declared
 	VerificationStatus string // verified / unverified / blocked / not_assessed / false_positive
 	VerificationNote   string // why the status was reached; empty when verified
@@ -101,6 +102,25 @@ func ValidFindingReportState(s string) bool {
 	return false
 }
 
+// Finding affected party (findings.affected_party): whose asset/secret the
+// finding concerns. Drives the Findings-page badge + filter so "our own
+// exposures" can be told apart from a customer's or vendor's. Coarse by design;
+// the specific org name lives in the finding's name/summary, not a column.
+const (
+	AffectedPartySelf     = "self"     // a First Advantage-owned asset/secret
+	AffectedPartyExternal = "external" // a customer's or an outside vendor's
+	AffectedPartyUnknown  = "unknown"  // not yet classified (default)
+)
+
+// ValidAffectedParty reports whether s is a known affected-party value.
+func ValidAffectedParty(s string) bool {
+	switch s {
+	case AffectedPartySelf, AffectedPartyExternal, AffectedPartyUnknown:
+		return true
+	}
+	return false
+}
+
 // Finding severity levels (findings.severity).
 const (
 	SeverityCritical = "critical" // Critical
@@ -162,7 +182,8 @@ const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.n
  (SELECT r.finished_at FROM finding_retests r WHERE r.finding_id=f.id AND r.status='completed' AND r.verdict<>''
    ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1) AS last_retest_at,
  COALESCE((SELECT r.verdict FROM finding_retests r WHERE r.finding_id=f.id AND r.status='completed' AND r.verdict<>''
-   ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1), '') AS last_retest_verdict`
+   ORDER BY r.finished_at DESC NULLS LAST, r.id DESC LIMIT 1), '') AS last_retest_verdict,
+	       COALESCE(f.affected_party, 'unknown') AS affected_party`
 
 // scanFindings materializes rows selected via findingSelectCols.
 func scanFindings(rows interface {
@@ -175,7 +196,7 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.ReportState, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict); err != nil {
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.ReportState, &f.CreatedAt, &f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.AffectedParty); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -211,6 +232,7 @@ type FindingFilter struct {
 	Status             string // pending | false_positive | ignored | resolved
 	ReportState        string // none | submitted | accepted | rejected | duplicate
 	VerificationStatus string // verified | unverified | blocked | not_assessed | false_positive
+	AffectedParty      string // self | external | unknown — whose asset/secret the finding concerns
 	// RetestVerdict filters by the finding's most recent COMPLETED retest outcome:
 	// "reproduced" = tested and still vulnerable, "fixed" = tested and fixed.
 	// Empty = do not filter by retest. Unlike the columns above this is not a
@@ -273,6 +295,7 @@ func (f FindingFilter) where() (string, []any) {
 	add("status", f.Status)
 	add("report_state", f.ReportState)
 	add("verification_status", f.VerificationStatus)
+	add("affected_party", f.AffectedParty)
 	add("vulnclass", f.VulnClass)
 	// Retest outcome: match the finding's most recent COMPLETED retest verdict.
 	// Not a findings column, so it can't use add() — it reads the latest completed
@@ -690,7 +713,7 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 		var aidsJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.ReportState, &f.CreatedAt,
-			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.Report); err != nil {
+			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.AffectedParty, &f.Report); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -851,7 +874,7 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.ReportState, &f.CreatedAt,
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.Report)
+		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.AffectedParty, &f.Report)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1079,6 +1102,74 @@ func (d *DB) SetFindingSeverity(id int64, severity string) (int64, error) {
 // display.
 func (d *DB) SetFindingName(id int64, name string) (int64, error) {
 	return d.setFindingCol(id, "name", "name", name)
+}
+
+// SetFindingAffectedParty updates one finding's affected party (+ node payload
+// sync). Caller must pass a ValidAffectedParty value. Returns rows affected
+// (0 when no finding has that id).
+func (d *DB) SetFindingAffectedParty(id int64, party string) (int64, error) {
+	return d.setFindingCol(id, "affected_party", "affected_party", party)
+}
+
+// SetFindingAffectedParty proxies (*DB).SetFindingAffectedParty for callers that
+// hold an ExplorationStore (the agent's report_finding path).
+func (s *ExplorationStore) SetFindingAffectedParty(id int64, party string) (int64, error) {
+	return s.db.SetFindingAffectedParty(id, party)
+}
+
+// FindingAffectedPartyBatchResult is one id's outcome in a bulk affected-party
+// update. Found=false means no finding has that id; Changed=false means it
+// already had the target value.
+type FindingAffectedPartyBatchResult struct {
+	ID      int64 `json:"id"`
+	Found   bool  `json:"found"`
+	Changed bool  `json:"changed"`
+}
+
+// SetFindingAffectedParties sets the same affected party on several findings in
+// one transaction (the operator "bulk tag" path). Unknown ids come back as
+// found=false instead of failing the batch; a database error rolls it all back.
+// The node payload mirror runs in the same transaction so the per-task view stays
+// in sync. Caller must pass a ValidAffectedParty value.
+func (d *DB) SetFindingAffectedParties(ctx context.Context, ids []int64, party string) ([]FindingAffectedPartyBatchResult, error) {
+	out := make([]FindingAffectedPartyBatchResult, 0, len(ids))
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	for _, id := range ids {
+		var from string
+		var nodeID sql.NullInt64
+		scanErr := tx.QueryRowContext(ctx, `SELECT COALESCE(affected_party,'unknown'), node_id
+FROM findings WHERE id=$1 FOR UPDATE`, id).Scan(&from, &nodeID)
+		if scanErr == sql.ErrNoRows {
+			out = append(out, FindingAffectedPartyBatchResult{ID: id, Found: false})
+			continue
+		}
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		if from == party {
+			out = append(out, FindingAffectedPartyBatchResult{ID: id, Found: true, Changed: false})
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE findings SET affected_party=$2 WHERE id=$1`, id, party); err != nil {
+			return nil, err
+		}
+		if nodeID.Valid {
+			if _, err := tx.ExecContext(ctx, `UPDATE exploration_nodes
+				SET payload = jsonb_set(payload, '{affected_party}', to_jsonb($1::text))
+				WHERE id = $2`, party, nodeID.Int64); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, FindingAffectedPartyBatchResult{ID: id, Found: true, Changed: true})
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // SetFindingVulnClass updates one finding's vulnerability class (+ node payload sync).

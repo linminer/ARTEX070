@@ -1245,6 +1245,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/findings/bulk-status", perm.Authenticated, s.bulkPatchFindingStatus)
 	s.handle(mux, "POST /api/exploration/findings/bulk-report-state", perm.Authenticated, s.bulkPatchFindingReportState)
 	s.handle(mux, "POST /api/exploration/findings/bulk-delete", perm.Authenticated, s.bulkDeleteFinding)
+	s.handle(mux, "POST /api/exploration/findings/bulk-affected-party", perm.Authenticated, s.bulkPatchFindingAffectedParty)
 	s.handle(mux, "DELETE /api/exploration/findings/{id}", perm.Authenticated, s.deleteFinding)
 	s.handle(mux, "GET /api/exploration/intents", perm.Authenticated, s.intents)
 	s.handle(mux, "GET /api/exploration/graph", perm.Authenticated, s.explorationGraph)
@@ -3271,18 +3272,19 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Status      *string `json:"status"`
-		ReportState *string `json:"report_state"`
-		Severity    *string `json:"severity"`
-		Name        *string `json:"name"`
-		VulnClass   *string `json:"vulnclass"`
+		Status        *string `json:"status"`
+		ReportState   *string `json:"report_state"`
+		Severity      *string `json:"severity"`
+		Name          *string `json:"name"`
+		VulnClass     *string `json:"vulnclass"`
+		AffectedParty *string `json:"affected_party"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, 400, "bad json: "+err.Error())
 		return
 	}
-	if body.Status == nil && body.ReportState == nil && body.Severity == nil && body.Name == nil && body.VulnClass == nil {
-		writeErr(w, 400, "nothing to update: provide status/severity/name/vulnclass/report_state")
+	if body.Status == nil && body.ReportState == nil && body.Severity == nil && body.Name == nil && body.VulnClass == nil && body.AffectedParty == nil {
+		writeErr(w, 400, "nothing to update: provide status/severity/name/vulnclass/report_state/affected_party")
 		return
 	}
 	if body.Status != nil {
@@ -3358,6 +3360,21 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if body.AffectedParty != nil {
+		if !db.ValidAffectedParty(*body.AffectedParty) {
+			writeErr(w, 400, "bad affected_party: "+*body.AffectedParty)
+			return
+		}
+		n, err := s.m.pg.SetFindingAffectedParty(id, *body.AffectedParty)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if n == 0 {
+			writeErr(w, 404, "finding not found")
+			return
+		}
+	}
 	f, err := s.m.pg.GetFinding(id)
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -3398,6 +3415,46 @@ func (s *Server) bulkPatchFindingStatus(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	results, err := s.m.pg.SetFindingStatusesWithNotify(r.Context(), ids, body.Status)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	updated, missing := 0, 0
+	for _, res := range results {
+		if res.Changed {
+			updated++
+		}
+		if !res.Found {
+			missing++
+		}
+	}
+	writeJSON(w, 200, map[string]any{"updated": updated, "missing": missing, "results": results})
+}
+
+// bulkPatchFindingAffectedParty sets the same affected party on a batch of
+// findings in one transaction (the operator "bulk tag" path — e.g. marking the
+// GitHub/OSINT exposure findings as 'external'). Ids that do not exist are
+// reported per id, not as a batch failure. The node payload mirror runs in the
+// same transaction, so the per-task view stays in sync.
+func (s *Server) bulkPatchFindingAffectedParty(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs           []int64 `json:"ids"`
+		AffectedParty string  `json:"affected_party"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, 400, "bad json: "+err.Error())
+		return
+	}
+	if !db.ValidAffectedParty(body.AffectedParty) {
+		writeErr(w, 400, "bad affected_party: "+body.AffectedParty)
+		return
+	}
+	ids := normalizeFindingIDs(body.IDs, maxBulkFindingStatus)
+	if len(ids) == 0 {
+		writeErr(w, 400, "no finding ids")
+		return
+	}
+	results, err := s.m.pg.SetFindingAffectedParties(r.Context(), ids, body.AffectedParty)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return

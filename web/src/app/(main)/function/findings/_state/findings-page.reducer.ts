@@ -100,6 +100,8 @@ export type FindingsFilters = {
   retestVerdict: "all" | RetestVerdict;
   /** Recognised category filter: "all" (any) or a finding-category key (see src/lib/finding-categories.ts). */
   category: string;
+  /** Affected-party filter: "all" (any) or "self" | "external" | "unknown". */
+  affectedParty: string;
   vulnclass: string;
   task: string;
   sort: FindingSort;
@@ -249,6 +251,7 @@ export function createInitialFindingsPageState(): FindingsPageState {
       verificationStatus: "all",
       retestVerdict: "all",
       category: "all",
+      affectedParty: "all",
       vulnclass: "all",
       task: "all",
       sort: "severity",
@@ -285,6 +288,7 @@ const RESULT_FILTERS: (keyof FindingsFilters)[] = [
   "verificationStatus",
   "retestVerdict",
   "category",
+  "affectedParty",
   "vulnclass",
   "task",
   "sort",

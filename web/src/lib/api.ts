@@ -268,6 +268,7 @@ function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSea
   if (q.verificationStatus && q.verificationStatus !== "all") p.set("verification_status", q.verificationStatus);
   if (q.retestVerdict && q.retestVerdict !== "all") p.set("retest_verdict", q.retestVerdict);
   if (q.category && q.category !== "all") p.set("category", q.category);
+  if (q.affectedParty && q.affectedParty !== "all") p.set("affected_party", q.affectedParty);
   if (q.vulnclass && q.vulnclass !== "all") p.set("vulnclass", q.vulnclass);
   if (q.task && q.task !== "all") p.set("task_id", q.task);
   if (q.query?.trim()) p.set("q", q.query.trim());
@@ -957,6 +958,8 @@ export const api = {
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
   setFindingReportState: (id: string, report_state: FindingReportState) =>
     patch<Finding>(`/exploration/findings/${id}`, { report_state }),
+  setFindingAffectedParty: (id: string, affected_party: "self" | "external" | "unknown") =>
+    patch<Finding>(`/exploration/findings/${id}`, { affected_party }),
   // Bulk triage: one transaction server-side, with a per-id result. Unknown ids
   // come back as found=false instead of failing the whole batch.
   bulkSetFindingStatus: (ids: string[], status: FindingStatus) =>
@@ -978,6 +981,12 @@ export const api = {
     post<{ deleted: number; missing: number; ids: number[] }>("/exploration/findings/bulk-delete", {
       ids: ids.map(Number),
     }),
+  bulkSetFindingAffectedParty: (ids: string[], affected_party: "self" | "external" | "unknown") =>
+    post<{
+      updated: number;
+      missing: number;
+      results: { id: number; found: boolean; changed: boolean }[];
+    }>("/exploration/findings/bulk-affected-party", { ids: ids.map(Number), affected_party }),
   setFindingSeverity: (id: string, severity: Severity) => patch<Finding>(`/exploration/findings/${id}`, { severity }),
   // Save a vulnerability's name/class/severity in one call (inline edit in the findings list); only present fields are sent.
   updateFinding: (

@@ -92,3 +92,27 @@ func TestBulkFindingReportStateValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestBulkFindingAffectedPartyValidation(t *testing.T) {
+	s := &Server{m: &Manager{}}
+	cases := []struct {
+		name string
+		body string
+		want int
+	}{
+		{"bad json", `{`, http.StatusBadRequest},
+		{"unknown party", `{"ids":[1],"affected_party":"customer"}`, http.StatusBadRequest},
+		{"empty ids", `{"ids":[],"affected_party":"external"}`, http.StatusBadRequest},
+		{"non-positive ids", `{"ids":[0,-3],"affected_party":"external"}`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/api/exploration/findings/bulk-affected-party", strings.NewReader(tc.body))
+			s.bulkPatchFindingAffectedParty(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status %d, want %d: %s", rec.Code, tc.want, rec.Body.String())
+			}
+		})
+	}
+}
