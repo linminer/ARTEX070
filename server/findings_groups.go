@@ -33,6 +33,7 @@ func findingFilterFromQuery(q url.Values) db.FindingFilter {
 		Status:             normFilter(q.Get("status")),
 		ReportState:        normFilter(q.Get("report_state")),
 		VerificationStatus: normFilter(q.Get("verification_status")),
+		AffectedParty:      normFilter(q.Get("affected_party")),
 		RetestVerdict:      normRetestVerdict(q.Get("retest_verdict")),
 		VulnClass:          normFilter(q.Get("vulnclass")),
 		// category is the recognised-category filter: a finding-category taxonomy key

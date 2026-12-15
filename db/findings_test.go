@@ -841,3 +841,92 @@ func TestAddFindingFollowUpIntent(t *testing.T) {
 		t.Fatalf("missing source node: want ErrFindingOriginUnavailable, got %v", err)
 	}
 }
+
+// TestValidAffectedParty covers the affected-party value validator (pure, no DB).
+func TestValidAffectedParty(t *testing.T) {
+	for _, s := range []string{AffectedPartySelf, AffectedPartyExternal, AffectedPartyUnknown} {
+		if !ValidAffectedParty(s) {
+			t.Errorf("ValidAffectedParty(%q) = false, want true", s)
+		}
+	}
+	for _, s := range []string{"", "customer", "third_party", "SELF", "none"} {
+		if ValidAffectedParty(s) {
+			t.Errorf("ValidAffectedParty(%q) = true, want false", s)
+		}
+	}
+}
+
+// TestFindingAffectedParty exercises the default, the single + bulk setters, and
+// the findings-page filter against the live dev PG. Rows are tagged with a unique
+// vulnclass so assertions are isolated from pre-existing data.
+func TestFindingAffectedParty(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	const vc = "__test_vc_affected_party__"
+	cleanup := func() { _, _ = d.Exec(`DELETE FROM findings WHERE vulnclass=$1`, vc) }
+	cleanup()
+	defer cleanup()
+
+	ids := make([]int64, 3)
+	for i := range ids {
+		id, aerr := d.AddFinding(0, 0, vc, "", "low", "sum", "ev", "worker", nil)
+		if aerr != nil {
+			t.Fatalf("AddFinding: %v", aerr)
+		}
+		ids[i] = id
+	}
+
+	// Default is 'unknown'.
+	if f, gerr := d.GetFinding(ids[0]); gerr != nil || f == nil || f.AffectedParty != AffectedPartyUnknown {
+		t.Fatalf("default affected_party = %v (err=%v), want %q", f, gerr, AffectedPartyUnknown)
+	}
+
+	// Single setter.
+	if n, serr := d.SetFindingAffectedParty(ids[0], AffectedPartySelf); serr != nil || n != 1 {
+		t.Fatalf("SetFindingAffectedParty = %d (err=%v), want 1", n, serr)
+	}
+	if f, _ := d.GetFinding(ids[0]); f.AffectedParty != AffectedPartySelf {
+		t.Fatalf("after set, affected_party = %q, want %q", f.AffectedParty, AffectedPartySelf)
+	}
+	// Unknown id → 0 rows affected.
+	if n, _ := d.SetFindingAffectedParty(999999999, AffectedPartySelf); n != 0 {
+		t.Fatalf("SetFindingAffectedParty(missing) = %d, want 0", n)
+	}
+
+	// Bulk setter on the other two.
+	res, berr := d.SetFindingAffectedParties(context.Background(), []int64{ids[1], ids[2], 999999999}, AffectedPartyExternal)
+	if berr != nil {
+		t.Fatalf("SetFindingAffectedParties: %v", berr)
+	}
+	var changed, missing int
+	for _, r := range res {
+		if r.Changed {
+			changed++
+		}
+		if !r.Found {
+			missing++
+		}
+	}
+	if changed != 2 || missing != 1 {
+		t.Fatalf("bulk result changed=%d missing=%d, want 2/1", changed, missing)
+	}
+
+	// Filter by affected party.
+	ext, total, ferr := d.ListFindingsPage(FindingFilter{VulnClass: vc, AffectedParty: AffectedPartyExternal}, 1, 50)
+	if ferr != nil || total != 2 || len(ext) != 2 {
+		t.Fatalf("filter external: total=%d len=%d err=%v, want 2", total, len(ext), ferr)
+	}
+	self, total, ferr := d.ListFindingsPage(FindingFilter{VulnClass: vc, AffectedParty: AffectedPartySelf}, 1, 50)
+	if ferr != nil || total != 1 || len(self) != 1 {
+		t.Fatalf("filter self: total=%d len=%d err=%v, want 1", total, len(self), ferr)
+	}
+	// No affected-party filter → all three.
+	all, total, ferr := d.ListFindingsPage(FindingFilter{VulnClass: vc}, 1, 50)
+	if ferr != nil || total != 3 || len(all) != 3 {
+		t.Fatalf("no filter: total=%d len=%d err=%v, want 3", total, len(all), ferr)
+	}
+}

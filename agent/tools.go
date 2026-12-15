@@ -1830,6 +1830,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			"items": obj(map[string]any{"traffic_id": str("a real traffic ID returned by traffic_search"), "role": map[string]any{"type": "string", "enum": []string{"baseline", "proof", "verification", "supporting"}}, "note": str("how this traffic supports the finding's conclusion")}, "traffic_id")},
 		"counterevidence":      str("optional: what you tested that did not work (variants, paths, or bypasses that were blocked or came back negative). Fill it when your confidence is not high; omitting it never blocks reporting."),
 		"confidence_rationale": str("optional: why the conclusion holds (which observation rules out the benign explanation). Fill it when your confidence is not high; omitting it never blocks reporting."),
+		"affected_party":       map[string]any{"type": "string", "enum": []string{"self", "external"}, "description": "optional: whose asset/secret this concerns — \"self\" for a First Advantage-owned asset/secret, \"external\" for a customer's or an outside vendor's (e.g. a secret leaked in a customer's public GitHub repo). Omit when unsure; it defaults to unknown and can be set later on the findings page."},
 		"enabled_by":           map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "optional: prior findings that ENABLED this one — the attacker's causal chain (e.g. this RCE was reached using credentials from an earlier finding). List each enabling finding by its ref code (ARTEX-F-000123) or finding_id; each becomes a recorded attack-path link. Only reference findings you actually chained off; omit when this finding stands alone. Unknown references are skipped, never blocking the report."},
 		"force_register":       map[string]any{"type": "boolean", "description": "optional: register even though the advisory duplicate check would suppress this finding. Use it only after a suppression when the new evidence is in fact a distinct defect (different endpoint, parameter or root cause); the suppression answer says so and names the finding it matched."},
 	}, "vulnclass", "severity", "summary"), func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
@@ -1837,6 +1838,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			VulnClass, Name, Severity, Summary, Evidence string
 			Counterevidence                              string            `json:"counterevidence"`
 			ConfidenceRationale                          string            `json:"confidence_rationale"`
+			AffectedParty                                string            `json:"affected_party"`
 			ForceRegister                                bool              `json:"force_register"`
 			IntentID                                     json.RawMessage   `json:"intent_id"`
 			AssetIDs                                     []json.RawMessage `json:"asset_ids"`
@@ -1944,6 +1946,14 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			t.notify()
 		}
 		t.writes.Findings++
+		// Affected party (optional): tag whose asset/secret this concerns. Best-effort —
+		// a failure here never unmakes the already-recorded finding; it stays 'unknown'
+		// and can be set on the findings page.
+		if a.AffectedParty != "" && a.AffectedParty != db.AffectedPartyUnknown && db.ValidAffectedParty(a.AffectedParty) {
+			if _, aerr := t.ts.SetFindingAffectedParty(recorded.FindingID, a.AffectedParty); aerr != nil {
+				slog.Warn("[report_finding] set affected_party failed", "finding", recorded.FindingID, "err", aerr)
+			}
+		}
 		// Attack-path chaining: persist each enabled_by reference as a finding_links
 		// edge (prior finding --enables--> this finding, source=agent) so the finding
 		// detail page can draw the causal chain. Best-effort and idempotent — an
