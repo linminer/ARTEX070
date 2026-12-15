@@ -49,6 +49,9 @@ const verdictLabels: Record<"reproduced" | "fixed" | "inconclusive", string> = {
 };
 
 type Scope = "all" | "active" | "done";
+// Finding-status lens: "all" shows every retest; "open" hides retests of remediated
+// findings (status fixed/resolved), reconciling the list with the Findings tiles.
+type FindingScope = "all" | "open";
 // "queue" is the default grouping (retesting now, then queued, then the rest); it has
 // no column header, so clicking any header switches to that explicit column sort.
 type SortField = "queue" | "started" | "finding" | "severity" | "retest";
@@ -60,6 +63,7 @@ const VERDICTS: Verdict[] = ["reproduced", "fixed", "inconclusive"];
 
 // Allowed values for the URL-persisted filters (useQueryState validates against these).
 const SCOPE_VALUES: Scope[] = ["all", "active", "done"];
+const FINDING_VALUES: FindingScope[] = ["all", "open"];
 const SORT_VALUES: SortField[] = ["queue", "started", "finding", "severity", "retest"];
 const DIR_VALUES: SortDirection[] = ["asc", "desc"];
 
@@ -108,6 +112,9 @@ export default function RetestingPage() {
   // other list pages. Paging and selection stay local, as on those pages.
   const [scopeStr, setScope] = useQueryState("scope", "all", SCOPE_VALUES);
   const scope = scopeStr as Scope;
+  const [findingStr, setFinding] = useQueryState("finding", "all", FINDING_VALUES);
+  const finding = findingStr as FindingScope;
+  const openFindings = finding === "open";
   const [sortStr, setSort] = useQueryState("sort", "queue", SORT_VALUES);
   const sort = sortStr as SortField;
   const [dirStr, setDir] = useQueryState("dir", "desc", DIR_VALUES);
@@ -159,14 +166,14 @@ export default function RetestingPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: filter inputs are the intended trigger, not values read in the body
   React.useEffect(() => {
     setPage(1);
-  }, [scope, pageSize, sort, dir, hideKey]);
+  }, [scope, pageSize, sort, dir, hideKey, openFindings]);
 
   // Changing the scope or verdict filter changes which rows are even eligible, so
   // clear a stale selection rather than carry hidden picks across filters.
   // biome-ignore lint/correctness/useExhaustiveDependencies: filter inputs are the intended trigger, not values read in the body
   React.useEffect(() => {
     setSelected(new Set());
-  }, [scope, hideKey]);
+  }, [scope, hideKey, openFindings]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is a manual-refresh nonce kept as a dep to force a reload
   React.useEffect(() => {
@@ -179,6 +186,7 @@ export default function RetestingPage() {
           sort,
           dir,
           hideVerdicts,
+          openFindings,
           page,
           pageSize,
         });
@@ -203,7 +211,7 @@ export default function RetestingPage() {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [scope, page, pageSize, sort, dir, hideVerdicts, refreshKey]);
+  }, [scope, page, pageSize, sort, dir, hideVerdicts, openFindings, refreshKey]);
 
   const loaded = data?.page === page;
   const items = React.useMemo(() => (loaded ? data.items : []), [loaded, data]);
@@ -212,7 +220,7 @@ export default function RetestingPage() {
   // session returns to exactly where the user was, not the top of a fresh list.
   // This page scrolls the window, which App Router resets on Back instead of
   // restoring. See useScrollRestoration.
-  const viewKey = `${scope}|${sort}|${dir}|${page}|${pageSize}|${hideKey}`;
+  const viewKey = `${scope}|${finding}|${sort}|${dir}|${page}|${pageSize}|${hideKey}`;
   useScrollRestoration(loaded, viewKey);
 
   const onSort = React.useCallback(
@@ -363,6 +371,16 @@ export default function RetestingPage() {
             {s.label}
           </Button>
         ))}
+        <Button
+          variant={openFindings ? "secondary" : "outline"}
+          size="sm"
+          aria-pressed={openFindings}
+          title={t("Hide retests of remediated findings so this list matches the Findings counts")}
+          onClick={() => setFinding(openFindings ? "all" : "open")}
+          className={cn(!openFindings && "text-muted-foreground")}
+        >
+          {t("Open findings only")}
+        </Button>
         {data ? (
           <span className="ml-auto text-muted-foreground text-xs">{t("{count} total", { count: data.total })}</span>
         ) : null}

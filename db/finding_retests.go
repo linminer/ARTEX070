@@ -231,13 +231,31 @@ func sanitizeHideVerdicts(in []string) []string {
 // ListFindingRetestsPage returns every retest joined with its finding, paginated,
 // optionally narrowed to active or completed runs, with completed retests of the
 // given verdicts hidden, ordered by the given column (defaults newest-started).
-func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort RetestSort, asc bool, hideVerdicts []string, page, pageSize int) ([]RetestListItem, int, error) {
+// openFindings drops retests whose finding has been remediated (status fixed or
+// resolved), matching the Findings severity tiles (FindingStatsForCompany), so the
+// page can show only still-open findings rather than every historical retest.
+func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort RetestSort, asc bool, hideVerdicts []string, openFindings bool, page, pageSize int) ([]RetestListItem, int, error) {
 	where := ""
 	switch scope {
 	case RetestScopeActive:
 		where = ` WHERE r.status IN ('pending','running')`
 	case RetestScopeDone:
 		where = ` WHERE r.status NOT IN ('pending','running')`
+	}
+	// Open-findings-only hides retests of remediated findings (fixed/resolved),
+	// the same disposition the Findings tiles exclude (db/findings.go
+	// FindingStatsForCompany), so this page reconciles with those counts. The
+	// literals are constant (never request text), so inlining is injection-safe,
+	// matching the hide-verdicts and retestOrderBy construction below/above.
+	// COALESCE keeps an orphaned retest (finding deleted → NULL status) visible,
+	// since a missing finding is not a remediated one.
+	if openFindings {
+		cond := `COALESCE(f.status,'') NOT IN ('fixed','resolved')`
+		if where == "" {
+			where = " WHERE " + cond
+		} else {
+			where += " AND " + cond
+		}
 	}
 	// Hide completed retests whose verdict was deselected on the page. Completed
 	// retests always carry a verdict, so this never touches pending/running/
@@ -256,8 +274,12 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 			where += " AND " + cond
 		}
 	}
+	// The finding join is in both queries so a WHERE on f.* (openFindings) is valid
+	// in the count as well as the page; a LEFT JOIN on the finding PK is cheap and
+	// does not change the retest row count on its own.
+	const joinFindings = ` LEFT JOIN findings f ON f.id = r.finding_id`
 	var total int
-	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM finding_retests r`+where).Scan(&total); err != nil {
+	if err := d.QueryRowContext(ctx, `SELECT COUNT(*) FROM finding_retests r`+joinFindings+where).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	if pageSize <= 0 {
@@ -268,7 +290,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 	}
 	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.kind, r.created_at, r.finished_at,
 	COALESCE(f.name,''), COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''), f.task_id
-	FROM finding_retests r LEFT JOIN findings f ON f.id = r.finding_id`+where+`
+	FROM finding_retests r`+joinFindings+where+`
 	ORDER BY `+retestOrderBy(sort, asc)+` LIMIT $1 OFFSET $2`, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return nil, 0, err

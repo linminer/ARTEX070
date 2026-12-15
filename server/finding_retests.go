@@ -70,7 +70,10 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	if hv := strings.TrimSpace(q.Get("hide_verdicts")); hv != "" {
 		hideVerdicts = strings.Split(hv, ",")
 	}
-	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, sort, asc, hideVerdicts, page, limit)
+	// finding=open narrows to still-open findings (hides remediated fixed/resolved),
+	// so the page can reconcile with the Findings severity tiles.
+	openFindings := q.Get("finding") == "open"
+	items, total, err := pg.ListFindingRetestsPage(r.Context(), scope, sort, asc, hideVerdicts, openFindings, page, limit)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
