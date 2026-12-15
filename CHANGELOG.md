@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Changed
+
+- **CI is a trustworthy merge gate again.** The frontend lint step ran `biome ci .`, which can never pass while the web tree carries ~855 pre-existing diagnostics, so the check was merged through red and real regressions (a failing test, a type error) looked identical to the standing noise. Biome now runs through `scripts/biome-ratchet.sh`, which lints the merge base and the change and fails only on diagnostics the change *adds* per (file, rule) — the existing debt is never reported and is never auto-fixed. Lint/format is also split from the type check and tests (`web-lint`/`web-test`, and a `go-fmt` job separate from `go`) so a style nit can no longer stop the tests from running and mask a failure. A new `changelog` job fails a PR unless it adds a bullet under `## [Unreleased]` or carries the `skip-changelog` label. *(Branch protection should require the renamed/added checks: `web-lint`, `web-test`, `go-fmt`, `changelog`.)*
+
 ## [0.13.2] - 2026-12-15 — Smarter retest verdicts, remediated findings out of attack paths & labeled releases
 
 ### Changed
