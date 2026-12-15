@@ -121,6 +121,7 @@ import type {
   TaskNode,
   TaskScopeRow,
   TaskTemplate,
+  TokenRate,
   TokenTotal,
   TokenUsage,
   Tool,
@@ -571,6 +572,8 @@ export const api = {
     }),
   // Global llm_usage aggregate (the dashboard's new token view): totals per profile + daily buckets.
   usageStats: (days = 365) => get<UsageStats>(`/tokens/usage?days=${days}`),
+  // Live token burn rate (tokens/second over a trailing window) + sparkline series.
+  tokenRate: () => get<TokenRate>("/tokens/rate"),
   // ---- Goal management (overview) ----
   // All goals of this task (text/vulnclass/state).
   taskGoals: (id: string) =>

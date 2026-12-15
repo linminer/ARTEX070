@@ -998,6 +998,23 @@ export interface BatchRetestResponse {
   skipped: number;
 }
 
+// TokenRateBucket is one bucket of the live burn-rate sparkline.
+export interface TokenRateBucket {
+  t: string;
+  tokens_per_s: number;
+}
+
+// TokenRate is the live LLM token burn rate: trailing tokens/second plus a short
+// bucketed series for a sparkline. Served by GET /api/tokens/rate.
+export interface TokenRate {
+  window_s: number;
+  bucket_s: number;
+  tokens_per_s: number; // input+output
+  tokens_per_s_all: number; // incl cache read/write
+  calls: number;
+  series: TokenRateBucket[];
+}
+
 export interface Conversation {
   id: number;
   running?: boolean; // live server state, returned with the conversation list

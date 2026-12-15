@@ -3141,5 +3141,8 @@
   "Markdown summary (.md)": "Resumo Markdown (.md)",
   "Markdown per finding (.zip)": "Markdown por descoberta (.zip)",
   "{count} skipped — already fixed or resolved": "{count} ignoradas — já corrigidas ou resolvidas",
-  "This finding is already fixed or resolved; not retested": "Esta descoberta já está corrigida ou resolvida; não foi testada novamente"
+  "This finding is already fixed or resolved; not retested": "Esta descoberta já está corrigida ou resolvida; não foi testada novamente",
+  "Token burn rate": "Taxa de consumo de tokens",
+  "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "Consumo de tokens LLM — {all}/s incl. cache, {calls} chamadas em {window}s",
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/s incl. cache · {calls} chamadas / {window}s"
 }

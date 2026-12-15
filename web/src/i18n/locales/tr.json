@@ -3141,5 +3141,8 @@
   "Markdown summary (.md)": "Markdown özeti (.md)",
   "Markdown per finding (.zip)": "Bulgu başına Markdown (.zip)",
   "{count} skipped — already fixed or resolved": "{count} atlandı — zaten düzeltildi veya çözüldü",
-  "This finding is already fixed or resolved; not retested": "Bu bulgu zaten düzeltildi veya çözüldü; yeniden test edilmedi"
+  "This finding is already fixed or resolved; not retested": "Bu bulgu zaten düzeltildi veya çözüldü; yeniden test edilmedi",
+  "Token burn rate": "Token yakım hızı",
+  "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "LLM token tüketimi — {all}/sn önbellek dahil, {window} sn'de {calls} çağrı",
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/sn önbellek dahil · {window} sn'de {calls} çağrı"
 }

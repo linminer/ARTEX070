@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { X } from "lucide-react";
 
+import { TokenBurnRate } from "@/components/token-burn-rate";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { t } from "@/i18n";
@@ -107,6 +108,7 @@ export function MainContent({ children }: { children: ReactNode }) {
         {updateBanner}
         {children}
         {versionBadge}
+        <TokenBurnRate />
       </>
     );
   }
@@ -136,6 +138,7 @@ export function MainContent({ children }: { children: ReactNode }) {
         {children}
       </div>
       {versionBadge}
+      <TokenBurnRate />
     </>
   );
 }
