@@ -6,6 +6,8 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.7] - 2026-12-15 — Tracked retest batches, token burn-rate, redacted-mode fix
+
 ### Fixed
 
 - **Redacted mode now masks retest session text.** In demo-safety redacted mode the finding's own Digest was redacted, but a retest's agent-session fields — the summary, evidence, operator notes and any error line shown in the per-finding retest panel — were served raw, leaking the target's hostnames, IPs, URLs, domains and emails. The retest list endpoints now run those fields through the same Redactor the findings endpoints use. The global Retesting list and the paste-and-retest preview also stop leaking the finding's name (the ref code, vuln class, severity and status stay intact so the views remain legible).
