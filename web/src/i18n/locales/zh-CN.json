@@ -3145,5 +3145,13 @@
   "Token burn rate": "令牌消耗速率",
   "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "LLM 令牌消耗 — {all}/秒（含缓存），{window} 秒内 {calls} 次调用",
   "{all}/s incl. cache · {calls} calls / {window}s": "{all}/秒（含缓存）· {window} 秒内 {calls} 次调用",
-  "This finding has been retested {count} times in all": "此发现共被重测 {count} 次"
+  "This finding has been retested {count} times in all": "此发现共被重测 {count} 次",
+  "Tracked batches": "跟踪的批次",
+  "{count} tracked": "跟踪 {count} 个",
+  "Complete": "已完成",
+  "{done} of {total} done": "已完成 {done}/{total}",
+  "Export tested IDs": "导出已测试的 ID",
+  "Export the tested findings in this batch": "导出此批次中已测试的发现",
+  "Dismiss this tracked batch": "忽略此跟踪批次",
+  "Batch dismissed": "已忽略批次"
 }

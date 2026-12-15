@@ -87,6 +87,7 @@ import type {
   RemediationItem,
   ReportingOverview,
   ResolveRetestResponse,
+  RetestBatch,
   RetestFindingLink,
   RetestQueue,
   RetestsPage,
@@ -1056,6 +1057,10 @@ export const api = {
   resolveRetestRefs: (text: string) => post<ResolveRetestResponse>("/exploration/findings/retests/resolve", { text }),
   batchStartRetests: (findingIds: number[], notes: string) =>
     post<BatchRetestResponse>("/exploration/findings/retests/batch", { finding_ids: findingIds, notes }),
+  // Tracked paste-and-retest batches: each remembers the findings launched
+  // together so the operator can watch that set to completion and export it.
+  retestBatches: () => get<{ batches: RetestBatch[] }>("/exploration/retests/batches").then((r) => arr(r.batches)),
+  deleteRetestBatch: (id: number) => del<{ ok: boolean }>(`/exploration/retests/batches/${id}`),
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
   // Operator-triggered backfill: derive source='inferred' attack-path links between

@@ -249,3 +249,31 @@ func TestRedactRetestListAndResolveMaskFindingName(t *testing.T) {
 		t.Errorf("resolve taxonomy/ref altered: %+v", items[0])
 	}
 }
+
+// A tracked batch's rows carry the finding's name, which can name the target, so
+// redacted mode masks it like the other retest surfaces. Ref code, verdict,
+// status and progress are opaque or derived and must survive.
+func TestRedactRetestBatchesMasksMemberNames(t *testing.T) {
+	s := &Server{}
+	out := []retestBatchDTO{
+		{
+			RetestBatch: db.RetestBatch{ID: 1, Total: 1, Done: 1},
+			Members: []retestBatchMemberDTO{
+				{
+					RetestBatchMember: db.RetestBatchMember{
+						FindingID: 1, FindingName: "RCE on build.example.com",
+						Verdict: "reproduced", Status: "completed", Done: true,
+					},
+					RefCode: "ARTEX-F-000001",
+				},
+			},
+		},
+	}
+	s.redactRetestBatches(out)
+	if strings.Contains(out[0].Members[0].FindingName, "example.com") {
+		t.Errorf("batch member leaked finding name: %q", out[0].Members[0].FindingName)
+	}
+	if m := out[0].Members[0]; m.RefCode != "ARTEX-F-000001" || m.Verdict != "reproduced" || m.Status != "completed" || !m.Done {
+		t.Errorf("batch member non-name fields altered: %+v", m)
+	}
+}

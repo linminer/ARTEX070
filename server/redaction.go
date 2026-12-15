@@ -313,3 +313,24 @@ func (s *Server) maybeRedactResolveItems(items []db.RetestResolveItem) []db.Rete
 	}
 	return s.redactResolveItems(items)
 }
+
+// redactRetestBatches masks each tracked-batch member's finding Name in place:
+// the name can name the target, like it does on the other retest surfaces. The
+// ref code, verdict, status and progress are opaque or derived and left intact.
+func (s *Server) redactRetestBatches(out []retestBatchDTO) []retestBatchDTO {
+	r := s.redactor()
+	for i := range out {
+		for j := range out[i].Members {
+			out[i].Members[j].FindingName = r.Text(out[i].Members[j].FindingName)
+		}
+	}
+	return out
+}
+
+// maybeRedactRetestBatches redacts the tracked batches only when the mode is on.
+func (s *Server) maybeRedactRetestBatches(out []retestBatchDTO) []retestBatchDTO {
+	if !s.redactionEnabled() {
+		return out
+	}
+	return s.redactRetestBatches(out)
+}

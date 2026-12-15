@@ -3145,5 +3145,13 @@
   "Token burn rate": "Tốc độ đốt token",
   "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "Mức tiêu thụ token LLM — {all}/giây gồm cache, {calls} lệnh gọi trong {window}s",
   "{all}/s incl. cache · {calls} calls / {window}s": "{all}/giây gồm cache · {calls} lệnh gọi / {window}s",
-  "This finding has been retested {count} times in all": "Phát hiện này đã được kiểm thử lại tổng cộng {count} lần"
+  "This finding has been retested {count} times in all": "Phát hiện này đã được kiểm thử lại tổng cộng {count} lần",
+  "Tracked batches": "Các lô được theo dõi",
+  "{count} tracked": "{count} đang theo dõi",
+  "Complete": "Hoàn tất",
+  "{done} of {total} done": "{done}/{total} hoàn tất",
+  "Export tested IDs": "Xuất các ID đã kiểm thử",
+  "Export the tested findings in this batch": "Xuất các phát hiện đã kiểm thử trong lô này",
+  "Dismiss this tracked batch": "Bỏ lô được theo dõi này",
+  "Batch dismissed": "Đã bỏ lô"
 }
