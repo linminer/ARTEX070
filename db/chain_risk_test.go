@@ -173,3 +173,47 @@ func TestRemediationWorklistChainUplift(t *testing.T) {
 			pos(crit), pos(medEnabler), pos(plainMed))
 	}
 }
+
+func TestChainRiskExcludesFixedDownstream(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	tk, err := d.CreateTask("chain risk exclude fixed", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(tk.ID) })
+
+	mk := func(severity, name string) int64 {
+		id, err := d.AddFinding(tk.ID, 0, "vuln", name, severity, "s", "e", "w", nil)
+		if err != nil {
+			t.Fatalf("add finding %q: %v", name, err)
+		}
+		return id
+	}
+	// low finding enables a critical one; once the critical is fixed, the low must no
+	// longer be uplifted or counted.
+	low := mk("low", "low enabler chainfixed")
+	crit := mk("critical", "critical downstream chainfixed")
+	if _, err := d.AddFindingLink(low, &crit, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SetFindingStatus(crit, FindingFixed); err != nil {
+		t.Fatal(err)
+	}
+
+	risk, err := d.ChainRiskFor([]int64{low})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := risk[low]
+	if got.EffectiveSeverity != "low" {
+		t.Errorf("EffectiveSeverity = %q, want low (fixed downstream must not uplift)", got.EffectiveSeverity)
+	}
+	if got.DownstreamCount != 0 {
+		t.Errorf("DownstreamCount = %d, want 0 (fixed downstream must not count)", got.DownstreamCount)
+	}
+}

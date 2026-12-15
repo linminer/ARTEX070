@@ -81,6 +81,20 @@ func ValidFindingStatus(s string) bool {
 	return false
 }
 
+// findingExcludedFromChains reports whether a finding in this triage state is no
+// longer a live attack step and so is dropped from attack-path enumeration
+// (chain_paths.go) and the chain-risk uplift (chain_risk.go): fixed and resolved are
+// remediated, false_positive is not a real vulnerability, and duplicate is redundant
+// with another finding. ignored and risk_accepted deliberately stay in the graph —
+// the vulnerability is still present and exploitable, merely not being fixed.
+func findingExcludedFromChains(status string) bool {
+	switch status {
+	case FindingFixed, FindingResolved, FindingFalsePositive, FindingDuplicate:
+		return true
+	}
+	return false
+}
+
 // Finding report stages (findings.report_state). A workflow stage after triage,
 // not a verdict: a finding can be confirmed and submitted at the same time.
 // RSI lesson extraction still reads findings.status.
