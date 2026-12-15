@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Paste-and-retest on the Retesting page.** Teams hand over lists of finding references to re-check; pasting them into Chat often minted new Tasks (breaking the finding linkage) and never used the retest path at all. A new **Paste retest IDs** box takes a messy blob — `ARTEX-F-…` codes or bare numbers, with any surrounding text (email, spreadsheet column) — and deterministically (no LLM) extracts and resolves them to findings. It shows a reviewable preview separating matched findings (with severity, ref code, and current retest state) from references it couldn't match, then launches a proper per-finding retest for the confirmed set through the same path as selecting findings on the Findings page — so linkage to the original finding is preserved and no new Task is minted. Two server endpoints back it: `POST /exploration/findings/retests/resolve` (read-only preview) and `POST /exploration/findings/retests/batch` (launch a confirmed id list, deduping any finding already being retested); the agent/tool/chat preflight runs once per batch. Added in all five locales.
+
 ## [0.13.3] - 2026-12-15 — Clickable Findings tiles, open-only retest filter & trustworthy CI gates
 
 ### Added

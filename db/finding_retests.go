@@ -318,6 +318,59 @@ func scanRetest(row interface{ Scan(...any) error }) (*FindingRetest, error) {
 	return r, err
 }
 
+// RetestResolveItem is one matched finding in the paste-and-retest preview: the
+// finding's display fields plus its current retest state, so the UI can show the
+// list and pre-select the findings worth (re)launching.
+type RetestResolveItem struct {
+	ID            int64  `json:"id"`
+	RefCode       string `json:"ref_code"`
+	Name          string `json:"name"`
+	VulnClass     string `json:"vulnclass"`
+	Severity      string `json:"severity"`
+	FindingStatus string `json:"finding_status"`
+	RetestState   string `json:"retest_state"` // none | active | retested
+}
+
+// ResolveFindingsForRetest looks up the given finding ids and, for each that
+// exists, returns its display fields and retest state (active = a pending/running
+// retest; retested = has at least one prior retest; none otherwise). Ids with no
+// finding are simply absent from the result, so the caller diffs the input to find
+// unmatched references. Order is not guaranteed; the caller re-orders by input.
+func (d *DB) ResolveFindingsForRetest(ctx context.Context, ids []int64) ([]RetestResolveItem, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := d.QueryContext(ctx, `SELECT f.id,
+		COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), 'Uncategorized') AS name,
+		COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''),
+		EXISTS(SELECT 1 FROM finding_retests r WHERE r.finding_id=f.id AND r.status IN ('pending','running')) AS active,
+		EXISTS(SELECT 1 FROM finding_retests r WHERE r.finding_id=f.id) AS any_retest
+	FROM findings f WHERE f.id = ANY($1::bigint[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []RetestResolveItem{}
+	for rows.Next() {
+		var it RetestResolveItem
+		var active, anyRetest bool
+		if err := rows.Scan(&it.ID, &it.Name, &it.VulnClass, &it.Severity, &it.FindingStatus, &active, &anyRetest); err != nil {
+			return nil, err
+		}
+		it.RefCode = fmt.Sprintf("ARTEX-F-%06d", it.ID)
+		switch {
+		case active:
+			it.RetestState = "active"
+		case anyRetest:
+			it.RetestState = "retested"
+		default:
+			it.RetestState = "none"
+		}
+		out = append(out, it)
+	}
+	return out, rows.Err()
+}
+
 // CreateFindingRetest atomically snapshots the source, creates its conversation
 // and persists the first message. A finding row lock deduplicates simultaneous
 // clicks across clients; an existing active run is returned without dispatching.
