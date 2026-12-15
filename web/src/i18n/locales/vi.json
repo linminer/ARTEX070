@@ -3132,5 +3132,8 @@
   "Notes for these retests (optional)": "Ghi chú cho các lần kiểm thử lại này (tùy chọn)",
   "Applied to every retest launched": "Áp dụng cho mọi lần kiểm thử lại được bắt đầu",
   "Launching…": "Đang bắt đầu…",
-  "Launch {count} retests": "Bắt đầu {count} lần kiểm thử lại"
+  "Launch {count} retests": "Bắt đầu {count} lần kiểm thử lại",
+  "Mark Fixed": "Đánh dấu Đã sửa",
+  "Marked finding Fixed": "Đã đánh dấu phát hiện là Đã sửa",
+  "Override the inconclusive verdict and mark this finding Fixed": "Ghi đè kết luận chưa kết luận được và đánh dấu phát hiện này là Đã sửa"
 }

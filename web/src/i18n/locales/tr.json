@@ -3132,5 +3132,8 @@
   "Notes for these retests (optional)": "Bu yeniden testler için notlar (isteğe bağlı)",
   "Applied to every retest launched": "Başlatılan her yeniden teste uygulanır",
   "Launching…": "Başlatılıyor…",
-  "Launch {count} retests": "{count} yeniden test başlat"
+  "Launch {count} retests": "{count} yeniden test başlat",
+  "Mark Fixed": "Düzeltildi işaretle",
+  "Marked finding Fixed": "Bulgu düzeltildi olarak işaretlendi",
+  "Override the inconclusive verdict and mark this finding Fixed": "Sonuçsuz kararı geçersiz kıl ve bu bulguyu düzeltildi olarak işaretle"
 }
