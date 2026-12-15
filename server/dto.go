@@ -367,18 +367,19 @@ type FindingDTO struct {
 	LastRetestAt          string                     `json:"last_retest_at,omitempty"`       // most recent completed retest time (RFC3339); "" = never retested
 	LastRetestVerdict     string                     `json:"last_retest_verdict,omitempty"`  // reproduced | fixed | inconclusive
 
-	ID          string   `json:"id"`
-	FindingID   string   `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
-	RefCode     string   `json:"ref_code,omitempty"`   // stable human-readable id "ARTEX-F-000123" for downstream linkage
-	VulnClass   string   `json:"vulnclass"`
-	Name        string   `json:"name,omitempty"`       // vulnerability name; the frontend falls back to displaying vulnclass when empty
-	Categories  []string `json:"categories,omitempty"` // auto-detected category keys (from vulnclass/name); drives the category badges + filter. See db.FindingCategoriesFor / db.FindingCategoryList.
-	Severity    string   `json:"severity"`             // critical | high | medium | low
-	Status      string   `json:"status"`               // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
-	ReportState string   `json:"report_state"`         // none | submitted | accepted | rejected | duplicate; workflow stage, not a triage verdict
-	Summary     string   `json:"summary"`
-	Evidence    string   `json:"evidence"`
-	Report      string   `json:"report,omitempty"` // detailed report (Markdown); returned only by the detail endpoint, empty in lists
+	ID            string   `json:"id"`
+	FindingID     string   `json:"finding_id,omitempty"` // standalone findings-table id — the handle for status updates
+	RefCode       string   `json:"ref_code,omitempty"`   // stable human-readable id "ARTEX-F-000123" for downstream linkage
+	VulnClass     string   `json:"vulnclass"`
+	Name          string   `json:"name,omitempty"`       // vulnerability name; the frontend falls back to displaying vulnclass when empty
+	Categories    []string `json:"categories,omitempty"` // auto-detected category keys (from vulnclass/name); drives the category badges + filter. See db.FindingCategoriesFor / db.FindingCategoryList.
+	Severity      string   `json:"severity"`             // critical | high | medium | low
+	Status        string   `json:"status"`               // pending | in_progress | confirmed | resolved | fixed | false_positive | ignored | duplicate | risk_accepted
+	ReportState   string   `json:"report_state"`         // none | submitted | accepted | rejected | duplicate; workflow stage, not a triage verdict
+	AffectedParty string   `json:"affected_party"`       // self | external | unknown — whose asset/secret the finding concerns
+	Summary       string   `json:"summary"`
+	Evidence      string   `json:"evidence"`
+	Report        string   `json:"report,omitempty"` // detailed report (Markdown); returned only by the detail endpoint, empty in lists
 
 	IntentID        string            `json:"intent_id,omitempty"`
 	ParamID         string            `json:"param_id,omitempty"`
@@ -431,26 +432,32 @@ func assetLabel(a *db.Asset) string {
 // findingPayload mirrors the JSON written by the worker's report_finding tool
 // (agent/tools.go addFinding): {vulnclass, severity, summary, evidence:{by,poc}}.
 type findingPayload struct {
-	VulnClass string          `json:"vulnclass"`
-	Name      string          `json:"name"`
-	Severity  string          `json:"severity"`
-	Summary   string          `json:"summary"`
-	Evidence  json.RawMessage `json:"evidence"`
+	VulnClass     string          `json:"vulnclass"`
+	Name          string          `json:"name"`
+	Severity      string          `json:"severity"`
+	Summary       string          `json:"summary"`
+	Evidence      json.RawMessage `json:"evidence"`
+	AffectedParty string          `json:"affected_party"`
 }
 
 func findingDTO(n *db.Node) FindingDTO {
 	var p findingPayload
 	_ = json.Unmarshal(n.Payload, &p)
+	affectedParty := p.AffectedParty
+	if affectedParty == "" {
+		affectedParty = db.AffectedPartyUnknown
+	}
 	d := FindingDTO{
-		ID:         i64s(n.ID),
-		VulnClass:  p.VulnClass,
-		Name:       p.Name,
-		Categories: db.FindingCategoriesFor(p.VulnClass, p.Name),
-		Severity:   p.Severity,
-		Status:     db.FindingPending,
-		Summary:    p.Summary,
-		Evidence:   rawString(p.Evidence),
-		TS:         rfc3339(n.CreatedAt),
+		ID:            i64s(n.ID),
+		VulnClass:     p.VulnClass,
+		Name:          p.Name,
+		Categories:    db.FindingCategoriesFor(p.VulnClass, p.Name),
+		Severity:      p.Severity,
+		Status:        db.FindingPending,
+		AffectedParty: affectedParty,
+		Summary:       p.Summary,
+		Evidence:      rawString(p.Evidence),
+		TS:            rfc3339(n.CreatedAt),
 	}
 	if n.SourceTaskID > 0 {
 		d.SourceTaskID = i64s(n.SourceTaskID)
@@ -518,16 +525,17 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 		ReportStale: f.Report != "" && f.EvidenceVersion != f.ReportEvidenceVersion, TrafficBindings: f.TrafficBindings,
 		PoELevel: f.PoELevel, VerificationStatus: f.VerificationStatus, VerificationNote: f.VerificationNote,
 		Counterevidence: f.Counterevidence, ConfidenceRationale: f.ConfidenceRationale,
-		VulnClass:   f.VulnClass,
-		Name:        f.Name,
-		Categories:  db.FindingCategoriesFor(f.VulnClass, f.Name),
-		Severity:    f.Severity,
-		Status:      status,
-		ReportState: reportState,
-		Summary:     f.Summary,
-		Evidence:    f.Evidence,
-		Report:      f.Report,
-		TS:          rfc3339(f.CreatedAt),
+		VulnClass:     f.VulnClass,
+		Name:          f.Name,
+		Categories:    db.FindingCategoriesFor(f.VulnClass, f.Name),
+		Severity:      f.Severity,
+		Status:        status,
+		ReportState:   reportState,
+		AffectedParty: f.AffectedParty,
+		Summary:       f.Summary,
+		Evidence:      f.Evidence,
+		Report:        f.Report,
+		TS:            rfc3339(f.CreatedAt),
 	}
 	if f.LastRetestAt != nil {
 		d.LastRetestAt = rfc3339(*f.LastRetestAt)

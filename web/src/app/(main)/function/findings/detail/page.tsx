@@ -18,19 +18,21 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQueryState } from "@/hooks/use-query-state";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
+import { AFFECTED_PARTIES, affectedPartyLabel } from "@/lib/finding-categories";
 import { findingReturnHref } from "@/lib/navigation";
 import { extractRemediation } from "@/lib/remediation";
 import { statusMeta } from "@/lib/status";
 import type { Finding, FindingReportState, FindingStatus, Severity } from "@/lib/types";
 
 import {
+  AffectedPartyBadge,
   FINDING_REPORT_STATES,
   REPORT_STATE_META,
   ReportStateBadge,
@@ -150,6 +152,23 @@ function FindingDetailInner() {
         toast.success(t('Report stage changed to "{label}"', { label: REPORT_STATE_META[next].label }));
       } catch (e) {
         setFinding((cur) => (cur ? { ...cur, report_state: prev } : cur));
+        toast.error(t("Update failed: {error}", { error: (e as Error).message }));
+      }
+    },
+    [finding, id],
+  );
+
+  const changeAffectedParty = React.useCallback(
+    async (next: "self" | "external" | "unknown") => {
+      if (!finding || finding.inherited || next === (finding.affected_party ?? "unknown")) return;
+      const prev = finding.affected_party ?? "unknown";
+      setFinding({ ...finding, affected_party: next });
+      try {
+        const updated = await api.setFindingAffectedParty(id, next);
+        setFinding(updated);
+        toast.success(t('Affected party changed to "{label}"', { label: affectedPartyLabel(next) }));
+      } catch (e) {
+        setFinding((cur) => (cur ? { ...cur, affected_party: prev } : cur));
         toast.error(t("Update failed: {error}", { error: (e as Error).message }));
       }
     },
@@ -397,6 +416,30 @@ function FindingDetailInner() {
                           {FINDING_REPORT_STATES.map((st) => (
                             <SelectItem key={st} value={st}>
                               {REPORT_STATE_META[st].label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </FieldRow>
+
+                <FieldRow label={t("Affected party")}>
+                  {finding.inherited ? (
+                    <AffectedPartyBadge finding={finding} />
+                  ) : (
+                    <Select
+                      value={finding.affected_party ?? "unknown"}
+                      onValueChange={(v) => changeAffectedParty(v as "self" | "external" | "unknown")}
+                    >
+                      <SelectTrigger size="sm" className="h-7 w-auto border-none px-1 shadow-none focus-visible:ring-0">
+                        <SelectValue placeholder={affectedPartyLabel("unknown")} />
+                      </SelectTrigger>
+                      <SelectContent position="popper" align="end">
+                        <SelectGroup>
+                          {AFFECTED_PARTIES.map((p) => (
+                            <SelectItem key={p} value={p}>
+                              {affectedPartyLabel(p)}
                             </SelectItem>
                           ))}
                         </SelectGroup>

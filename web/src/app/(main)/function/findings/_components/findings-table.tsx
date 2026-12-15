@@ -37,7 +37,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/i18n";
-import { findingCategoryBadgeClass, findingCategoryLabel } from "@/lib/finding-categories";
+import {
+  affectedPartyBadgeClass,
+  affectedPartyLabel,
+  findingCategoryBadgeClass,
+  findingCategoryLabel,
+} from "@/lib/finding-categories";
 import { formatShortDateTime } from "@/lib/format";
 import { statusMeta, type Tone, toneClasses } from "@/lib/status";
 import type {
@@ -157,6 +162,19 @@ export function LastRetestBadge({ finding }: { finding: Pick<Finding, "last_rete
       <RotateCcwIcon className="size-3" />
       {t("Retested {time}", { time })}
     </span>
+  );
+}
+
+// AffectedPartyBadge chips whose asset/secret the finding concerns, matching the
+// category-badge outline styling. "external" is orange, "self" is muted slate, and
+// "unknown" (the default) renders nothing so untagged findings stay uncluttered.
+export function AffectedPartyBadge({ finding }: { finding: Pick<Finding, "affected_party"> }) {
+  const party = finding.affected_party;
+  if (!party || party === "unknown") return null;
+  return (
+    <Badge variant="outline" className={affectedPartyBadgeClass(party)}>
+      {affectedPartyLabel(party)}
+    </Badge>
   );
 }
 
@@ -324,6 +342,7 @@ export function FindingsTable({
                           {findingCategoryLabel(c)}
                         </Badge>
                       ))}
+                      <AffectedPartyBadge finding={f} />
                       <Badge variant="outline">{t("Traffic evidence: {count}", { count: f.traffic_count ?? 0 })}</Badge>
                       <VerificationBadge finding={f} />
                       <LastRetestBadge finding={f} />

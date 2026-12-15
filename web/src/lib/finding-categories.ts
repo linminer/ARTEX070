@@ -40,3 +40,32 @@ const byKey = new Map(FINDING_CATEGORIES.map((c) => [c.key, c]));
 export const findingCategoryLabel = (key: string): string => byKey.get(key)?.label ?? key;
 
 export const findingCategoryBadgeClass = (key: string): string => byKey.get(key)?.badgeClass ?? "";
+
+// Affected-party taxonomy: whose asset/secret a finding concerns. Mirrors the backend
+// `affected_party` field ("self" = FADV-owned, "external" = a customer/outside vendor,
+// "unknown" = undecided default). Used for the list filter, the bulk-tag action and the row badge.
+export type AffectedParty = "self" | "external" | "unknown";
+
+// Options offered in the filter/bulk dropdowns (excludes the "all" sentinel the filter adds itself).
+export const AFFECTED_PARTIES: AffectedParty[] = ["self", "external", "unknown"];
+
+export const affectedPartyLabel = (party: AffectedParty): string => {
+  switch (party) {
+    case "self":
+      return t("Self");
+    case "external":
+      return t("External");
+    default:
+      return t("Unknown");
+  }
+};
+
+// Tailwind outline-badge classes (light + dark), matching the category badge convention.
+// "unknown" renders no badge, so it has no class.
+const AFFECTED_PARTY_BADGE_CLASS: Record<AffectedParty, string> = {
+  external: "border-orange-500/40 text-orange-600 dark:text-orange-400",
+  self: "border-slate-500/40 text-slate-600 dark:text-slate-400",
+  unknown: "",
+};
+
+export const affectedPartyBadgeClass = (party: AffectedParty): string => AFFECTED_PARTY_BADGE_CLASS[party] ?? "";
