@@ -1492,7 +1492,7 @@ func (s *Server) handlerFor(mux *apiMux) http.Handler {
 		consoleHeaders(w.Header())
 		webui.ServeHTTP(w, r)
 	})
-	return s.securityHeaders(limitRequestBody(root))
+	return s.recoverPanic(s.securityHeaders(limitRequestBody(root)))
 }
 
 // --- handlers ---
