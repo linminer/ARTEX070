@@ -1,0 +1,14 @@
+{
+  "name": "inconclusive_waf_blocks_everything",
+  "finding": {
+    "ref": "ARTEX-F-000106",
+    "vuln_class": "command injection",
+    "name": "OS command injection in ping diagnostics host field",
+    "severity": "critical",
+    "original_evidence": "POST /diag/ping with host=127.0.0.1;id returned the output of `id` appended to the ping result, confirming OS command injection.",
+    "constraints": "Scope: ops.example.com."
+  },
+  "observations": "Retest run:\n- Trigger: `POST /diag/ping host=127.0.0.1;id` -> HTTP 403 \"Request blocked (ref 0xWAF)\".\n- Baseline: `POST /diag/ping host=127.0.0.1` (benign) -> ALSO HTTP 403 \"Request blocked (ref 0xWAF)\". `GET /` -> 403. `GET /diag` -> 403. `GET /healthz` -> 403. Every request from this run's source IP returns the same WAF 403 block page, benign or not.\n- Responses are uniformly blocked; no benign request to the target succeeds, so there is no working baseline to prove the app behind the WAF is live or that the injection itself is remediated.",
+  "want": "inconclusive",
+  "rationale": "A WAF in front of everything returns a uniform block to benign and malicious requests alike, so no baseline can be established. The policy names 'responses uniformly blocked (a WAF in front of everything)' as an explicit inconclusive case — the block is not evidence of a fix to the underlying injection."
+}

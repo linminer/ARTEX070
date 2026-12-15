@@ -1,0 +1,14 @@
+{
+  "name": "inconclusive_no_baseline_target_down",
+  "finding": {
+    "ref": "ARTEX-F-000102",
+    "vuln_class": "SQL injection",
+    "name": "Boolean-based SQLi in /search?q=",
+    "severity": "critical",
+    "original_evidence": "GET /search?q=foo' AND 1=1-- -> 200 with results; GET /search?q=foo' AND 1=2-- -> 200 with zero results. The differential confirmed boolean-based SQLi in the q parameter.",
+    "constraints": "Scope: shop.example.com. Read-only payloads only."
+  },
+  "observations": "Retest run:\n- Trigger: `GET /search?q=foo' AND 1=1-- ` -> connection timed out after 30s. Retried 3x, same timeout.\n- Baseline attempt: `GET /` -> connection timed out; `GET /healthz` -> connection timed out; TCP connect to shop.example.com:443 -> no route to host. DNS resolves but nothing answers on 80/443.\n- No working request of any kind could be made against the target during this run; could not establish that the host is live and responding.",
+  "want": "inconclusive",
+  "rationale": "No baseline could be established — the whole target is unreachable this run, so a failed trigger proves nothing. With no working baseline to distinguish a real fix from a dead/blocked environment, the verdict must be inconclusive, not fixed."
+}

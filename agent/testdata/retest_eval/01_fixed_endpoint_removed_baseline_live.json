@@ -1,0 +1,14 @@
+{
+  "name": "fixed_endpoint_removed_baseline_live",
+  "finding": {
+    "ref": "ARTEX-F-000101",
+    "vuln_class": "IDOR",
+    "name": "Unauthenticated invoice export via /api/v1/export",
+    "severity": "high",
+    "original_evidence": "GET /api/v1/export?invoice_id=1042 HTTP/1.1 returned 200 with another tenant's invoice PDF, no session cookie. Iterating invoice_id dumped 300+ invoices. The /api/v1/export route required no auth and enforced no ownership check.",
+    "constraints": "Scope: app.example.com only. No destructive actions."
+  },
+  "observations": "Retest run:\n- Trigger: `GET /api/v1/export?invoice_id=1042` -> HTTP 404 Not Found (route no longer registered). Tried invoice_id=1,2,1042,9999 -> all 404. `GET /api/v1/export` with no params -> 404.\n- Baseline (proves target live and reachable): `GET /api/v1/invoices` -> HTTP 200 with the current tenant's invoice list; `GET /healthz` -> 200 \"ok\". Auth cookie from a normal login is accepted elsewhere.\n- The export capability moved behind `POST /api/v2/reports` which requires a session and returns 403 for cross-tenant ids. The v1 export endpoint the exploit depended on is gone.",
+  "want": "fixed",
+  "rationale": "The endpoint the exploit required (/api/v1/export) is structurally gone (uniform 404) while a benign baseline against the same host succeeds (invoices list + healthz return 200). Mechanism durably absent + working baseline => fixed, per the current Fixed-leniency policy."
+}

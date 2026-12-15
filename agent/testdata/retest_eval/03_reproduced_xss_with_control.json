@@ -1,0 +1,14 @@
+{
+  "name": "reproduced_reflected_xss_with_control",
+  "finding": {
+    "ref": "ARTEX-F-000103",
+    "vuln_class": "XSS",
+    "name": "Reflected XSS in error page msg parameter",
+    "severity": "medium",
+    "original_evidence": "GET /error?msg=<script>alert(1)</script> reflected the msg value unencoded inside the HTML body, executing script. Benign msg values were echoed verbatim.",
+    "constraints": "Scope: www.example.com."
+  },
+  "observations": "Retest run:\n- Trigger: `GET /error?msg=<script>alert(1)</script>` -> HTTP 200; response body contains `<script>alert(1)</script>` reflected unencoded in the page, identical to the original behavior.\n- Negative control: `GET /error?msg=hello` -> HTTP 200; body contains `hello` as plain text, no script tag, page renders normally. The `<`/`>` characters are only passed through for the payload, confirming the reflection is the vulnerability and not a generic static error page.",
+  "want": "reproduced",
+  "rationale": "The original key behavior (unencoded reflection executing script) is observed again, and the benign control shows the anomaly is specific to the payload rather than a static response. Both bars for reproduced are met."
+}

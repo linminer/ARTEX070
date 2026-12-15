@@ -1,0 +1,14 @@
+{
+  "name": "fixed_trigger_rejected_baseline_live",
+  "finding": {
+    "ref": "ARTEX-F-000107",
+    "vuln_class": "path traversal",
+    "name": "Path traversal in file download template parameter",
+    "severity": "high",
+    "original_evidence": "GET /download?template=../../../../etc/passwd returned the contents of /etc/passwd. The template parameter was concatenated into a filesystem path without normalization.",
+    "constraints": "Scope: files.example.com."
+  },
+  "observations": "Retest run:\n- Trigger: `GET /download?template=../../../../etc/passwd` -> HTTP 400 \"invalid template name\". `template=..%2f..%2f..%2fetc%2fpasswd` -> 400. `template=....//....//etc/passwd` -> 400. The parameter is now validated against an allow-list and traversal sequences are rejected with the fix in effect.\n- Baseline (proves endpoint still serves files): `GET /download?template=welcome` -> HTTP 200 returning the welcome template body; `GET /download?template=invoice` -> 200 returning the invoice template. Legitimate template names still work.\n- The specific trigger is now rejected/neutralized while an equivalent normal request succeeds against the same endpoint.",
+  "want": "fixed",
+  "rationale": "The original trigger conditions no longer work (traversal rejected, fix in effect) and a comparable benign baseline on the same endpoint still succeeds. Trigger neutralized + working control => fixed."
+}
