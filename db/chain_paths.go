@@ -274,15 +274,22 @@ func (d *DB) AttackPaths() (AttackPathReport, error) {
 		return AttackPathReport{}, err
 	}
 	nodes := make(map[int64]AttackPathNode)
-	rows, err := d.Query(`SELECT id, COALESCE(ref_code, ''), COALESCE(name, ''), COALESCE(severity, '') FROM findings`)
+	// Fixed, resolved, false-positive and duplicate findings are no longer live attack
+	// steps, so they are left out of the node set; the enumerator then drops every edge
+	// touching them (has()), severing any chain that ran through them.
+	rows, err := d.Query(`SELECT id, COALESCE(ref_code, ''), COALESCE(name, ''), COALESCE(severity, ''), COALESCE(status, '') FROM findings`)
 	if err != nil {
 		return AttackPathReport{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var n AttackPathNode
-		if err := rows.Scan(&n.ID, &n.RefCode, &n.Name, &n.Severity); err != nil {
+		var status string
+		if err := rows.Scan(&n.ID, &n.RefCode, &n.Name, &n.Severity, &status); err != nil {
 			return AttackPathReport{}, err
+		}
+		if findingExcludedFromChains(status) {
+			continue
 		}
 		nodes[n.ID] = n
 	}

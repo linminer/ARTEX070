@@ -91,20 +91,25 @@ func (d *DB) ChainRiskFor(targets []int64) (map[int64]ChainRisk, error) {
 	}
 	rows.Close()
 
-	// Severity of every finding, for ranking the reachable set.
+	// Severity of every finding, for ranking the reachable set, plus which findings are
+	// still a live attack step. Fixed/resolved/false-positive/duplicate findings are
+	// skipped during the walk below, so a remediated downstream finding no longer
+	// inflates an upstream finding's effective severity or blast radius.
 	sev := make(map[int64]string)
-	srows, err := d.Query(`SELECT id, COALESCE(severity, '') FROM findings`)
+	live := make(map[int64]bool)
+	srows, err := d.Query(`SELECT id, COALESCE(severity, ''), COALESCE(status, '') FROM findings`)
 	if err != nil {
 		return nil, err
 	}
 	for srows.Next() {
 		var id int64
-		var s string
-		if err := srows.Scan(&id, &s); err != nil {
+		var s, status string
+		if err := srows.Scan(&id, &s, &status); err != nil {
 			srows.Close()
 			return nil, err
 		}
 		sev[id] = s
+		live[id] = !findingExcludedFromChains(status)
 	}
 	if err := srows.Err(); err != nil {
 		srows.Close()
@@ -120,7 +125,7 @@ func (d *DB) ChainRiskFor(targets []int64) (map[int64]ChainRisk, error) {
 		queue = append(queue, adj[t]...)
 		for i := 0; i < len(queue); i++ {
 			n := queue[i]
-			if n == t || visited[n] {
+			if n == t || visited[n] || !live[n] {
 				continue
 			}
 			visited[n] = true

@@ -164,3 +164,62 @@ func TestAttackPaths(t *testing.T) {
 		t.Errorf("entry = %q, want a's ref", mine.Entry)
 	}
 }
+
+func TestAttackPathsExcludeFixedFindings(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	tk, err := d.CreateTask("attack paths exclude fixed", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(tk.ID) })
+
+	mk := func(severity, name string) int64 {
+		id, err := d.AddFinding(tk.ID, 0, "vc", name, severity, "s", "e", "w", nil)
+		if err != nil {
+			t.Fatalf("add finding %q: %v", name, err)
+		}
+		return id
+	}
+	a := mk("critical", "entry rce fixedtest")
+	b := mk("medium", "mid creds fixedtest")
+	c := mk("high", "deep admin fixedtest")
+
+	if _, err := d.AddFindingLink(a, &b, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.AddFindingLink(b, &c, nil, FindingLinkPivotsTo, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// Mark the middle finding fixed: it is no longer a live step, so the chain must
+	// break there — neither b (nor the a→b→c path through it) may appear.
+	if _, err := d.SetFindingStatus(b, FindingFixed); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := d.AttackPaths()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range rep.Paths {
+		for _, n := range p.Nodes {
+			if n.ID == b {
+				t.Errorf("fixed finding %d still appears on an attack path: %+v", b, p.Nodes)
+			}
+			if n.ID == a {
+				// a's only edge was a→b; with b gone, a can no longer start a path.
+				t.Errorf("finding a (%d) still on a path after its only downstream was fixed: %+v", a, p.Nodes)
+			}
+		}
+	}
+	for _, k := range rep.Keystones {
+		if k.ID == b {
+			t.Errorf("fixed finding %d still listed as a keystone", b)
+		}
+	}
+}
