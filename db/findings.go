@@ -243,7 +243,7 @@ func (d *DB) ListFindings(limit int) ([]*DBFinding, error) {
 // anything else (newest first).
 type FindingFilter struct {
 	Severity           string // high | medium | low
-	Status             string // pending | false_positive | ignored | resolved
+	Status             string // a triage state (pending | resolved | fixed | ...), or a stat-tile preset: "open" (NOT IN fixed,resolved) | "remediated" (IN fixed,resolved)
 	ReportState        string // none | submitted | accepted | rejected | duplicate
 	VerificationStatus string // verified | unverified | blocked | not_assessed | false_positive
 	AffectedParty      string // self | external | unknown — whose asset/secret the finding concerns
@@ -306,7 +306,21 @@ func (f FindingFilter) where() (string, []any) {
 		conds = append(conds, fmt.Sprintf("f.%s = $%d", col, len(args)))
 	}
 	add("severity", f.Severity)
-	add("status", f.Status)
+	// Status accepts the real triage states plus two presets the Findings stat
+	// tiles filter by: "open" = not remediated (NOT IN fixed,resolved), matching
+	// the severity tiles (FindingStatsForCompany), and "remediated" = IN
+	// (fixed,resolved), matching the Fixed / Resolved tile. The literals are
+	// constant (never request text), so inlining them is injection-safe.
+	switch f.Status {
+	case "":
+		// no status filter
+	case "open":
+		conds = append(conds, "f.status NOT IN ('fixed','resolved')")
+	case "remediated":
+		conds = append(conds, "f.status IN ('fixed','resolved')")
+	default:
+		add("status", f.Status)
+	}
 	add("report_state", f.ReportState)
 	add("verification_status", f.VerificationStatus)
 	add("affected_party", f.AffectedParty)

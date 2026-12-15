@@ -12,6 +12,7 @@ import {
   DownloadIcon,
   FileUpIcon,
   InfoIcon,
+  type LucideIcon,
   RotateCcwIcon,
   SearchIcon,
   ShieldAlertIcon,
@@ -57,7 +58,7 @@ import { useQueryState } from "@/hooks/use-query-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
-import { AFFECTED_PARTIES, FINDING_CATEGORIES, affectedPartyLabel } from "@/lib/finding-categories";
+import { AFFECTED_PARTIES, affectedPartyLabel, FINDING_CATEGORIES } from "@/lib/finding-categories";
 import { formatShortDateTime } from "@/lib/format";
 import { getLocalStorageValue, setLocalStorageValue } from "@/lib/local-storage.client";
 import { updateQuery } from "@/lib/navigation";
@@ -96,11 +97,31 @@ import {
   FINDING_VIEWS,
   type FindingEditUpdate,
   type FindingListPreferences,
+  type FindingStatusFilter,
+  type FindingsFilters,
   type FindingView,
   findingsPageReducer,
 } from "./_state/findings-page.reducer";
 
 const FINDING_LIST_PREFERENCE_KEY = "artex_finding_list_preferences";
+
+// A full filter reset applied when a stat tile is clicked (see statCards +
+// applyPreset): every dimension back to its "show all" value, so the preset a
+// tile layers on top is the only active filter and the list total matches the
+// tile's (company-wide) count.
+const CLEARED_FILTERS: Partial<FindingsFilters> = {
+  severity: "all",
+  status: "all",
+  reportState: "all",
+  verificationStatus: "all",
+  retestVerdict: "all",
+  category: "all",
+  affectedParty: "all",
+  vulnclass: "all",
+  task: "all",
+  search: "",
+  query: "",
+};
 
 function findingGroupKey(group: FindingGroup) {
   return group.task_id === null ? UNASSIGNED_TASK : String(group.task_id);
@@ -237,8 +258,13 @@ export default function FindingsPage() {
         if (parsed.severity === "all" || SEVERITIES.includes(parsed.severity as Severity)) {
           restored.severity = parsed.severity as "all" | Severity;
         }
-        if (parsed.status === "all" || FINDING_STATUSES.includes(parsed.status as FindingStatus)) {
-          restored.status = parsed.status as "all" | FindingStatus;
+        if (
+          parsed.status === "all" ||
+          parsed.status === "open" ||
+          parsed.status === "remediated" ||
+          FINDING_STATUSES.includes(parsed.status as FindingStatus)
+        ) {
+          restored.status = parsed.status as FindingStatusFilter;
         }
         if (parsed.reportState === "all" || FINDING_REPORT_STATES.includes(parsed.reportState as FindingReportState)) {
           restored.reportState = parsed.reportState as "all" | FindingReportState;
@@ -1054,16 +1080,80 @@ export default function FindingsPage() {
     }
   }
 
-  const statCards = [
-    { label: t("Total findings"), value: stats.total, icon: BugIcon },
-    { label: t("Pending"), value: stats.pending, tone: "text-amber-500", icon: ClockIcon },
-    { label: t("Submitted"), value: stats.submitted, tone: "text-amber-500", icon: FileUpIcon },
-    { label: t("Fixed / Resolved"), value: stats.fixed + stats.resolved, tone: "text-emerald-500", icon: WrenchIcon },
-    { label: t("Critical"), value: stats.critical, tone: "text-rose-600", icon: ShieldAlertIcon },
-    { label: t("High"), value: stats.high, tone: "text-red-500", icon: TriangleAlertIcon },
-    { label: t("Medium"), value: stats.medium, tone: "text-amber-500", icon: TriangleAlertIcon },
-    { label: t("Low"), value: stats.low, tone: "text-slate-500", icon: InfoIcon },
+  // Each tile is a one-click filter preset: clicking it replaces every finding
+  // filter (see applyPreset) so the list below shows exactly what the tile counts.
+  // The tiles are company-wide (independent of the active filters), so the preset
+  // is a full reset plus the dimensions that tile filters on — the severity tiles
+  // count open findings only (status "open"), and Fixed / Resolved maps to the
+  // "remediated" preset, so the list total matches the tile.
+  const statCards: {
+    label: string;
+    value: number;
+    tone?: string;
+    icon: LucideIcon;
+    preset: Partial<FindingsFilters>;
+  }[] = [
+    { label: t("Total findings"), value: stats.total, icon: BugIcon, preset: {} },
+    {
+      label: t("Pending"),
+      value: stats.pending,
+      tone: "text-amber-500",
+      icon: ClockIcon,
+      preset: { status: "pending" },
+    },
+    {
+      label: t("Submitted"),
+      value: stats.submitted,
+      tone: "text-amber-500",
+      icon: FileUpIcon,
+      preset: { reportState: "submitted" },
+    },
+    {
+      label: t("Fixed / Resolved"),
+      value: stats.fixed + stats.resolved,
+      tone: "text-emerald-500",
+      icon: WrenchIcon,
+      preset: { status: "remediated" },
+    },
+    {
+      label: t("Critical"),
+      value: stats.critical,
+      tone: "text-rose-600",
+      icon: ShieldAlertIcon,
+      preset: { severity: "critical", status: "open" },
+    },
+    {
+      label: t("High"),
+      value: stats.high,
+      tone: "text-red-500",
+      icon: TriangleAlertIcon,
+      preset: { severity: "high", status: "open" },
+    },
+    {
+      label: t("Medium"),
+      value: stats.medium,
+      tone: "text-amber-500",
+      icon: TriangleAlertIcon,
+      preset: { severity: "medium", status: "open" },
+    },
+    {
+      label: t("Low"),
+      value: stats.low,
+      tone: "text-slate-500",
+      icon: InfoIcon,
+      preset: { severity: "low", status: "open" },
+    },
   ];
+
+  // Clicking a stat tile replaces every filter with its preset and shows the flat
+  // list, so the matching findings pull up directly beneath the tiles.
+  const applyPreset = React.useCallback(
+    (preset: Partial<FindingsFilters>) => {
+      dispatch({ type: "filterChanged", patch: { ...CLEARED_FILTERS, ...preset } });
+      setUrlView("flat");
+    },
+    [setUrlView],
+  );
 
   // The "current filter" count in the export dialog: both views share the same filters, only the counting source differs.
   // The flat and asset views share the flat list state; the grouped view's figure comes from the group API's finding_total.
@@ -1148,17 +1238,26 @@ export default function FindingsPage() {
           {statCards.map((stat) => {
             const StatIcon = stat.icon;
             return (
-              <Card key={stat.label} className="min-w-0 gap-1 py-3 lg:py-4">
-                <CardHeader className="min-w-0 px-2 lg:px-4">
-                  <CardDescription className="truncate text-xs">{stat.label}</CardDescription>
-                  <CardTitle
-                    className={cn("flex items-center gap-1 text-lg tabular-nums lg:gap-2 lg:text-2xl", stat.tone)}
-                  >
-                    <StatIcon className="hidden size-4 shrink-0 sm:inline lg:size-5" aria-hidden="true" />
-                    <span className="truncate">{stat.value}</span>
-                  </CardTitle>
-                </CardHeader>
-              </Card>
+              <button
+                key={stat.label}
+                type="button"
+                onClick={() => applyPreset(stat.preset)}
+                aria-label={t("Show {label}", { label: stat.label })}
+                title={t("Filter the list to {label}", { label: stat.label })}
+                className="min-w-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Card className="min-w-0 cursor-pointer gap-1 py-3 transition-colors hover:border-primary/50 hover:bg-accent/40 lg:py-4">
+                  <CardHeader className="min-w-0 px-2 lg:px-4">
+                    <CardDescription className="truncate text-xs">{stat.label}</CardDescription>
+                    <CardTitle
+                      className={cn("flex items-center gap-1 text-lg tabular-nums lg:gap-2 lg:text-2xl", stat.tone)}
+                    >
+                      <StatIcon className="hidden size-4 shrink-0 sm:inline lg:size-5" aria-hidden="true" />
+                      <span className="truncate">{stat.value}</span>
+                    </CardTitle>
+                  </CardHeader>
+                </Card>
+              </button>
             );
           })}
         </div>
@@ -1204,13 +1303,16 @@ export default function FindingsPage() {
 
           <Select
             value={status}
-            onValueChange={(v) => dispatch({ type: "filterChanged", patch: { status: v as "all" | FindingStatus } })}
+            onValueChange={(v) => dispatch({ type: "filterChanged", patch: { status: v as FindingStatusFilter } })}
           >
             <SelectTrigger size="sm" className="w-32">
               <SelectValue placeholder={t("Status")} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("All statuses")}</SelectItem>
+              {/* Presets matching the stat tiles: open = not remediated, remediated = fixed/resolved. */}
+              <SelectItem value="open">{t("Open (unresolved)")}</SelectItem>
+              <SelectItem value="remediated">{t("Remediated")}</SelectItem>
               {FINDING_STATUSES.map((st) => (
                 <SelectItem key={st} value={st}>
                   {statusMeta("finding", st).label}

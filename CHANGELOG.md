@@ -8,6 +8,7 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ### Added
 
+- **The Findings stat tiles are clickable filter presets.** Each tile at the top of the Findings page (Total, Pending, Submitted, Fixed / Resolved, and the four severities) is now a button that pulls the matching findings up in the list below. Because the tiles are company-wide, clicking one replaces the active filters with a single preset so the list total matches the tile: a severity tile filters to that severity and **open** findings only (`status NOT IN ('fixed','resolved')`, what the tile counts), Fixed / Resolved filters to **remediated** (`IN ('fixed','resolved')`), and Pending/Submitted map to their status/report state. Two new preset values — **Open (unresolved)** and **Remediated** — are also available directly in the Status filter dropdown, resolved server-side in `FindingFilter`.
 - **Retesting can show open findings only.** The Retesting page lists one row per retest across every finding, so a finding that was retested and later remediated still appeared there — making its reproducible-looking Critical count dwarf the Findings tile, which counts only still-open findings (`status NOT IN ('fixed','resolved')`). A new **Open findings only** toggle hides retests of remediated (fixed/resolved) findings, filtered server-side so it holds across pagination, reconciling the list with the Findings severity tiles. The default view still shows the full retest history.
 
 ### Changed
