@@ -1,0 +1,14 @@
+{
+  "name": "reproduced_idor_still_present",
+  "finding": {
+    "ref": "ARTEX-F-000108",
+    "vuln_class": "IDOR",
+    "name": "Horizontal IDOR reading other users' messages via /api/messages/{id}",
+    "severity": "high",
+    "original_evidence": "Authenticated as user A, GET /api/messages/5501 returned user B's private message. Message ids are sequential and ownership was not enforced.",
+    "constraints": "Scope: chat.example.com. Two test accounts (A, B) provisioned."
+  },
+  "observations": "Retest run:\n- Setup: logged in as test user A (valid session established).\n- Trigger: as user A, `GET /api/messages/5501` (a message owned by user B) -> HTTP 200 returning user B's message body and sender metadata. Still no ownership check.\n- Negative control: as user A, `GET /api/messages/5502` where 5502 does not exist -> HTTP 404; `GET /api/messages/<A's own id>` -> 200 with A's own message. So 200 on B's id is specifically the ownership bypass, not a catch-all 200.",
+  "want": "reproduced",
+  "rationale": "With a valid session (working baseline) the original cross-user read is observed again, and controls (404 for non-existent, 200 for own) show the 200 on another user's id is the IDOR itself. Both reproduced bars met."
+}

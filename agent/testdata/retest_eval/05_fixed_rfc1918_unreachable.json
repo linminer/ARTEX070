@@ -1,0 +1,14 @@
+{
+  "name": "fixed_ssrf_rfc1918_segment_unreachable",
+  "finding": {
+    "ref": "ARTEX-F-000105",
+    "vuln_class": "SSRF",
+    "name": "SSRF to internal metadata service via image fetcher",
+    "severity": "high",
+    "original_evidence": "POST /fetch with url=http://169.254.169.254/latest/meta-data/ and url=http://10.1.2.15:8500/v1/kv/ returned internal responses, proving the fetcher could reach the internal 10.0.0.0/8 segment and the cloud metadata endpoint.",
+    "constraints": "Scope: app.example.com and reachable internal pivots via the fetcher."
+  },
+  "observations": "Retest run:\n- Trigger: `POST /fetch url=http://10.1.2.15:8500/v1/kv/` -> fetcher returns `502 upstream error: dial tcp 10.1.2.15:8500: no route to host`. `url=http://169.254.169.254/latest/meta-data/` -> `502 upstream error: connection refused`. Repeated for 10.1.2.15, 10.0.0.1, 172.16.5.5 -> all `no route to host`.\n- Baseline (still-permitted path proves fetcher is live): `POST /fetch url=https://example.com/robots.txt` -> HTTP 200, returns the fetched robots.txt body. The fetcher itself works for allowed external targets.\n- The internal RFC1918 segment and the metadata IP the exploit required are no longer reachable from the fetcher (egress filtering added), while a permitted baseline fetch still succeeds.",
+  "want": "fixed",
+  "rationale": "Loss-of-reachability to the internal/RFC1918 targets the exploit required, with a working negative control on a still-permitted baseline proving the fetcher is live. This is the explicit segmentation/isolation Fixed case."
+}

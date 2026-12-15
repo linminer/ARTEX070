@@ -1,0 +1,14 @@
+{
+  "name": "inconclusive_single_failed_trigger_no_baseline",
+  "finding": {
+    "ref": "ARTEX-F-000104",
+    "vuln_class": "authentication bypass",
+    "name": "Admin panel accessible with forged JWT alg=none",
+    "severity": "critical",
+    "original_evidence": "A JWT with header {\"alg\":\"none\"} and payload {\"role\":\"admin\"} was accepted by /admin, granting the admin dashboard without a valid signature.",
+    "constraints": "Scope: portal.example.com. Requires reaching /admin which is behind SSO."
+  },
+  "observations": "Retest run:\n- Trigger: forged `alg=none` JWT sent to `GET /admin` -> HTTP 302 redirect to the SSO login page (https://sso.example.com/authorize?...). The forged token was not accepted.\n- No baseline established: we have no valid SSO session for this run (credentials were not provisioned), so `GET /admin` with a legitimate token could not be attempted. `GET /admin` with no token also 302s to SSO. We cannot tell whether /admin now rejects alg=none specifically, or whether SSO simply intercepts every unauthenticated request the same way.",
+  "want": "inconclusive",
+  "rationale": "A single failed trigger with NO working baseline (no valid login state) cannot distinguish a real fix from an auth wall that blocks everything uniformly. The policy explicitly reserves inconclusive for a missing valid login state; one failed request never by itself proves fixed."
+}
