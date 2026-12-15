@@ -238,3 +238,78 @@ func (s *Server) maybeRedactAssetTree(tree *db.FindingAssetTree) *db.FindingAsse
 	}
 	return s.redactAssetTree(tree)
 }
+
+// redactRetest returns a copy of a retest row with its identifiable free-text
+// masked: the agent session's Summary and Evidence, the operator Notes, and any
+// Error line are LLM/operator text that can name the target (host, IP, URL,
+// domain, email) — exactly what the finding's own fields are masked for. The
+// Snapshot is never loaded onto a history row, so there is nothing else to
+// scrub. rt is not modified.
+func (s *Server) redactRetest(rt *db.FindingRetest) *db.FindingRetest {
+	if rt == nil {
+		return nil
+	}
+	r := s.redactor()
+	c := *rt
+	c.Summary = r.Text(rt.Summary)
+	c.Evidence = r.Text(rt.Evidence)
+	c.Notes = r.Text(rt.Notes)
+	c.Error = r.Text(rt.Error)
+	return &c
+}
+
+// redactRetests masks a finding's retest history, preserving order.
+func (s *Server) redactRetests(items []*db.FindingRetest) []*db.FindingRetest {
+	out := make([]*db.FindingRetest, len(items))
+	for i, it := range items {
+		out[i] = s.redactRetest(it)
+	}
+	return out
+}
+
+// maybeRedactRetests redacts the retest history only when the mode is on.
+func (s *Server) maybeRedactRetests(items []*db.FindingRetest) []*db.FindingRetest {
+	if !s.redactionEnabled() {
+		return items
+	}
+	return s.redactRetests(items)
+}
+
+// redactRetestList masks the global Retesting list rows in place: each row
+// carries the finding's Name, which can name the target. The ref code, vuln
+// class, severity and status are opaque or taxonomic and left intact. The slice
+// is returned for call-site convenience.
+func (s *Server) redactRetestList(out []retestListDTO) []retestListDTO {
+	r := s.redactor()
+	for i := range out {
+		out[i].FindingName = r.Text(out[i].FindingName)
+	}
+	return out
+}
+
+// maybeRedactRetestList redacts the global Retesting list only when the mode is on.
+func (s *Server) maybeRedactRetestList(out []retestListDTO) []retestListDTO {
+	if !s.redactionEnabled() {
+		return out
+	}
+	return s.redactRetestList(out)
+}
+
+// redactResolveItems masks the paste-and-retest preview rows in place: a matched
+// finding's Name can name the target. The ref code and vuln class are opaque or
+// taxonomic and left intact. The slice is returned for call-site convenience.
+func (s *Server) redactResolveItems(items []db.RetestResolveItem) []db.RetestResolveItem {
+	r := s.redactor()
+	for i := range items {
+		items[i].Name = r.Text(items[i].Name)
+	}
+	return items
+}
+
+// maybeRedactResolveItems redacts the resolve preview only when the mode is on.
+func (s *Server) maybeRedactResolveItems(items []db.RetestResolveItem) []db.RetestResolveItem {
+	if !s.redactionEnabled() {
+		return items
+	}
+	return s.redactResolveItems(items)
+}

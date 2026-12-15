@@ -89,7 +89,7 @@ func (s *Server) listRetests(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("[retests] metrics: %v", err)
 	}
-	writeJSON(w, 200, map[string]any{"items": out, "total": total, "page": page, "page_size": limit, "queue": s.retestQueueStatus(r.Context(), pg), "metrics": metrics})
+	writeJSON(w, 200, map[string]any{"items": s.maybeRedactRetestList(out), "total": total, "page": page, "page_size": limit, "queue": s.retestQueueStatus(r.Context(), pg), "metrics": metrics})
 }
 
 // retestQueueStatus is the live queue state the Retesting page renders its
@@ -187,7 +187,7 @@ func (s *Server) listFindingRetests(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"retests": items})
+	writeJSON(w, 200, map[string]any{"retests": s.maybeRedactRetests(items)})
 }
 
 func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
@@ -384,7 +384,7 @@ func (s *Server) resolveRetestRefs(w http.ResponseWriter, r *http.Request) {
 			unmatched = append(unmatched, rawByID[id])
 		}
 	}
-	writeJSON(w, 200, map[string]any{"matched": matched, "unmatched": unmatched, "duplicates": duplicates})
+	writeJSON(w, 200, map[string]any{"matched": s.maybeRedactResolveItems(matched), "unmatched": unmatched, "duplicates": duplicates})
 }
 
 // batchRetestResult is one finding's outcome in a batch launch.
