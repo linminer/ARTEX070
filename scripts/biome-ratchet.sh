@@ -72,6 +72,28 @@ run_biome "$repo_root/web" "$head_json"
 
 echo "biome-ratchet: linting base..."
 git worktree add --detach "$base_wt" "$base_sha" >/dev/null 2>&1
+# Give the base the SAME type information as HEAD before linting it.
+#
+# Several enabled Biome rules are type-aware (e.g.
+# lint/suspicious/noUnnecessaryConditions and the nursery promise rules
+# noFloatingPromises / noMisusedPromises): they only fire when imported symbols
+# resolve to real types, which requires web/node_modules to be present. A
+# freshly-added `git worktree` has no node_modules, so on the base side those
+# rules silently report ZERO while the HEAD run — which has node_modules —
+# reports the true count. The ratchet then saw the difference as net-new and
+# flagged pre-existing, type-aware diagnostics as phantom regressions on files
+# the change never touched (reproduced as a constant "+2
+# noUnnecessaryConditions" on coverage-graph-tab.tsx). That is a determinism
+# bug in the comparison, not a real regression.
+#
+# Reuse the repo's already-installed node_modules (guaranteed to exist: the
+# biome_bin check above requires it) so both sides analyse with equal type
+# information. Dependency versions are pinned by the lockfile and almost never
+# differ within a single PR, so sharing them is safe; the alternative of a full
+# `npm ci` in the base worktree would be far slower for no practical gain.
+if [ ! -e "$base_wt/web/node_modules" ]; then
+  ln -s "$repo_root/web/node_modules" "$base_wt/web/node_modules"
+fi
 run_biome "$base_wt/web" "$base_json"
 
 cat >"$diff_js" <<'NODE'
