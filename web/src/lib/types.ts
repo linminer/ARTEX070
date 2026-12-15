@@ -999,6 +999,33 @@ export interface BatchRetestResponse {
   not_found: number;
   failed: number;
   skipped: number;
+  // Id of the tracked batch created for the findings that were actually launched
+  // (started or already in progress); 0 when nothing was launched.
+  batch_id: number;
+}
+
+// RetestBatchMember is one finding tracked in a batch, with its anchored retest's
+// live state. done is true once that retest reached a terminal verdict.
+export interface RetestBatchMember {
+  finding_id: number;
+  retest_id: number;
+  ref_code: string;
+  finding_name: string;
+  verdict: FindingRetest["verdict"];
+  status: FindingRetest["status"];
+  done: boolean;
+}
+
+// RetestBatch is one tracked paste-and-retest effort: the findings launched
+// together, with per-member progress and a rolled-up done/total. done === total
+// means the batch is finished and its tested set can be exported.
+export interface RetestBatch {
+  id: number;
+  note: string;
+  created_at: string;
+  total: number;
+  done: number;
+  members: RetestBatchMember[];
 }
 
 // TokenRateBucket is one bucket of the live burn-rate sparkline.

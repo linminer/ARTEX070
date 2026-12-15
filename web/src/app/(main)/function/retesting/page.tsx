@@ -13,6 +13,7 @@ import {
   ChevronDownIcon,
   ClipboardPasteIcon,
   DownloadIcon,
+  LayersIcon,
   PauseIcon,
   PlayIcon,
   RotateCcwIcon,
@@ -45,7 +46,14 @@ import { useQueryState } from "@/hooks/use-query-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { ResolveRetestResponse, RetestListItem, RetestMetrics, RetestQueue, RetestResolveItem } from "@/lib/types";
+import type {
+  ResolveRetestResponse,
+  RetestBatch,
+  RetestListItem,
+  RetestMetrics,
+  RetestQueue,
+  RetestResolveItem,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -368,6 +376,171 @@ function PasteRetestCard({ onLaunched }: { onLaunched: () => void }) {
   );
 }
 
+// TrackedBatchesCard shows the paste-and-retest launches as tracked efforts: each
+// batch remembers the findings launched together and follows them to completion
+// (done/total, per-member progress), then lets the operator export the whole
+// tested set in one click. It polls so progress advances without a manual
+// refresh, and reloads immediately after a launch (via reloadSignal). Renders
+// nothing when there are no batches.
+function TrackedBatchesCard({ reloadSignal }: { reloadSignal: number }) {
+  const [batches, setBatches] = React.useState<RetestBatch[] | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [exporting, setExporting] = React.useState<number | null>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadSignal is a nonce kept as a dep to force a reload after a launch
+  React.useEffect(() => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function tick() {
+      try {
+        const rows = await api.retestBatches();
+        if (!disposed) setBatches(rows);
+      } catch {
+        // Transient failure: keep the last good list and try again on the next tick.
+      } finally {
+        // Poll so members flip to done as their retests finish.
+        if (!disposed) timer = setTimeout(() => void tick(), 5000);
+      }
+    }
+    void tick();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+    };
+  }, [reloadSignal]);
+
+  const exportBatch = React.useCallback(
+    async (b: RetestBatch, format: "md-single" | "md-zip" | "csv" | "json") => {
+      if (exporting != null) return;
+      setExporting(b.id);
+      try {
+        // Reuse the findings export (scope=selected + a finding_id list) — the same
+        // path the Completed-tab export uses, so no new backend surface.
+        await api.exportFindings({ scope: "selected", ids: b.members.map((m) => String(m.finding_id)), format });
+      } catch (e) {
+        toast.error((e as Error).message);
+      } finally {
+        setExporting(null);
+      }
+    },
+    [exporting],
+  );
+
+  const dismiss = React.useCallback(async (id: number) => {
+    setBusy(true);
+    try {
+      await api.deleteRetestBatch(id);
+      setBatches((prev) => (prev ? prev.filter((b) => b.id !== id) : prev));
+      toast.success(t("Batch dismissed"));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  if (!batches || batches.length === 0) return null;
+
+  return (
+    <Card className="flex flex-col gap-3 p-4">
+      <div className="flex items-center gap-2">
+        <LayersIcon className="size-4 text-muted-foreground" />
+        <h2 className="font-medium text-sm">{t("Tracked batches")}</h2>
+        <span className="text-muted-foreground text-xs">{t("{count} tracked", { count: batches.length })}</span>
+      </div>
+      <div className="flex flex-col gap-3">
+        {batches.map((b) => {
+          const complete = b.total > 0 && b.done === b.total;
+          const pct = b.total > 0 ? Math.round((b.done / b.total) * 100) : 0;
+          return (
+            <div key={b.id} className="flex flex-col gap-2 rounded-md border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-muted-foreground text-xs">
+                  {new Date(b.created_at).toLocaleString(intlLocale)}
+                </span>
+                {b.note ? (
+                  <span className="max-w-[20rem] truncate text-muted-foreground text-xs italic" title={b.note}>
+                    {b.note}
+                  </span>
+                ) : null}
+                <span className="ml-auto flex items-center gap-2">
+                  {complete ? (
+                    <Badge variant="outline" className="gap-1">
+                      <CheckIcon className="size-3" />
+                      {t("Complete")}
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground text-xs tabular-nums">
+                      {t("{done} of {total} done", { done: b.done, total: b.total })}
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div
+                  className={cn("h-full rounded-full transition-all", complete ? "bg-emerald-500" : "bg-primary")}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {b.members.map((m) => (
+                  <span
+                    key={m.finding_id}
+                    className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs"
+                    title={`${m.ref_code} · ${m.finding_name || t("Uncategorized")}${m.done ? ` · ${m.verdict || m.status}` : ""}`}
+                  >
+                    {m.done ? (
+                      <CheckIcon className="size-3 text-emerald-600" />
+                    ) : (
+                      <RotateCcwIcon className="size-3 animate-spin text-muted-foreground" />
+                    )}
+                    <span className="font-mono text-muted-foreground">{m.ref_code}</span>
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={exporting === b.id}
+                      aria-label={t("Export the tested findings in this batch")}
+                    >
+                      <DownloadIcon /> {exporting === b.id ? t("Exporting…") : t("Export tested IDs")}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onClick={() => void exportBatch(b, "md-single")}>
+                      {t("Markdown summary (.md)")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void exportBatch(b, "md-zip")}>
+                      {t("Markdown per finding (.zip)")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void exportBatch(b, "csv")}>
+                      {t("CSV table (.csv)")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void exportBatch(b, "json")}>JSON (.json)</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void dismiss(b.id)}
+                  disabled={busy}
+                  aria-label={t("Dismiss this tracked batch")}
+                >
+                  <XIcon /> {t("Dismiss")}
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export default function RetestingPage() {
   // Primary filters live in the URL so Back/Forward — and returning from a
   // "View session" navigation — restore the view the user left, matching the
@@ -673,6 +846,8 @@ export default function RetestingPage() {
       </p>
 
       <PasteRetestCard onLaunched={() => setRefreshKey((k) => k + 1)} />
+
+      <TrackedBatchesCard reloadSignal={refreshKey} />
 
       <div className="flex flex-wrap items-center gap-2">
         {scopes.map((s) => (

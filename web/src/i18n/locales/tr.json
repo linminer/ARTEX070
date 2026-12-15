@@ -3145,5 +3145,13 @@
   "Token burn rate": "Token yakım hızı",
   "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "LLM token tüketimi — {all}/sn önbellek dahil, {window} sn'de {calls} çağrı",
   "{all}/s incl. cache · {calls} calls / {window}s": "{all}/sn önbellek dahil · {window} sn'de {calls} çağrı",
-  "This finding has been retested {count} times in all": "Bu bulgu toplam {count} kez yeniden test edildi"
+  "This finding has been retested {count} times in all": "Bu bulgu toplam {count} kez yeniden test edildi",
+  "Tracked batches": "İzlenen kümeler",
+  "{count} tracked": "{count} izleniyor",
+  "Complete": "Tamamlandı",
+  "{done} of {total} done": "{total} içinden {done} tamamlandı",
+  "Export tested IDs": "Test edilen kimlikleri dışa aktar",
+  "Export the tested findings in this batch": "Bu kümede test edilen bulguları dışa aktar",
+  "Dismiss this tracked batch": "Bu izlenen kümeyi kapat",
+  "Batch dismissed": "Küme kapatıldı"
 }

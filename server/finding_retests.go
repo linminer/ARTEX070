@@ -432,6 +432,10 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 	}
 	results := make([]batchRetestResult, 0, len(ids))
 	started, alreadyActive, notFound, failed, skipped := 0, 0, 0, 0, 0
+	// Members of the tracked batch: every finding that is actually being retested
+	// (freshly started or already in progress), each anchored to its retest so the
+	// batch can be watched to completion. Skipped/not-found refs are not members.
+	members := make([]db.RetestBatchMemberInput, 0, len(ids))
 	for _, id := range ids {
 		res := batchRetestResult{FindingID: id, RefCode: fmt.Sprintf("ARTEX-F-%06d", id)}
 		f, err := pg.GetFinding(id)
@@ -482,7 +486,22 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 			res.Outcome = "already_active"
 			alreadyActive++
 		}
+		if retest != nil {
+			members = append(members, db.RetestBatchMemberInput{FindingID: id, RetestID: retest.ID})
+		}
 		results = append(results, res)
+	}
+	// Record the launch as a tracked batch so the operator can watch this exact
+	// set to completion and export its tested findings. A paste that started
+	// nothing (all skipped/not-found) creates no batch. A batch-write failure must
+	// not sink the launch — the retests are already running — so it is logged, and
+	// batch_id comes back 0.
+	var batchID int64
+	if len(members) > 0 {
+		var err error
+		if batchID, err = pg.CreateRetestBatch(r.Context(), req.Notes, members); err != nil {
+			log.Printf("[retests] create batch: %v", err)
+		}
 	}
 	writeJSON(w, 200, map[string]any{
 		"results":        results,
@@ -491,7 +510,66 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 		"not_found":      notFound,
 		"failed":         failed,
 		"skipped":        skipped,
+		"batch_id":       batchID,
 	})
+}
+
+// retestBatchMemberDTO adds the finding's display reference (ARTEX-F-NNNNNN,
+// computed from the finding id) to a tracked-batch member.
+type retestBatchMemberDTO struct {
+	db.RetestBatchMember
+	RefCode string `json:"ref_code"`
+}
+
+// retestBatchDTO is a tracked batch with its members' ref codes resolved. It
+// shadows the embedded Members with the ref-coded slice (the embedded one is
+// cleared so only this slice serializes).
+type retestBatchDTO struct {
+	db.RetestBatch
+	Members []retestBatchMemberDTO `json:"members"`
+}
+
+// listRetestBatches returns the tracked paste-and-retest batches, newest first,
+// with per-member progress. In redacted mode each member's finding name is masked.
+func (s *Server) listRetestBatches(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	batches, err := pg.ListRetestBatches(r.Context())
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	out := make([]retestBatchDTO, 0, len(batches))
+	for _, b := range batches {
+		members := make([]retestBatchMemberDTO, 0, len(b.Members))
+		for _, m := range b.Members {
+			members = append(members, retestBatchMemberDTO{RetestBatchMember: m, RefCode: fmt.Sprintf("ARTEX-F-%06d", m.FindingID)})
+		}
+		b.Members = nil // only the ref-coded slice below is serialized
+		out = append(out, retestBatchDTO{RetestBatch: b, Members: members})
+	}
+	writeJSON(w, 200, map[string]any{"batches": s.maybeRedactRetestBatches(out)})
+}
+
+// deleteRetestBatch dismisses a tracked batch (its membership rows cascade away);
+// the retests and findings it referenced are untouched.
+func (s *Server) deleteRetestBatch(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, 400, "bad batch id")
+		return
+	}
+	if err := pg.DeleteRetestBatch(r.Context(), id); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
 // Both tools derive the finding from server-owned conversation context. Tool
