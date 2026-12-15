@@ -49,6 +49,7 @@ var (
 	hostPseudo  = regexp.MustCompile(`^host-[0-9a-f]{8}$`)
 	ipPseudo    = regexp.MustCompile(`^ip-[0-9a-f]{8}$`)
 	emailPseudo = regexp.MustCompile(`^user-[0-9a-f]{8}@redacted\.invalid$`)
+	urlPseudo   = regexp.MustCompile(`^url-[0-9a-f]{8}$`)
 )
 
 // token derives the stable suffix for a value within a kind. kind namespaces the
@@ -127,16 +128,27 @@ func (r *Redactor) Email(email string) string {
 // URL returns a pseudonymized URL: the scheme and port are kept (they reveal no
 // identity), the host is masked through Host, any userinfo is dropped, and the
 // path, query and fragment are scrubbed through Text so embedded identifiers do
-// not leak. A value that does not parse as a URL with a host is scrubbed as free
-// text instead.
+// not leak. A value the scanner matched as a URL but that net/url cannot give a
+// host (e.g. an invalid %-escape in an injection payload) is masked as a single
+// opaque pseudonym instead: scrubbing it as free text would re-match the same
+// run as a URL and recurse without bound, overflowing the stack.
 func (r *Redactor) URL(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return raw
 	}
+	if urlPseudo.MatchString(s) {
+		return s
+	}
 	u, err := url.Parse(s)
 	if err != nil || u.Host == "" {
-		return r.Text(s)
+		// Do NOT fall back to r.Text(s): Text's scanner would re-match this
+		// run as a URL and call back into URL on the identical string, an
+		// unbounded URL<->Text recursion that overflows the stack and crashes
+		// the process. Mask the whole run as one stable, opaque pseudonym. It
+		// carries no ".", "@", ":" or scheme, so the scanner never re-matches
+		// it and scrubbing stays idempotent.
+		return "url-" + r.token("url", s)
 	}
 	host := u.Hostname()
 	port := u.Port()
