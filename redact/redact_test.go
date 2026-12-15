@@ -12,6 +12,7 @@ var (
 	hostShape  = regexp.MustCompile(`^host-[0-9a-f]{8}$`)
 	ipShape    = regexp.MustCompile(`^ip-[0-9a-f]{8}$`)
 	emailShape = regexp.MustCompile(`^user-[0-9a-f]{8}@redacted\.invalid$`)
+	urlShape   = regexp.MustCompile(`^url-[0-9a-f]{8}$`)
 )
 
 func TestHostDeterministicAndConsistent(t *testing.T) {
@@ -120,6 +121,59 @@ func TestURL(t *testing.T) {
 	withUser := r.URL("http://user:pass@secret.example.com/")
 	if strings.Contains(withUser, "user") || strings.Contains(withUser, "pass") || strings.Contains(withUser, "example.com") {
 		t.Fatalf("URL leaked userinfo/host: %q", withUser)
+	}
+}
+
+// TestURLMalformedEscapeNoRecursion is a regression test for the redacted-mode
+// crash: a run the scanner matches as a URL but that net/url refuses to parse a
+// host for (an invalid %-escape, ubiquitous in injection-payload evidence) used
+// to send URL back into Text and recurse without bound, overflowing the stack
+// and killing the process. It must now terminate and mask the run opaquely,
+// through both the direct URL entry point and embedded in free text, and stay
+// idempotent. If the recursion regresses, this test crashes the whole `go test`
+// run with a stack-overflow fatal error rather than failing cleanly — that is
+// the signal.
+func TestURLMalformedEscapeNoRecursion(t *testing.T) {
+	r := New("seed-x")
+	// An invalid %-escape in the PATH makes url.Parse return an error, which is
+	// exactly the run the scanner matched as a URL — the crash trigger. (A bad
+	// escape in the query string is tolerated by net/url and parses normally, so
+	// it never reaches this fallback and is not a crash risk.)
+	for _, bad := range []string{
+		"http://x/%zz",
+		"https://evil.test/login/%",
+		"http://10.0.0.5/path%GG/../%",
+	} {
+		got := r.URL(bad)
+		if !urlShape.MatchString(got) {
+			t.Fatalf("malformed URL %q not masked to a url- pseudonym: %q", bad, got)
+		}
+		// Same input -> same pseudonym (deterministic), and masking the output
+		// again is a no-op (idempotent), so Text never diverges on re-scrub.
+		if again := r.URL(bad); again != got {
+			t.Fatalf("malformed URL mask not deterministic: %q vs %q", got, again)
+		}
+		if remask := r.URL(got); remask != got {
+			t.Fatalf("url- pseudonym not idempotent under URL: %q -> %q", got, remask)
+		}
+	}
+
+	// Embedded in free text: Text dispatches the run to URL, which must mask it
+	// without recursing, leave the surrounding prose intact, and stay idempotent.
+	// The %ZZ escape is invalid, so net/url refuses a host and the fallback fires.
+	in := "payload fired at https://victim.test/q=%ZZ-OR-1=1 during the run"
+	out := r.Text(in)
+	if strings.Contains(out, "victim.test") {
+		t.Fatalf("Text leaked the malformed-URL host: %q", out)
+	}
+	if !urlShape.MatchString(strings.TrimSuffix(strings.TrimPrefix(out, "payload fired at "), " during the run")) {
+		t.Fatalf("Text did not mask the malformed URL to a url- pseudonym: %q", out)
+	}
+	if !strings.HasPrefix(out, "payload fired at ") || !strings.HasSuffix(out, " during the run") {
+		t.Fatalf("Text mangled the surrounding prose: %q", out)
+	}
+	if twice := r.Text(out); twice != out {
+		t.Fatalf("Text not idempotent on malformed-URL input: %q vs %q", out, twice)
 	}
 }
 
