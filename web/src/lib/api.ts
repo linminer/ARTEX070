@@ -25,6 +25,7 @@ import type {
   Audit,
   BatchCategoryItem,
   BatchControlItem,
+  BatchRetestResponse,
   ChatAttachment,
   ChatBridge,
   ChatBridgeIdentity,
@@ -85,6 +86,7 @@ import type {
   PromptVersion,
   RemediationItem,
   ReportingOverview,
+  ResolveRetestResponse,
   RetestFindingLink,
   RetestQueue,
   RetestsPage,
@@ -1045,6 +1047,11 @@ export const api = {
     post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
       notes,
     }),
+  // Paste-and-retest: resolve a pasted blob of finding references (read-only
+  // preview) and launch a proper per-finding retest for a confirmed id list.
+  resolveRetestRefs: (text: string) => post<ResolveRetestResponse>("/exploration/findings/retests/resolve", { text }),
+  batchStartRetests: (findingIds: number[], notes: string) =>
+    post<BatchRetestResponse>("/exploration/findings/retests/batch", { finding_ids: findingIds, notes }),
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
   // Operator-triggered backfill: derive source='inferred' attack-path links between

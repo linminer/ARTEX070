@@ -78,6 +78,13 @@ func parseFindingRef(s string) (id int64, ok bool) {
 	return n, true
 }
 
+// ParseFindingRef is the exported, DB-free parse of a human-supplied finding
+// reference (bare id or ARTEX-F-code). It lets callers extract many references from
+// a pasted blob without a database round-trip per token; verify existence in bulk
+// afterwards (e.g. ResolveFindingsForRetest) rather than one FindingIDByRef call
+// each.
+func ParseFindingRef(s string) (id int64, ok bool) { return parseFindingRef(s) }
+
 // FindingIDByRef resolves a finding reference (numeric id or ref_code) to the
 // findings-table id, verifying the finding actually exists. It returns (0, nil)
 // when the reference is unparseable or names no finding, so a caller can treat a

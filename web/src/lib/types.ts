@@ -957,6 +957,46 @@ export interface RetestsPage {
   metrics: RetestMetrics;
 }
 
+// RetestResolveItem is one matched finding in the paste-and-retest preview: the
+// finding's display fields plus its current retest state, so the UI can list and
+// pre-select the findings worth (re)launching.
+export interface RetestResolveItem {
+  id: number;
+  ref_code: string;
+  name: string;
+  vulnclass: string;
+  severity: Severity;
+  finding_status: FindingStatus;
+  retest_state: "none" | "active" | "retested";
+}
+
+// ResolveRetestResponse is the read-only preview for a pasted blob of finding
+// references: the resolved findings, plus references that named no finding or did
+// not parse (unmatched), and how many duplicate references collapsed into a match.
+export interface ResolveRetestResponse {
+  matched: RetestResolveItem[];
+  unmatched: string[];
+  duplicates: number;
+}
+
+// BatchRetestResult is one finding's outcome in a batch retest launch.
+export interface BatchRetestResult {
+  finding_id: number;
+  ref_code: string;
+  outcome: "started" | "already_active" | "not_found" | "error";
+  error?: string;
+}
+
+// BatchRetestResponse summarizes a batch retest launch (counts plus a per-finding
+// breakdown).
+export interface BatchRetestResponse {
+  results: BatchRetestResult[];
+  started: number;
+  already_active: number;
+  not_found: number;
+  failed: number;
+}
+
 export interface Conversation {
   id: number;
   running?: boolean; // live server state, returned with the conversation list

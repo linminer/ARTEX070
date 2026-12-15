@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -219,28 +220,8 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "finding not found")
 		return
 	}
-	a, err := pg.GetAgentByKey(db.FindingRetestAgentKey)
-	if err != nil {
-		writeErr(w, 500, err.Error())
-		return
-	}
-	if a == nil || !a.Enabled {
-		writeErr(w, 409, "the vulnerability retest agent does not exist or is not enabled; configure retester under Agent management")
-		return
-	}
-	for _, key := range []string{"get_finding_retest_context", "record_finding_retest_result"} {
-		t, err := pg.GetTool(key)
-		if err != nil {
-			writeErr(w, 500, err.Error())
-			return
-		}
-		if t == nil || !t.Enabled || !slices.Contains(t.Agents, a.Key) {
-			writeErr(w, 409, "enable and bind the tool for the retest agent: "+key)
-			return
-		}
-	}
-	if s.resolveChatAgent(&db.Conversation{AgentKey: a.Key}) == nil {
-		writeErr(w, 503, s.chatUnavailableReason())
+	if code, msg := s.retestLaunchPreflight(pg); code != 0 {
+		writeErr(w, code, msg)
 		return
 	}
 	if s.ctx.Err() != nil {
@@ -257,17 +238,235 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if created {
-		busyKey := s.convBusyKey(conv.ID)
-		s.chatMu.Lock()
-		s.chatBusy[busyKey] = true
-		s.chatMu.Unlock()
-		s.runRetestConversation(conv, retest.InitialMessage(), busyKey, f.Severity)
+		s.launchRetestRun(conv, retest, f.Severity)
 	}
 	code := http.StatusOK
 	if created {
 		code = http.StatusAccepted
 	}
 	writeJSON(w, code, map[string]any{"retest": retest, "created": created})
+}
+
+// retestLaunchPreflight verifies the retest agent is configured well enough to
+// launch a run: the agent exists and is enabled, both retest tools are enabled and
+// bound to it, and a chat agent resolves for it. It returns (0, "") when ready, or
+// an HTTP status + message so single and batch launches report the same failures.
+func (s *Server) retestLaunchPreflight(pg *db.DB) (int, string) {
+	a, err := pg.GetAgentByKey(db.FindingRetestAgentKey)
+	if err != nil {
+		return 500, err.Error()
+	}
+	if a == nil || !a.Enabled {
+		return 409, "the vulnerability retest agent does not exist or is not enabled; configure retester under Agent management"
+	}
+	for _, key := range []string{"get_finding_retest_context", "record_finding_retest_result"} {
+		t, err := pg.GetTool(key)
+		if err != nil {
+			return 500, err.Error()
+		}
+		if t == nil || !t.Enabled || !slices.Contains(t.Agents, a.Key) {
+			return 409, "enable and bind the tool for the retest agent: " + key
+		}
+	}
+	if s.resolveChatAgent(&db.Conversation{AgentKey: a.Key}) == nil {
+		return 503, s.chatUnavailableReason()
+	}
+	return 0, ""
+}
+
+// launchRetestRun dispatches the agent run for a freshly-created retest (caller has
+// confirmed created==true, so conv is non-nil). severity sets the queue priority.
+func (s *Server) launchRetestRun(conv *db.Conversation, retest *db.FindingRetest, severity string) {
+	busyKey := s.convBusyKey(conv.ID)
+	s.chatMu.Lock()
+	s.chatBusy[busyKey] = true
+	s.chatMu.Unlock()
+	s.runRetestConversation(conv, retest.InitialMessage(), busyKey, severity)
+}
+
+// Caps for the paste-and-retest flow: bound the work a single messy paste can
+// trigger (resolve scans text; batch launches agent runs).
+const (
+	maxRetestPasteBytes  = 100_000 // raw paste scanned for references
+	maxRetestPasteTokens = 1000    // distinct references extracted
+	maxBatchRetest       = 200     // findings launched in one batch
+)
+
+// findingRefToken matches either a ref code (ARTEX-F-123, case-insensitive) or a
+// bare run of digits, so a messy paste (email body, spreadsheet column) still
+// yields the finding references embedded in it. The ref-code alternative is tried
+// first so its numeric suffix is not also emitted as a separate bare-number token.
+var findingRefToken = regexp.MustCompile(`(?i)ARTEX-F-\d+|\d+`)
+
+// extractFindingRefs pulls candidate finding references out of arbitrary pasted
+// text, de-duplicated case-insensitively in first-seen order and capped. It is a
+// pure scan and does not check that any finding exists.
+func extractFindingRefs(text string) []string {
+	if len(text) > maxRetestPasteBytes {
+		text = text[:maxRetestPasteBytes]
+	}
+	raw := findingRefToken.FindAllString(text, -1)
+	seen := make(map[string]bool, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, tok := range raw {
+		key := strings.ToUpper(tok)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, tok)
+		if len(out) >= maxRetestPasteTokens {
+			break
+		}
+	}
+	return out
+}
+
+// resolveRetestRefs (read-only) extracts finding references from a pasted blob,
+// resolves the ones that name an existing finding, and returns them with their
+// current retest state for operator review before any run is launched. References
+// that parse but name no finding, and tokens that do not parse, come back under
+// unmatched so the operator can see what to fix.
+func (s *Server) resolveRetestRefs(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if !decodeConversationRequest(w, r, &req) {
+		return
+	}
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	seen := make(map[int64]bool)
+	rawByID := make(map[int64]string)
+	var ids []int64
+	unmatched := []string{}
+	duplicates := 0
+	for _, tok := range extractFindingRefs(req.Text) {
+		id, ok := db.ParseFindingRef(tok)
+		if !ok {
+			unmatched = append(unmatched, tok)
+			continue
+		}
+		if seen[id] {
+			duplicates++
+			continue
+		}
+		seen[id] = true
+		rawByID[id] = tok
+		ids = append(ids, id)
+	}
+	items, err := pg.ResolveFindingsForRetest(r.Context(), ids)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	found := make(map[int64]db.RetestResolveItem, len(items))
+	for _, it := range items {
+		found[it.ID] = it
+	}
+	matched := make([]db.RetestResolveItem, 0, len(items))
+	for _, id := range ids {
+		if it, ok := found[id]; ok {
+			matched = append(matched, it)
+		} else {
+			unmatched = append(unmatched, rawByID[id])
+		}
+	}
+	writeJSON(w, 200, map[string]any{"matched": matched, "unmatched": unmatched, "duplicates": duplicates})
+}
+
+// batchRetestResult is one finding's outcome in a batch launch.
+type batchRetestResult struct {
+	FindingID int64  `json:"finding_id"`
+	RefCode   string `json:"ref_code"`
+	Outcome   string `json:"outcome"` // started | already_active | not_found | error
+	Error     string `json:"error,omitempty"`
+}
+
+// batchStartRetests launches a proper per-finding retest for each confirmed finding
+// id — the same path as the single-finding endpoint and the Findings-page selection,
+// so linkage to the original finding is preserved and no new Task is minted. The
+// agent/tool/chat preflight runs once for the whole batch; each finding is then
+// deduplicated against any active retest (already_active) by CreateFindingRetest.
+func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		FindingIDs []int64 `json:"finding_ids"`
+		Notes      string  `json:"notes"`
+	}
+	if !decodeConversationRequest(w, r, &req) {
+		return
+	}
+	req.Notes = strings.TrimSpace(req.Notes)
+	if utf8.RuneCountInString(req.Notes) > 4000 {
+		writeErr(w, 400, "retest notes are limited to 4000 characters")
+		return
+	}
+	ids := normalizeFindingIDs(req.FindingIDs, maxBatchRetest)
+	if len(ids) == 0 {
+		writeErr(w, 400, "no finding ids")
+		return
+	}
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	if code, msg := s.retestLaunchPreflight(pg); code != 0 {
+		writeErr(w, code, msg)
+		return
+	}
+	if s.ctx.Err() != nil {
+		writeErr(w, 503, "server is shutting down")
+		return
+	}
+	results := make([]batchRetestResult, 0, len(ids))
+	started, alreadyActive, notFound, failed := 0, 0, 0, 0
+	for _, id := range ids {
+		res := batchRetestResult{FindingID: id, RefCode: fmt.Sprintf("ARTEX-F-%06d", id)}
+		f, err := pg.GetFinding(id)
+		if err != nil {
+			res.Outcome, res.Error = "error", err.Error()
+			failed++
+			results = append(results, res)
+			continue
+		}
+		if f == nil {
+			res.Outcome = "not_found"
+			notFound++
+			results = append(results, res)
+			continue
+		}
+		retest, conv, created, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
+		if errors.Is(err, sql.ErrNoRows) {
+			res.Outcome = "not_found"
+			notFound++
+			results = append(results, res)
+			continue
+		}
+		if err != nil {
+			res.Outcome, res.Error = "error", err.Error()
+			failed++
+			results = append(results, res)
+			continue
+		}
+		if created {
+			s.launchRetestRun(conv, retest, f.Severity)
+			res.Outcome = "started"
+			started++
+		} else {
+			res.Outcome = "already_active"
+			alreadyActive++
+		}
+		results = append(results, res)
+	}
+	writeJSON(w, 200, map[string]any{
+		"results":        results,
+		"started":        started,
+		"already_active": alreadyActive,
+		"not_found":      notFound,
+		"failed":         failed,
+	})
 }
 
 // Both tools derive the finding from server-owned conversation context. Tool

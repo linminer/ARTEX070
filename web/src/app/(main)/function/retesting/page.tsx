@@ -9,6 +9,8 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
+  ChevronDownIcon,
+  ClipboardPasteIcon,
   PauseIcon,
   PlayIcon,
   RotateCcwIcon,
@@ -24,14 +26,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { useQueryState } from "@/hooks/use-query-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
-import type { RetestListItem, RetestMetrics, RetestQueue } from "@/lib/types";
+import type { ResolveRetestResponse, RetestListItem, RetestMetrics, RetestQueue, RetestResolveItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Reuse the retest panel's wording so a verdict/status reads the same everywhere.
@@ -103,6 +109,216 @@ function replayBadge(r: RetestListItem) {
       <ZapIcon className="size-3" />
       {t("Replay")}
     </Badge>
+  );
+}
+
+// retestStateBadge labels a matched finding's current retest state in the paste
+// preview: "in progress" (can't relaunch) or "retested before"; none renders bare.
+function retestStateBadge(state: RetestResolveItem["retest_state"]) {
+  if (state === "active") {
+    return (
+      <Badge variant="outline" className="ml-auto shrink-0">
+        {t("In progress")}
+      </Badge>
+    );
+  }
+  if (state === "retested") {
+    return (
+      <Badge variant="secondary" className="ml-auto shrink-0">
+        {t("Retested before")}
+      </Badge>
+    );
+  }
+  return null;
+}
+
+// PasteRetestCard is the deterministic paste-and-retest entry point: the operator
+// pastes a (possibly messy) list of finding references, the server extracts and
+// resolves them, and after review the confirmed set is retested through the normal
+// per-finding path — preserving linkage, minting no new Tasks, sidestepping Chat.
+function PasteRetestCard({ onLaunched }: { onLaunched: () => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [text, setText] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+  const [resolving, setResolving] = React.useState(false);
+  const [launching, setLaunching] = React.useState(false);
+  const [preview, setPreview] = React.useState<ResolveRetestResponse | null>(null);
+  // Finding ids the operator has confirmed for launch (checkboxes in the preview).
+  const [checked, setChecked] = React.useState<Set<number>>(new Set());
+
+  // selectable = everything matched that is not already being retested; those are
+  // what "select all" and the default selection cover (active ones can't re-launch).
+  const selectableIds = React.useMemo(
+    () => (preview ? preview.matched.filter((m) => m.retest_state !== "active").map((m) => m.id) : []),
+    [preview],
+  );
+
+  const resolve = React.useCallback(async () => {
+    if (!text.trim() || resolving) return;
+    setResolving(true);
+    try {
+      const res = await api.resolveRetestRefs(text);
+      setPreview(res);
+      setChecked(new Set(res.matched.filter((m) => m.retest_state !== "active").map((m) => m.id)));
+      if (res.matched.length === 0) toast.info(t("No findings matched."));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setResolving(false);
+    }
+  }, [text, resolving]);
+
+  const toggle = React.useCallback((id: number, on: boolean) => {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const clearPreview = React.useCallback(() => {
+    setPreview(null);
+    setChecked(new Set());
+  }, []);
+
+  const launch = React.useCallback(async () => {
+    if (checked.size === 0 || launching) return;
+    setLaunching(true);
+    try {
+      const res = await api.batchStartRetests([...checked], notes);
+      if (res.started > 0) toast.success(t("Started {count} retests", { count: res.started }));
+      if (res.already_active > 0) toast.info(t("{count} already in progress", { count: res.already_active }));
+      const couldNot = res.not_found + res.failed;
+      if (couldNot > 0) toast.error(t("{count} could not start", { count: couldNot }));
+      setText("");
+      setNotes("");
+      clearPreview();
+      setOpen(false);
+      onLaunched();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLaunching(false);
+    }
+  }, [checked, notes, launching, clearPreview, onLaunched]);
+
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-md border">
+      <CollapsibleTrigger asChild>
+        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium text-sm">
+          <ClipboardPasteIcon className="size-4 text-muted-foreground" />
+          {t("Paste retest IDs")}
+          <ChevronDownIcon
+            className={cn("ml-auto size-4 text-muted-foreground transition-transform", open && "rotate-180")}
+          />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-3 border-t px-3 py-3">
+        <p className="text-muted-foreground text-xs">
+          {t(
+            "Paste a list of finding references (ARTEX-F-… codes or plain numbers). Surrounding text is fine — the IDs are picked out, resolved to findings, and retested exactly as if you had selected them on the Findings page.",
+          )}
+        </p>
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={4}
+          placeholder={t("e.g. ARTEX-F-000123, ARTEX-F-000145, 161")}
+          aria-label={t("Finding references to retest")}
+          className="font-mono text-xs"
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={() => void resolve()} disabled={resolving || !text.trim()}>
+            {resolving ? t("Resolving…") : t("Resolve")}
+          </Button>
+          {preview ? (
+            <Button size="sm" variant="ghost" onClick={clearPreview}>
+              {t("Clear")}
+            </Button>
+          ) : null}
+        </div>
+
+        {preview ? (
+          <div className="space-y-3">
+            {preview.matched.length > 0 ? (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground text-xs">
+                    {t("{count} matched", { count: preview.matched.length })}
+                  </span>
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      className="text-muted-foreground text-xs underline"
+                      onClick={() => setChecked(new Set(selectableIds))}
+                    >
+                      {t("Select all")}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-muted-foreground text-xs underline"
+                      onClick={() => setChecked(new Set())}
+                    >
+                      {t("Select none")}
+                    </button>
+                  </div>
+                </div>
+                <ul className="max-h-64 divide-y overflow-auto rounded-md border">
+                  {preview.matched.map((m) => {
+                    const active = m.retest_state === "active";
+                    return (
+                      <li key={m.id} className="flex items-center gap-2 px-2 py-1.5">
+                        <Checkbox
+                          checked={checked.has(m.id)}
+                          disabled={active}
+                          onCheckedChange={(c) => toggle(m.id, c === true)}
+                          aria-label={t("Retest {ref}", { ref: m.ref_code })}
+                        />
+                        <StatusBadge domain="severity" value={m.severity} dot />
+                        <span className="shrink-0 font-mono text-muted-foreground text-xs">{m.ref_code}</span>
+                        <span className="truncate text-sm">{m.name}</span>
+                        {retestStateBadge(m.retest_state)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm">{t("No findings matched.")}</p>
+            )}
+
+            {preview.unmatched.length > 0 ? (
+              <p className="text-muted-foreground text-xs">
+                {t("Couldn't match {count}:", { count: preview.unmatched.length })}{" "}
+                <span className="font-mono">{preview.unmatched.join(", ")}</span>
+              </p>
+            ) : null}
+            {preview.duplicates > 0 ? (
+              <p className="text-muted-foreground text-xs">
+                {t("{count} duplicate references ignored", { count: preview.duplicates })}
+              </p>
+            ) : null}
+
+            <div className="space-y-1">
+              <Label htmlFor="batch-retest-notes" className="text-muted-foreground text-xs">
+                {t("Notes for these retests (optional)")}
+              </Label>
+              <Input
+                id="batch-retest-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t("Applied to every retest launched")}
+              />
+            </div>
+
+            <Button size="sm" onClick={() => void launch()} disabled={launching || checked.size === 0}>
+              <RotateCcwIcon /> {launching ? t("Launching…") : t("Launch {count} retests", { count: checked.size })}
+            </Button>
+          </div>
+        ) : null}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -358,6 +574,8 @@ export default function RetestingPage() {
       <p className="text-muted-foreground text-sm">
         {t("Every retest across all tasks — follow verification in progress and jump to each finding or session.")}
       </p>
+
+      <PasteRetestCard onLaunched={() => setRefreshKey((k) => k + 1)} />
 
       <div className="flex flex-wrap items-center gap-2">
         {scopes.map((s) => (
