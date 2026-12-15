@@ -3144,5 +3144,6 @@
   "This finding is already fixed or resolved; not retested": "Bu bulgu zaten düzeltildi veya çözüldü; yeniden test edilmedi",
   "Token burn rate": "Token yakım hızı",
   "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "LLM token tüketimi — {all}/sn önbellek dahil, {window} sn'de {calls} çağrı",
-  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/sn önbellek dahil · {window} sn'de {calls} çağrı"
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/sn önbellek dahil · {window} sn'de {calls} çağrı",
+  "This finding has been retested {count} times in all": "Bu bulgu toplam {count} kez yeniden test edildi"
 }

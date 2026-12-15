@@ -836,6 +836,7 @@ export default function RetestingPage() {
                   onSort={onSort}
                 />
                 <SortableHead field="retest" label={t("Retest")} activeField={sort} direction={dir} onSort={onSort} />
+                <TableHead className="text-right">{t("Retests")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
                 <TableHead className="text-right">{t("Session")}</TableHead>
@@ -845,7 +846,7 @@ export default function RetestingPage() {
               {!loaded && !error
                 ? ["r1", "r2", "r3", "r4", "r5"].map((k) => (
                     <TableRow key={k}>
-                      <TableCell colSpan={7}>
+                      <TableCell colSpan={8}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
                     </TableRow>
@@ -888,6 +889,17 @@ export default function RetestingPage() {
                         {replayBadge(r)}
                       </div>
                     </TableCell>
+                    <TableCell className="text-right">
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          r.retest_count > 1 ? "font-medium text-foreground" : "text-muted-foreground",
+                        )}
+                        title={t("This finding has been retested {count} times in all", { count: r.retest_count })}
+                      >
+                        {r.retest_count}×
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <StatusBadge domain="finding" value={r.finding_status} dot />
                     </TableCell>
@@ -924,7 +936,7 @@ export default function RetestingPage() {
               })}
               {loaded && items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={8}>
                     <Empty>
                       <EmptyHeader>
                         <EmptyTitle>{t("No retests yet")}</EmptyTitle>

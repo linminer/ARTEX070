@@ -3144,5 +3144,6 @@
   "This finding is already fixed or resolved; not retested": "Phát hiện này đã được sửa hoặc đã giải quyết; không kiểm tra lại",
   "Token burn rate": "Tốc độ đốt token",
   "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "Mức tiêu thụ token LLM — {all}/giây gồm cache, {calls} lệnh gọi trong {window}s",
-  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/giây gồm cache · {calls} lệnh gọi / {window}s"
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/giây gồm cache · {calls} lệnh gọi / {window}s",
+  "This finding has been retested {count} times in all": "Phát hiện này đã được kiểm thử lại tổng cộng {count} lần"
 }

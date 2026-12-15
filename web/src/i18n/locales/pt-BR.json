@@ -3144,5 +3144,6 @@
   "This finding is already fixed or resolved; not retested": "Esta descoberta já está corrigida ou resolvida; não foi testada novamente",
   "Token burn rate": "Taxa de consumo de tokens",
   "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "Consumo de tokens LLM — {all}/s incl. cache, {calls} chamadas em {window}s",
-  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/s incl. cache · {calls} chamadas / {window}s"
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/s incl. cache · {calls} chamadas / {window}s",
+  "This finding has been retested {count} times in all": "Esta constatação foi retestada {count} vezes no total"
 }
