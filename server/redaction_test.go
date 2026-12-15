@@ -3,6 +3,7 @@ package server
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Autumn-27/artex/db"
 )
@@ -177,5 +178,74 @@ func TestRedactWorklistAndGroupsAndTree(t *testing.T) {
 	// Opaque keys and the company label (not a network identifier) are preserved.
 	if tree.Nodes[0].Key != "a:1" || tree.Nodes[1].Label != "Acme Corp" {
 		t.Errorf("tree structure/company label altered: %+v", tree.Nodes)
+	}
+}
+
+// A retest's agent session text — its summary, evidence, operator notes and any
+// error line — can name the target, exactly like a finding's own fields. In
+// redacted mode those rows must be masked too; before this, the per-finding
+// retest panel served them raw while the finding's Digest was redacted.
+func TestRedactRetestMasksSessionText(t *testing.T) {
+	s := &Server{}
+	finished := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	orig := &db.FindingRetest{
+		ID:         7,
+		FindingID:  42,
+		Status:     "completed",
+		Verdict:    "reproduced",
+		Kind:       "agentic",
+		Notes:      "re-check api.example.com after the patch",
+		Summary:    "Still reproducible at https://api.example.com/login from 10.0.0.5.",
+		Evidence:   "payload reached admin@example.org via waf.example.com",
+		Error:      "dial tcp 203.0.113.7:443: timeout",
+		FinishedAt: &finished,
+	}
+	got := s.redactRetest(orig)
+
+	for name, val := range map[string]string{
+		"Summary": got.Summary, "Evidence": got.Evidence, "Notes": got.Notes, "Error": got.Error,
+	} {
+		for _, leak := range []string{"example.com", "example.org", "10.0.0.5", "203.0.113.7", "admin@"} {
+			if strings.Contains(val, leak) {
+				t.Errorf("%s leaked %q: %q", name, leak, val)
+			}
+		}
+	}
+	// Taxonomy / disposition fields are untouched.
+	if got.Verdict != "reproduced" || got.Status != "completed" || got.Kind != "agentic" {
+		t.Errorf("disposition changed: %+v", got)
+	}
+	// View transform, never a mutation: the original row is untouched.
+	if orig.Summary != "Still reproducible at https://api.example.com/login from 10.0.0.5." {
+		t.Errorf("original summary mutated: %q", orig.Summary)
+	}
+}
+
+// The global Retesting list and the paste-and-retest preview both carry the
+// finding's Name, which can name the target; both are masked in redacted mode.
+func TestRedactRetestListAndResolveMaskFindingName(t *testing.T) {
+	s := &Server{}
+
+	list := []retestListDTO{
+		{RetestListItem: db.RetestListItem{FindingID: 1, FindingName: "SQLi on api.example.com", VulnClass: "SQL Injection", Severity: "high"}, RefCode: "ARTEX-F-000001"},
+	}
+	s.redactRetestList(list)
+	if strings.Contains(list[0].FindingName, "example.com") {
+		t.Errorf("list row leaked finding name: %q", list[0].FindingName)
+	}
+	// Taxonomy and the opaque ref code are preserved.
+	if list[0].VulnClass != "SQL Injection" || list[0].RefCode != "ARTEX-F-000001" {
+		t.Errorf("list taxonomy/ref altered: %+v", list[0])
+	}
+
+	items := []db.RetestResolveItem{
+		{ID: 1, RefCode: "ARTEX-F-000001", Name: "RCE on build.example.com", VulnClass: "RCE"},
+	}
+	s.redactResolveItems(items)
+	if strings.Contains(items[0].Name, "example.com") {
+		t.Errorf("resolve item leaked finding name: %q", items[0].Name)
+	}
+	if items[0].VulnClass != "RCE" || items[0].RefCode != "ARTEX-F-000001" {
+		t.Errorf("resolve taxonomy/ref altered: %+v", items[0])
 	}
 }

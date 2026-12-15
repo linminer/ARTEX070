@@ -8,6 +8,7 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ### Fixed
 
+- **Redacted mode now masks retest session text.** In demo-safety redacted mode the finding's own Digest was redacted, but a retest's agent-session fields — the summary, evidence, operator notes and any error line shown in the per-finding retest panel — were served raw, leaking the target's hostnames, IPs, URLs, domains and emails. The retest list endpoints now run those fields through the same Redactor the findings endpoints use. The global Retesting list and the paste-and-retest preview also stop leaking the finding's name (the ref code, vuln class, severity and status stay intact so the views remain legible).
 - **Retests skip findings that are already fixed or resolved.** A finding reaches the retest goal once it is fixed/resolved, so re-running a retest on it only burns an agent run — yet teams pasting ID lists (or re-selecting in bulk) kept re-testing remediated findings, which then churned back as `inconclusive`. `CreateFindingRetest` now refuses a remediated finding at the single chokepoint every launch path shares, so nothing retests one regardless of entry point (single, bulk, or paste). The paste preview leaves remediated matches unchecked and labels them with their status; the single, bulk, and batch launches report the skip (`N skipped — already fixed or resolved`) instead of silently creating a run.
 
 ### Added
