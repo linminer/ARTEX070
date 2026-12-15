@@ -6,9 +6,21 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-15 — Panic-safe handlers, CI quality gates, and release/eval tooling
+
+### Added
+
+- **Release runbook and a cut-release helper.** `docs/RELEASING.md` documents the tag-driven release process — the annotated tag as the version source of truth, the CHANGELOG-heading `— summary` title convention, and the cut → PR → tag-the-merge-commit flow — and `scripts/cut-release.sh` performs the changelog rewrite for a cut (moves the Unreleased body into a dated, summarized section and prints the follow-up tag/PR commands) without committing, tagging, or pushing (#91).
+- **Offline eval harness for retest verdicts.** A dry, provider-agnostic harness scores the retester's fixed / reproduced / inconclusive verdicts against labeled fixtures — per-class precision/recall/F1 plus a confusion matrix — so changes to the verdict policy can be measured instead of argued. It touches no production path (#92).
+
 ### Changed
 
 - **CI is a trustworthy merge gate again.** The frontend lint step ran `biome ci .`, which can never pass while the web tree carries ~855 pre-existing diagnostics, so the check was merged through red and real regressions (a failing test, a type error) looked identical to the standing noise. Biome now runs through `scripts/biome-ratchet.sh`, which lints the merge base and the change and fails only on diagnostics the change *adds* per (file, rule) — the existing debt is never reported and is never auto-fixed. Lint/format is also split from the type check and tests (`web-lint`/`web-test`, and a `go-fmt` job separate from `go`) so a style nit can no longer stop the tests from running and mask a failure. A new `changelog` job fails a PR unless it adds a bullet under `## [Unreleased]` or carries the `skip-changelog` label. *(Branch protection should require the renamed/added checks: `web-lint`, `web-test`, `go-fmt`, `changelog`.)*
+
+### Fixed
+
+- **A panicking HTTP handler no longer risks the whole process.** Recovery middleware installed as the outermost layer turns a handler panic into a logged 500 in the app's JSON error shape, without leaking the panic value or stack; once a response has started (streaming/SSE) it aborts the connection cleanly instead of corrupting the stream (#90).
+- **A remediated finding is never inflated by a stale chain, even as a worklist target.** `ChainRiskFor` already dropped findings marked fixed / resolved / false_positive / duplicate when they appear as downstream nodes; it now also returns a finding's own severity with no downstream set when that finding is itself the target, matching the attack-path exclusion (#89).
 
 ## [0.13.2] - 2026-12-15 — Smarter retest verdicts, remediated findings out of attack paths & labeled releases
 
