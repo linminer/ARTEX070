@@ -3052,6 +3052,8 @@
   "Remote code execution": "远程代码执行",
   "Pivot": "跳板",
   "Working credentials": "有效凭据",
+  "Exposed secret": "密钥泄露",
+  "Exposed data": "数据泄露",
   "Data exfiltration": "数据外泄",
   "Misconfiguration": "配置错误",
   "Attack path": "攻击路径",
