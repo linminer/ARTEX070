@@ -220,6 +220,12 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "finding not found")
 		return
 	}
+	// A finding that is already fixed or resolved has reached the goal of retesting;
+	// re-running one only burns an agent run. Report it as a no-op, not an error.
+	if f.Status == db.FindingFixed || f.Status == db.FindingResolved {
+		writeJSON(w, 200, map[string]any{"retest": nil, "created": false, "skipped": "remediated"})
+		return
+	}
 	if code, msg := s.retestLaunchPreflight(pg); code != 0 {
 		writeErr(w, code, msg)
 		return
@@ -231,6 +237,10 @@ func (s *Server) startFindingRetest(w http.ResponseWriter, r *http.Request) {
 	retest, conv, created, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeErr(w, 404, "finding not found")
+		return
+	}
+	if errors.Is(err, db.ErrFindingRemediated) {
+		writeJSON(w, 200, map[string]any{"retest": nil, "created": false, "skipped": "remediated"})
 		return
 	}
 	if err != nil {
@@ -381,7 +391,7 @@ func (s *Server) resolveRetestRefs(w http.ResponseWriter, r *http.Request) {
 type batchRetestResult struct {
 	FindingID int64  `json:"finding_id"`
 	RefCode   string `json:"ref_code"`
-	Outcome   string `json:"outcome"` // started | already_active | not_found | error
+	Outcome   string `json:"outcome"` // started | already_active | skipped_remediated | not_found | error
 	Error     string `json:"error,omitempty"`
 }
 
@@ -421,7 +431,7 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	results := make([]batchRetestResult, 0, len(ids))
-	started, alreadyActive, notFound, failed := 0, 0, 0, 0
+	started, alreadyActive, notFound, failed, skipped := 0, 0, 0, 0, 0
 	for _, id := range ids {
 		res := batchRetestResult{FindingID: id, RefCode: fmt.Sprintf("ARTEX-F-%06d", id)}
 		f, err := pg.GetFinding(id)
@@ -437,10 +447,24 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 			results = append(results, res)
 			continue
 		}
+		// A fixed/resolved finding has already reached the retest goal; skip it
+		// rather than burn an agent run re-verifying a remediated issue.
+		if f.Status == db.FindingFixed || f.Status == db.FindingResolved {
+			res.Outcome = "skipped_remediated"
+			skipped++
+			results = append(results, res)
+			continue
+		}
 		retest, conv, created, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
 		if errors.Is(err, sql.ErrNoRows) {
 			res.Outcome = "not_found"
 			notFound++
+			results = append(results, res)
+			continue
+		}
+		if errors.Is(err, db.ErrFindingRemediated) {
+			res.Outcome = "skipped_remediated"
+			skipped++
 			results = append(results, res)
 			continue
 		}
@@ -466,6 +490,7 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 		"already_active": alreadyActive,
 		"not_found":      notFound,
 		"failed":         failed,
+		"skipped":        skipped,
 	})
 }
 

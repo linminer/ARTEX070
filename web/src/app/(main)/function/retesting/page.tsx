@@ -106,6 +106,13 @@ function isExportable(r: RetestListItem) {
   return r.status === "completed";
 }
 
+// isFindingRemediated is true once a finding has reached the retest goal (fixed or
+// resolved). Such findings are never retested, so the paste preview leaves them
+// unchecked and the backend skips them.
+function isFindingRemediated(status: string) {
+  return status === "fixed" || status === "resolved";
+}
+
 // selectableOn decides which rows carry a selection checkbox for the active tab:
 // on the Completed tab selection drives Export (every completed row), elsewhere it
 // drives re-run (only findings that can still be retested).
@@ -167,10 +174,16 @@ function PasteRetestCard({ onLaunched }: { onLaunched: () => void }) {
   // Finding ids the operator has confirmed for launch (checkboxes in the preview).
   const [checked, setChecked] = React.useState<Set<number>>(new Set());
 
-  // selectable = everything matched that is not already being retested; those are
-  // what "select all" and the default selection cover (active ones can't re-launch).
+  // selectable = everything matched that is not already being retested and has not
+  // already reached the retest goal (fixed/resolved); those are what "select all" and
+  // the default selection cover. Active ones can't re-launch; remediated ones are skipped.
   const selectableIds = React.useMemo(
-    () => (preview ? preview.matched.filter((m) => m.retest_state !== "active").map((m) => m.id) : []),
+    () =>
+      preview
+        ? preview.matched
+            .filter((m) => m.retest_state !== "active" && !isFindingRemediated(m.finding_status))
+            .map((m) => m.id)
+        : [],
     [preview],
   );
 
@@ -180,7 +193,13 @@ function PasteRetestCard({ onLaunched }: { onLaunched: () => void }) {
     try {
       const res = await api.resolveRetestRefs(text);
       setPreview(res);
-      setChecked(new Set(res.matched.filter((m) => m.retest_state !== "active").map((m) => m.id)));
+      setChecked(
+        new Set(
+          res.matched
+            .filter((m) => m.retest_state !== "active" && !isFindingRemediated(m.finding_status))
+            .map((m) => m.id),
+        ),
+      );
       if (res.matched.length === 0) toast.info(t("No findings matched."));
     } catch (e) {
       toast.error((e as Error).message);
@@ -210,6 +229,7 @@ function PasteRetestCard({ onLaunched }: { onLaunched: () => void }) {
       const res = await api.batchStartRetests([...checked], notes);
       if (res.started > 0) toast.success(t("Started {count} retests", { count: res.started }));
       if (res.already_active > 0) toast.info(t("{count} already in progress", { count: res.already_active }));
+      if (res.skipped > 0) toast.info(t("{count} skipped — already fixed or resolved", { count: res.skipped }));
       const couldNot = res.not_found + res.failed;
       if (couldNot > 0) toast.error(t("{count} could not start", { count: couldNot }));
       setText("");
@@ -288,18 +308,23 @@ function PasteRetestCard({ onLaunched }: { onLaunched: () => void }) {
                 <ul className="max-h-64 divide-y overflow-auto rounded-md border">
                   {preview.matched.map((m) => {
                     const active = m.retest_state === "active";
+                    const remediated = isFindingRemediated(m.finding_status);
                     return (
                       <li key={m.id} className="flex items-center gap-2 px-2 py-1.5">
                         <Checkbox
                           checked={checked.has(m.id)}
-                          disabled={active}
+                          disabled={active || remediated}
                           onCheckedChange={(c) => toggle(m.id, c === true)}
                           aria-label={t("Retest {ref}", { ref: m.ref_code })}
                         />
                         <StatusBadge domain="severity" value={m.severity} dot />
                         <span className="shrink-0 font-mono text-muted-foreground text-xs">{m.ref_code}</span>
                         <span className="truncate text-sm">{m.name}</span>
-                        {retestStateBadge(m.retest_state)}
+                        {remediated ? (
+                          <StatusBadge domain="finding" value={m.finding_status} dot className="ml-auto shrink-0" />
+                        ) : (
+                          retestStateBadge(m.retest_state)
+                        )}
                       </li>
                     );
                   })}
@@ -550,17 +575,20 @@ export default function RetestingPage() {
       await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
       let started = 0;
       let failed = 0;
+      let skipped = 0;
       for (const res of results) {
         if (res.status === "rejected") {
           failed++;
           continue;
         }
         if (res.value.created) started++;
+        else if (res.value.skipped === "remediated") skipped++;
       }
       setSelected(new Set());
       setRefreshKey((k) => k + 1);
       if (started > 0) toast.success(t("Started retest for {count} findings", { count: started }));
-      else if (failed === 0) toast.info(t("No new retests to start"));
+      else if (failed === 0 && skipped === 0) toast.info(t("No new retests to start"));
+      if (skipped > 0) toast.info(t("{count} skipped — already fixed or resolved", { count: skipped }));
       if (failed > 0) toast.error(t("{count} retests failed to start", { count: failed }));
     } finally {
       setBulkBusy(false);
@@ -808,6 +836,7 @@ export default function RetestingPage() {
                   onSort={onSort}
                 />
                 <SortableHead field="retest" label={t("Retest")} activeField={sort} direction={dir} onSort={onSort} />
+                <TableHead>{t("Status")}</TableHead>
                 <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
                 <TableHead className="text-right">{t("Session")}</TableHead>
               </TableRow>
@@ -816,7 +845,7 @@ export default function RetestingPage() {
               {!loaded && !error
                 ? ["r1", "r2", "r3", "r4", "r5"].map((k) => (
                     <TableRow key={k}>
-                      <TableCell colSpan={6}>
+                      <TableCell colSpan={7}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
                     </TableRow>
@@ -859,6 +888,9 @@ export default function RetestingPage() {
                         {replayBadge(r)}
                       </div>
                     </TableCell>
+                    <TableCell>
+                      <StatusBadge domain="finding" value={r.finding_status} dot />
+                    </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                       {new Date(r.created_at).toLocaleString(intlLocale)}
                     </TableCell>
@@ -892,7 +924,7 @@ export default function RetestingPage() {
               })}
               {loaded && items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6}>
+                  <TableCell colSpan={7}>
                     <Empty>
                       <EmptyHeader>
                         <EmptyTitle>{t("No retests yet")}</EmptyTitle>

@@ -1044,9 +1044,10 @@ export const api = {
   cancelPendingRetests: () =>
     post<{ cancelled: number; queue: RetestQueue }>("/exploration/retests/cancel-pending", {}),
   startFindingRetest: (id: string, notes: string) =>
-    post<{ retest: FindingRetest; created: boolean }>(`/exploration/findings/${encodeURIComponent(id)}/retests`, {
-      notes,
-    }),
+    post<{ retest: FindingRetest | null; created: boolean; skipped?: "remediated" }>(
+      `/exploration/findings/${encodeURIComponent(id)}/retests`,
+      { notes },
+    ),
   // Paste-and-retest: resolve a pasted blob of finding references (read-only
   // preview) and launch a proper per-finding retest for a confirmed id list.
   resolveRetestRefs: (text: string) => post<ResolveRetestResponse>("/exploration/findings/retests/resolve", { text }),

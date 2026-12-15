@@ -983,18 +983,19 @@ export interface ResolveRetestResponse {
 export interface BatchRetestResult {
   finding_id: number;
   ref_code: string;
-  outcome: "started" | "already_active" | "not_found" | "error";
+  outcome: "started" | "already_active" | "skipped_remediated" | "not_found" | "error";
   error?: string;
 }
 
 // BatchRetestResponse summarizes a batch retest launch (counts plus a per-finding
-// breakdown).
+// breakdown). skipped counts findings already fixed/resolved, which are never retested.
 export interface BatchRetestResponse {
   results: BatchRetestResult[];
   started: number;
   already_active: number;
   not_found: number;
   failed: number;
+  skipped: number;
 }
 
 export interface Conversation {

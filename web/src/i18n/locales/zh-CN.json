@@ -3139,5 +3139,7 @@
   "Export selected": "导出所选",
   "Export the selected findings": "导出所选发现",
   "Markdown summary (.md)": "Markdown 摘要 (.md)",
-  "Markdown per finding (.zip)": "每个发现一个 Markdown (.zip)"
+  "Markdown per finding (.zip)": "每个发现一个 Markdown (.zip)",
+  "{count} skipped — already fixed or resolved": "已跳过 {count} 个 — 已修复或已解决",
+  "This finding is already fixed or resolved; not retested": "该发现已修复或已解决；未重新测试"
 }

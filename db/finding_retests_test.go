@@ -275,3 +275,27 @@ func TestCreateFindingRetestNeverGatesOnTargetApproval(t *testing.T) {
 		t.Fatal("retest conversation inherited the task target gate; retests must never gate")
 	}
 }
+
+// A finding that is already fixed or resolved has reached the retest goal, so
+// CreateFindingRetest must refuse to launch a new retest for it (and create nothing).
+func TestCreateFindingRetestSkipsRemediatedFindings(t *testing.T) {
+	for _, status := range []string{FindingFixed, FindingResolved} {
+		t.Run(status, func(t *testing.T) {
+			d, fid := retestDB(t)
+			if _, err := d.SetFindingStatus(fid, status); err != nil {
+				t.Fatalf("set status %s: %v", status, err)
+			}
+			r, conv, created, err := d.CreateFindingRetest(t.Context(), fid, "")
+			if !errors.Is(err, ErrFindingRemediated) {
+				t.Fatalf("want ErrFindingRemediated, got err=%v created=%v", err, created)
+			}
+			if created || r != nil || conv != nil {
+				t.Fatalf("remediated finding produced a retest: created=%v r=%v conv=%v", created, r, conv)
+			}
+			var n int
+			if err := d.QueryRow(`SELECT count(*) FROM finding_retests WHERE finding_id=$1`, fid).Scan(&n); err != nil || n != 0 {
+				t.Fatalf("expected no retest rows, got %d (err=%v)", n, err)
+			}
+		})
+	}
+}

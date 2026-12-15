@@ -3139,5 +3139,7 @@
   "Export selected": "Exportar selecionados",
   "Export the selected findings": "Exportar as descobertas selecionadas",
   "Markdown summary (.md)": "Resumo Markdown (.md)",
-  "Markdown per finding (.zip)": "Markdown por descoberta (.zip)"
+  "Markdown per finding (.zip)": "Markdown por descoberta (.zip)",
+  "{count} skipped — already fixed or resolved": "{count} ignoradas — já corrigidas ou resolvidas",
+  "This finding is already fixed or resolved; not retested": "Esta descoberta já está corrigida ou resolvida; não foi testada novamente"
 }

@@ -41,7 +41,12 @@ export function FindingRetestDialog({ findingId, findingName, onClose, onStarted
     setSubmitting(true);
     try {
       const result = await api.startFindingRetest(findingId, notes.trim());
-      onStarted?.(result.retest);
+      if (result.skipped === "remediated") {
+        onClose();
+        toast.info(t("This finding is already fixed or resolved; not retested"));
+        return;
+      }
+      if (result.retest) onStarted?.(result.retest);
       onClose();
       toast.success(
         result.created
