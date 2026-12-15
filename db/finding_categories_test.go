@@ -34,6 +34,18 @@ func TestFindingCategoriesFor(t *testing.T) {
 		{"Security misconfiguration", "verbose error disclosure", []string{"misconfiguration"}},
 		{"CORS misconfiguration", "", []string{"misconfiguration"}},
 		{"Insecure default configuration", "", []string{"misconfiguration"}},
+		// secret_exposure: the GitHub/OSINT exposure vulnclasses (hyphenated) that
+		// previously matched nothing, plus the type's natural-language forms.
+		{"exposed-credentials", "Public GitHub repo commits a live AWS access key", []string{"secret_exposure"}},
+		{"exposed-credential", "", []string{"secret_exposure"}},
+		{"Hardcoded secret", "source-disclosed HMAC key accepted", []string{"secret_exposure"}},
+		{"Sensitive Credential/Secret Exposure", "", []string{"secret_exposure"}},
+		// Co-badges with working_credentials when a finding is both an exposed secret
+		// and a confirmed-working one; taxonomy order puts working_credentials first.
+		{"Hardcoded secret / default credential accepted", "", []string{"working_credentials", "secret_exposure"}},
+		// The spaced form stays working_credentials only: the hyphenated vulnclass is
+		// what secret_exposure owns, so the two filters never silently double-count.
+		{"exposed credential", "admin:admin", []string{"working_credentials"}},
 		{"SQL Injection", "union-based", nil}, // not in the taxonomy
 		{"", "", nil},
 	}

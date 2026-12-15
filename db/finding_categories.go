@@ -55,6 +55,29 @@ var FindingCategoryList = []FindingCategory{
 		},
 	},
 	{
+		// A secret/credential/key visible where it should not be — GitHub/OSINT
+		// scanning of public source is the common source, but this is a type badge
+		// (like rce/pivot), not a provenance tag, so it fires wherever the signal
+		// appears (in-app source-disclosed keys included). Kept distinct from
+		// working_credentials, which is about a credential that *works*; the two
+		// co-badge when a finding is both. Tokens stay specific to the exposure
+		// channel: the GitHub findings carry the hyphenated vulnclass
+		// "exposed-credentials" (and names like "exposed secret", "source-disclosed
+		// <X> key"), which the spaced working_credentials tokens miss, so these
+		// findings currently match no category at all.
+		Key:   "secret_exposure",
+		Label: "Exposed secret",
+		Tokens: []string{
+			"exposed-credential", "exposed secret", "exposed secrets",
+			"leaked secret", "leaked secrets", "hardcoded secret",
+			"secret disclosure", "credential disclosure",
+			"secret exposure", "credential exposure",
+			"exposed api key", "leaked api key", "hardcoded api key",
+			"exposed access key", "leaked access key",
+			"source-disclosed",
+		},
+	},
+	{
 		// Reuses exfiltrationTokens so this category and IsExfiltrationFinding (the
 		// original exfiltration badge) recognise exactly the same findings.
 		Key:    "exfiltration",

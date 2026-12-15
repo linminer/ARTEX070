@@ -3052,6 +3052,7 @@
   "Remote code execution": "Execução remota de código",
   "Pivot": "Pivô",
   "Working credentials": "Credenciais válidas",
+  "Exposed secret": "Segredo exposto",
   "Data exfiltration": "Exfiltração de dados",
   "Misconfiguration": "Configuração incorreta",
   "Attack path": "Caminho de ataque",

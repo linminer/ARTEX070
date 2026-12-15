@@ -3052,6 +3052,7 @@
   "Remote code execution": "Uzaktan kod yürütme",
   "Pivot": "Pivot",
   "Working credentials": "Geçerli kimlik bilgileri",
+  "Exposed secret": "Açığa çıkan sır",
   "Data exfiltration": "Veri sızdırma",
   "Misconfiguration": "Hatalı yapılandırma",
   "Attack path": "Saldırı yolu",
