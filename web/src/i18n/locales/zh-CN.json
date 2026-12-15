@@ -3141,5 +3141,8 @@
   "Markdown summary (.md)": "Markdown 摘要 (.md)",
   "Markdown per finding (.zip)": "每个发现一个 Markdown (.zip)",
   "{count} skipped — already fixed or resolved": "已跳过 {count} 个 — 已修复或已解决",
-  "This finding is already fixed or resolved; not retested": "该发现已修复或已解决；未重新测试"
+  "This finding is already fixed or resolved; not retested": "该发现已修复或已解决；未重新测试",
+  "Token burn rate": "令牌消耗速率",
+  "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "LLM 令牌消耗 — {all}/秒（含缓存），{window} 秒内 {calls} 次调用",
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/秒（含缓存）· {window} 秒内 {calls} 次调用"
 }

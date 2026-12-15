@@ -3141,5 +3141,8 @@
   "Markdown summary (.md)": "Tóm tắt Markdown (.md)",
   "Markdown per finding (.zip)": "Markdown theo từng phát hiện (.zip)",
   "{count} skipped — already fixed or resolved": "{count} đã bỏ qua — đã sửa hoặc đã giải quyết",
-  "This finding is already fixed or resolved; not retested": "Phát hiện này đã được sửa hoặc đã giải quyết; không kiểm tra lại"
+  "This finding is already fixed or resolved; not retested": "Phát hiện này đã được sửa hoặc đã giải quyết; không kiểm tra lại",
+  "Token burn rate": "Tốc độ đốt token",
+  "LLM token burn — {all}/s incl. cache, {calls} calls in {window}s": "Mức tiêu thụ token LLM — {all}/giây gồm cache, {calls} lệnh gọi trong {window}s",
+  "{all}/s incl. cache · {calls} calls / {window}s": "{all}/giây gồm cache · {calls} lệnh gọi / {window}s"
 }

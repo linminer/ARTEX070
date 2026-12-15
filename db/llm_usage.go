@@ -352,3 +352,78 @@ func applyCostEur(d *DB, out []ProfileUsage) error {
 	}
 	return nil
 }
+
+// TokenRateBucket is one time bucket of the burn-rate series: the average
+// tokens/second (input+output) over that bucket.
+type TokenRateBucket struct {
+	T          time.Time `json:"t"`
+	TokensPerS float64   `json:"tokens_per_s"`
+}
+
+// TokenRate is the live LLM token burn rate: the trailing tokens/second over a
+// short window, plus a bucketed series for a sparkline. Computed from llm_usage,
+// which stamps each completion call's token counts at completion time (so the rate
+// is "tokens that finished landing in the last N seconds", a good proxy for burn).
+type TokenRate struct {
+	WindowSec     int               `json:"window_s"`
+	BucketSec     int               `json:"bucket_s"`
+	TokensPerS    float64           `json:"tokens_per_s"`     // input+output
+	TokensPerSAll float64           `json:"tokens_per_s_all"` // incl cache read/write
+	Calls         int               `json:"calls"`
+	Series        []TokenRateBucket `json:"series"`
+}
+
+// UsageRate reports the live token burn rate. windowSec is the trailing window for
+// the headline rate; the sparkline covers `buckets` intervals of `bucketSec` seconds,
+// densely filled (idle buckets are zero) so the series is a fixed-width sparkline.
+func (d *DB) UsageRate(windowSec, bucketSec, buckets int) (TokenRate, error) {
+	if windowSec <= 0 {
+		windowSec = 60
+	}
+	if bucketSec <= 0 {
+		bucketSec = 30
+	}
+	if buckets <= 0 {
+		buckets = 20
+	}
+	out := TokenRate{WindowSec: windowSec, BucketSec: bucketSec}
+	var io, all int64
+	if err := d.QueryRow(`SELECT COALESCE(SUM(input_tokens+output_tokens),0),
+	       COALESCE(SUM(input_tokens+output_tokens+cache_read+cache_write),0),
+	       COUNT(*)
+	FROM llm_usage WHERE ts >= now() - ($1 * interval '1 second')`, windowSec).Scan(&io, &all, &out.Calls); err != nil {
+		return out, err
+	}
+	out.TokensPerS = float64(io) / float64(windowSec)
+	out.TokensPerSAll = float64(all) / float64(windowSec)
+
+	spanSec := bucketSec * buckets
+	type rawBucket struct {
+		T   time.Time
+		Tok int64
+	}
+	rows, err := queryList(d, func(rs *sql.Rows) (rawBucket, error) {
+		var x rawBucket
+		return x, rs.Scan(&x.T, &x.Tok)
+	}, `SELECT to_timestamp(floor(extract(epoch FROM ts) / $1) * $1) AS bucket,
+	       COALESCE(SUM(input_tokens+output_tokens),0)
+	FROM llm_usage WHERE ts >= now() - ($2 * interval '1 second')
+	GROUP BY bucket ORDER BY bucket`, bucketSec, spanSec)
+	if err != nil {
+		return out, err
+	}
+	byBucket := make(map[int64]int64, len(rows))
+	for _, b := range rows {
+		byBucket[b.T.Unix()] = b.Tok
+	}
+	nowBucket := (time.Now().Unix() / int64(bucketSec)) * int64(bucketSec)
+	out.Series = make([]TokenRateBucket, 0, buckets)
+	for i := buckets - 1; i >= 0; i-- {
+		bt := nowBucket - int64(i)*int64(bucketSec)
+		out.Series = append(out.Series, TokenRateBucket{
+			T:          time.Unix(bt, 0).UTC(),
+			TokensPerS: float64(byBucket[bt]) / float64(bucketSec),
+		})
+	}
+	return out, nil
+}

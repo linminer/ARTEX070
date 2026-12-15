@@ -118,6 +118,30 @@ func (s *Server) pgUsageStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"by_profile": byProfile, "daily": daily})
 }
 
+// tokenRate serves the live LLM token burn rate (tokens/second over a trailing
+// window) plus a short bucketed series for a sparkline. Polled by the header badge
+// and the dashboard card. The window is clamped to a sane range.
+func (s *Server) tokenRate(w http.ResponseWriter, r *http.Request) {
+	pg := s.m.PG()
+	if pg == nil {
+		writeJSON(w, 200, db.TokenRate{WindowSec: 60, BucketSec: 30, Series: []db.TokenRateBucket{}})
+		return
+	}
+	window := atoiDefault(r.URL.Query().Get("window"), 60)
+	if window < 10 {
+		window = 10
+	}
+	if window > 3600 {
+		window = 3600
+	}
+	rate, err := pg.UsageRate(window, 30, 20)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, rate)
+}
+
 // pgLLMTasks returns distinct recorded tasks with counts, for the page's task
 // picker (pick a task → filter the list, then delete its conversations).
 func (s *Server) pgLLMTasks(w http.ResponseWriter, r *http.Request) {
