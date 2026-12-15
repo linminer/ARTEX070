@@ -6,9 +6,16 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-15 — Smarter retest verdicts, remediated findings out of attack paths & labeled releases
+
 ### Changed
 
 - **GitHub Releases are titled with a descriptive label again.** Tag-driven releases since v0.9.0 were titled with only the bare version, because the release workflow set the release body from `CHANGELOG.md` but never a title, so GitHub defaulted it to the tag. The workflow now reads an optional em-dash summary from the version's `CHANGELOG.md` heading (`## [x.y.z] - date — Summary`) into the release title `vx.y.z — Summary`, falling back to the bare tag when the heading has no summary. `extract-changelog-section.sh` gains a `--title` mode for it, covered by the existing shell test.
+
+### Fixed
+
+- **A retest leans toward "Fixed" when the exploit mechanism is durably gone, instead of defaulting to "inconclusive."** When a core step of the original proof can no longer run — an endpoint, parameter, method, feature, service, or host that no longer exists — the retester used to return *inconclusive* because it could not reproduce the exact steps, even though such structural changes are exactly what a fix looks like. It now returns **Fixed** in that case, as long as a working baseline request proves the target is still live and reachable (so "gone" means remediated, not merely unreachable), and reserves *inconclusive* for when no baseline can be established at all. The adversarial "argue the opposite case" gate and the requirement to cite the specific requests, responses, or controls are preserved, and network-segmentation (RFC1918) is now one instance of the general rule rather than the whole rule.
+- **Remediated findings are dropped from attack paths and chain-risk uplift.** Attack-path enumeration and chain-risk both loaded every finding as a live graph node regardless of triage state, so a finding marked **fixed, resolved, false_positive, or duplicate** kept appearing on attack paths and kept inflating upstream findings' effective severity and blast radius. A shared `findingExcludedFromChains` helper now omits those findings from the node set (severing any chain that ran through them) and skips them in the chain-risk walk. `ignored` and `risk_accepted` deliberately stay in the graph — those vulnerabilities are still present and exploitable.
 
 ## [0.13.1] - 2026-12-15
 
