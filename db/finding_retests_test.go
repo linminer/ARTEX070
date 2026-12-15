@@ -240,3 +240,38 @@ func TestRetestFixedTriageOnlyAfterSuccessfulCompletion(t *testing.T) {
 		})
 	}
 }
+
+// A retest must never inherit its finding's task target gate: even for a finding
+// on a gated task, the retest conversation is created with target_gate=false, so
+// re-verification is not blocked on TARGET_APPROVAL_PENDING at scale.
+func TestCreateFindingRetestNeverGatesOnTargetApproval(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatalf("open test database: %v", err)
+	}
+	defer d.Close()
+	gateOn := true
+	task, err := d.CreateTaskWithOptions("retest gate task", "goal", TaskCreateOptions{TargetGate: &gateOn})
+	if err != nil {
+		t.Fatalf("create task: %v", err)
+	}
+	if !task.TargetGate {
+		t.Fatalf("precondition: task should be gated, got target_gate=%v", task.TargetGate)
+	}
+	fid, err := d.AddFinding(task.ID, 0, "retest-test", "gated finding", "high", "s", "e", "worker", nil)
+	if err != nil {
+		t.Fatalf("add finding: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = d.Exec(`DELETE FROM conversations WHERE id IN (SELECT conversation_id FROM finding_retests WHERE finding_id=$1)`, fid)
+		_, _ = d.DeleteFinding(fid)
+		_ = d.DeleteTask(task.ID)
+	})
+	_, conv, created, err := d.CreateFindingRetest(t.Context(), fid, "")
+	if err != nil || !created || conv == nil {
+		t.Fatalf("create retest: created=%v conv=%v err=%v", created, conv, err)
+	}
+	if conv.TargetGate {
+		t.Fatal("retest conversation inherited the task target gate; retests must never gate")
+	}
+}

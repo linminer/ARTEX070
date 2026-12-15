@@ -401,11 +401,14 @@ func (d *DB) CreateFindingRetest(ctx context.Context, findingID int64, notes str
 	if runes := []rune(title); len(runes) > 100 {
 		title = string(runes[:100])
 	}
-	// The retest conversation takes the target-gate opt-in of the finding's task.
+	// A retest never gates on target approval (target_gate=false), regardless of
+	// the finding's task setting. A retest only re-verifies a finding whose target
+	// was already operator-approved when the finding was produced, so re-asking per
+	// retest adds no safety — it just blocks verification at scale: the agent gets
+	// approval_pending, cannot reach the target, and the run lands "inconclusive".
 	// Pins are never copied: a pin belongs to the scope it was approved in.
-	c, err := scanConv(tx.QueryRowContext(ctx, `INSERT INTO conversations(agent_key,title,target_gate) VALUES ($1,$2,
-	COALESCE((SELECT t.target_gate FROM findings f JOIN tasks t ON t.id=f.task_id WHERE f.id=$3), false)) RETURNING `+convCols,
-		FindingRetestAgentKey, fmt.Sprintf("Retest #%d · %s", findingID, title), findingID))
+	c, err := scanConv(tx.QueryRowContext(ctx, `INSERT INTO conversations(agent_key,title,target_gate) VALUES ($1,$2,false) RETURNING `+convCols,
+		FindingRetestAgentKey, fmt.Sprintf("Retest #%d · %s", findingID, title)))
 	if err != nil {
 		return nil, nil, false, err
 	}
