@@ -23,7 +23,7 @@ import type {
   FindingGroup,
   FindingReportState,
   FindingStats,
-  FindingStatus,
+  FindingStatusFilter,
   RetestVerdict,
   Severity,
   VerificationStatus,
@@ -87,13 +87,16 @@ export const EMPTY_STATS: FindingStats = {
 };
 
 export type FindingSort = "severity" | "time";
+// Re-exported so the page can import the status-filter type from here alongside
+// the other filter types; defined in @/lib/types (shared with FindingQuery).
+export type { FindingStatusFilter };
 export type ExportScope = "filtered" | "all" | "selected";
 export type ExportFormat = "md-single" | "md-zip" | "csv" | "json";
 
 /** Finding filters shared by every view. */
 export type FindingsFilters = {
   severity: "all" | Severity;
-  status: "all" | FindingStatus;
+  status: FindingStatusFilter;
   reportState: "all" | FindingReportState;
   verificationStatus: "all" | VerificationStatus;
   /** Latest completed retest outcome: "reproduced" = still vulnerable, "fixed". */

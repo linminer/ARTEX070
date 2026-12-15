@@ -415,6 +415,36 @@ func TestFindingsPageAndStats(t *testing.T) {
 		t.Fatalf("high filter: want 3, got %d", total)
 	}
 
+	// Stat-tile preset "open" (status NOT IN fixed,resolved) → the 2 pending rows
+	// (critical + high); the 4 resolved rows drop out. This is what the severity
+	// tiles count, so clicking a severity tile reconciles with its number.
+	_, total, err = d.ListFindingsPage(FindingFilter{VulnClass: vc, Status: "open"}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 {
+		t.Fatalf("open preset: want 2, got %d", total)
+	}
+
+	// Stat-tile preset "remediated" (status IN fixed,resolved) → the 4 resolved
+	// rows; matches the Fixed / Resolved tile.
+	_, total, err = d.ListFindingsPage(FindingFilter{VulnClass: vc, Status: "remediated"}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 4 {
+		t.Fatalf("remediated preset: want 4, got %d", total)
+	}
+
+	// Severity tile preset: severity=critical + open → the single open critical row.
+	_, total, err = d.ListFindingsPage(FindingFilter{VulnClass: vc, Severity: "critical", Status: "open"}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 {
+		t.Fatalf("critical+open preset: want 1, got %d", total)
+	}
+
 	// Stats: whole-table, so assert our contribution is reflected (>=) and the
 	// marker vulnclass is present.
 	st, err := d.FindingStats()

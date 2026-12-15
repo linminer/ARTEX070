@@ -541,6 +541,13 @@ export type FindingStatus =
   | "duplicate"
   | "risk_accepted";
 
+// Status filter value: "all", a real triage state, or a stat-tile preset —
+// "open" (not remediated: status NOT IN fixed,resolved, what the severity tiles
+// count) or "remediated" (IN fixed,resolved, the Fixed / Resolved tile). The
+// presets are resolved server-side in db.FindingFilter.where(); they are filter
+// inputs only, never a value a finding can be set to.
+export type FindingStatusFilter = "all" | FindingStatus | "open" | "remediated";
+
 // Verification status (S1): the automated proof-of-exploitation outcome, distinct from the
 // human triage status above. "blocked" is produced by no path yet but is displayed when present.
 export type VerificationStatus = "verified" | "unverified" | "blocked" | "not_assessed" | "false_positive";
@@ -723,7 +730,7 @@ export interface FindingQuery {
   page: number;
   pageSize: number;
   severity?: "all" | Severity;
-  status?: "all" | FindingStatus;
+  status?: FindingStatusFilter;
   reportState?: "all" | FindingReportState;
   verificationStatus?: "all" | VerificationStatus;
   // latest completed retest outcome; "all"/empty = no retest filter
