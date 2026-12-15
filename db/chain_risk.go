@@ -118,6 +118,19 @@ func (d *DB) ChainRiskFor(targets []int64) (map[int64]ChainRisk, error) {
 	srows.Close()
 
 	for _, t := range targets {
+		// A target that is itself no longer a live attack step (fixed/resolved/false
+		// positive/duplicate) carries no chain risk: it reports its own severity with an
+		// empty downstream set, and the graph is not walked from it. Without this guard a
+		// fixed target still accumulated a downstream set below, so a remediated finding
+		// could read as uplifted — the mirror of the fixed-DOWNSTREAM exclusion.
+		if !live[t] {
+			out[t] = ChainRisk{
+				EffectiveSeverity: canonicalSeverity(chainSeverityRank(sev[t]), sev[t]),
+				DownstreamCount:   0,
+			}
+			continue
+		}
+
 		// BFS over outbound edges; visited is the downstream set (never includes t,
 		// so a cycle back to t cannot inflate the count or the reach).
 		visited := make(map[int64]bool)

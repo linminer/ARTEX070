@@ -16,6 +16,70 @@ func link(from, to int64, kind string) FindingLink {
 	return FindingLink{FromFindingID: from, ToFindingID: &t, Kind: kind}
 }
 
+// TestFindingExcludedFromChains pins the exclusion predicate that both
+// attack-path enumeration and the chain-risk uplift rely on: remediated/redundant
+// statuses leave the graph, while ignored and risk_accepted (still present and
+// exploitable) stay in it. Pure — no database needed.
+func TestFindingExcludedFromChains(t *testing.T) {
+	cases := []struct {
+		status string
+		want   bool
+	}{
+		{FindingFixed, true},
+		{FindingResolved, true},
+		{FindingFalsePositive, true},
+		{FindingDuplicate, true},
+		{FindingIgnored, false},      // not being fixed, but still exploitable
+		{FindingRiskAccepted, false}, // accepted, but the vuln is still present
+		{FindingPending, false},
+		{FindingInProgress, false},
+		{FindingConfirmed, false},
+		{"", false},
+		{"nonsense", false},
+	}
+	for _, c := range cases {
+		if got := findingExcludedFromChains(c.status); got != c.want {
+			t.Errorf("findingExcludedFromChains(%q) = %v, want %v", c.status, got, c.want)
+		}
+	}
+}
+
+// TestEnumerateAttackPathsExcludedNodeSevers proves that omitting a finding from the
+// node set (what AttackPaths does for a fixed/resolved/false-positive/duplicate
+// finding) severs every chain that ran through it. Pure — no database needed.
+func TestEnumerateAttackPathsExcludedNodeSevers(t *testing.T) {
+	// a(1) → b(2) → c(3).
+	links := []FindingLink{
+		link(1, 2, FindingLinkEnables),
+		link(2, 3, FindingLinkPivotsTo),
+	}
+
+	// Baseline: with all three nodes present there is one full a→b→c path.
+	full := map[int64]AttackPathNode{1: node(1, "critical"), 2: node(2, "medium"), 3: node(3, "high")}
+	if rep := enumerateAttackPaths(links, full); len(rep.Paths) != 1 || len(rep.Paths[0].Nodes) != 3 {
+		t.Fatalf("baseline: want one 3-node path, got %+v", rep.Paths)
+	}
+
+	// Omit b (id 2) from the node set: has() is false for it, so both edges touching
+	// it are dropped. The chain severs — b never appears, and a (whose only edge was
+	// a→b) can no longer start a path, so no path survives.
+	pruned := map[int64]AttackPathNode{1: node(1, "critical"), 3: node(3, "high")}
+	rep := enumerateAttackPaths(links, pruned)
+	for _, p := range rep.Paths {
+		for _, n := range p.Nodes {
+			if n.ID == 2 {
+				t.Errorf("excluded node 2 still on a path: %+v", p.Nodes)
+			}
+			if n.ID == 1 {
+				t.Errorf("node 1 still starts a path after its only downstream (2) was excluded: %+v", p.Nodes)
+			}
+		}
+	}
+	if len(rep.Paths) != 0 {
+		t.Errorf("want no paths once the middle node is excluded, got %d: %+v", len(rep.Paths), rep.Paths)
+	}
+}
+
 func TestEnumerateAttackPaths(t *testing.T) {
 	nodes := map[int64]AttackPathNode{
 		1: node(1, "critical"),

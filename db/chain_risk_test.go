@@ -217,3 +217,59 @@ func TestChainRiskExcludesFixedDownstream(t *testing.T) {
 		t.Errorf("DownstreamCount = %d, want 0 (fixed downstream must not count)", got.DownstreamCount)
 	}
 }
+
+// TestChainRiskExcludedTarget is the mirror of TestChainRiskExcludesFixedDownstream:
+// there the DOWNSTREAM is fixed, here the TARGET itself is. An excluded target is no
+// longer a live attack step, so it reports its own severity with no uplift and an
+// empty downstream — the graph is not walked from it.
+func TestChainRiskExcludedTarget(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	tk, err := d.CreateTask("chain risk excluded target", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(tk.ID) })
+
+	mk := func(severity, name string) int64 {
+		id, err := d.AddFinding(tk.ID, 0, "vuln", name, severity, "s", "e", "w", nil)
+		if err != nil {
+			t.Fatalf("add finding %q: %v", name, err)
+		}
+		return id
+	}
+	// A medium target that enables a critical: while live it is uplifted to critical
+	// with a downstream of 1 (the uplift case).
+	med := mk("medium", "mid enabler excludedtarget")
+	crit := mk("critical", "critical downstream excludedtarget")
+	if _, err := d.AddFindingLink(med, &crit, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// Baseline: the live target carries the uplift.
+	if risk, err := d.ChainRiskFor([]int64{med}); err != nil {
+		t.Fatal(err)
+	} else if got := risk[med]; got.EffectiveSeverity != "critical" || got.DownstreamCount != 1 {
+		t.Fatalf("live target baseline = {%q,%d}, want {critical,1}", got.EffectiveSeverity, got.DownstreamCount)
+	}
+
+	// Fix the target itself: it must now read as its own severity, no uplift.
+	if _, err := d.SetFindingStatus(med, FindingFixed); err != nil {
+		t.Fatal(err)
+	}
+	risk, err := d.ChainRiskFor([]int64{med})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := risk[med]
+	if got.EffectiveSeverity != "medium" {
+		t.Errorf("EffectiveSeverity = %q, want medium (an excluded target gets no uplift)", got.EffectiveSeverity)
+	}
+	if got.DownstreamCount != 0 {
+		t.Errorf("DownstreamCount = %d, want 0 (an excluded target has no downstream)", got.DownstreamCount)
+	}
+}
