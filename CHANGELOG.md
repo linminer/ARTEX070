@@ -2,7 +2,13 @@
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+A version heading may carry a short release-title summary after an em-dash — `## [x.y.z] - YYYY-MM-DD — Short summary` — which the release workflow uses as the GitHub Release title (`vx.y.z — Short summary`); omit it and the release is titled with the bare tag.
+
 ## [Unreleased]
+
+### Changed
+
+- **GitHub Releases are titled with a descriptive label again.** Tag-driven releases since v0.9.0 were titled with only the bare version, because the release workflow set the release body from `CHANGELOG.md` but never a title, so GitHub defaulted it to the tag. The workflow now reads an optional em-dash summary from the version's `CHANGELOG.md` heading (`## [x.y.z] - date — Summary`) into the release title `vx.y.z — Summary`, falling back to the bare tag when the heading has no summary. `extract-changelog-section.sh` gains a `--title` mode for it, covered by the existing shell test.
 
 ## [0.13.1] - 2026-12-15
 

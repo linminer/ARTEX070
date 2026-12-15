@@ -142,9 +142,26 @@ jobs:
             echo "::warning::CHANGELOG.md has no section [$version]; using the generic release body"
             echo "Release $TAG. See CHANGELOG.md for the list of changes in this release." > "$RUNNER_TEMP/release-body.md"
           fi
+      # Release title: "<tag> — <summary>" from the CHANGELOG heading's em-dash
+      # suffix, e.g. "## [0.13.2] - 2026-12-16 — Short summary". Without a suffix
+      # the title falls back to the bare tag (softprops' own default).
+      - name: Release title from CHANGELOG.md
+        id: release_title
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if summary=$(bash scripts/extract-changelog-section.sh --title "$version" CHANGELOG.md); then
+            echo "name=${TAG} — ${summary}" >> "$GITHUB_OUTPUT"
+            echo "Release title: ${TAG} — ${summary}"
+          else
+            echo "name=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "::notice::CHANGELOG.md [$version] has no '— summary' suffix; titling the release with the bare tag"
+          fi
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         if: github.event_name == 'push'
         with:
+          name: ${{ steps.release_title.outputs.name }}
           files: |
             dist/*.zip
             dist/SHA256SUMS
