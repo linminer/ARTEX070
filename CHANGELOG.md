@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-15
+
+### Added
+
+- **Exposure findings get their own categories: Exposed secret and Exposed data.** Scanning GitHub/OSINT for leaked material emits two vulnclasses — `exposed-credentials` and `exposed-sensitive-information` — that the existing category taxonomy left unlabeled (its spaced `working_credentials` tokens miss the hyphenated forms). Two new auto-detected categories now cover them: **Exposed secret** (leaked, hardcoded or source-disclosed secrets, credentials, API and access keys) and **Exposed data** (exposed PII and sensitive or internal information). Like every category they are computed at read time from a finding's vulnclass and name, so existing findings are labeled retroactively with no migration.
+- **Findings record whose exposure they are — self, external, or unknown.** Exposure scanning surfaces findings about first-party assets and about customers or outside vendors in roughly equal measure, with nothing in the data to tell them apart (and customers are not modeled as companies, so a company linkage cannot carry the signal). A new per-finding **affected party** attribute (migration `0038`) buckets each finding as `self`, `external`, or `unknown` — the specific customer or vendor name stays in the finding's own text — with a Findings-list filter and a row badge. The agent pre-populates it on new findings, and an operator can set it per finding or **bulk-tag** a selection, which is the intended way to backfill existing exposures into the own-vs-third-party split that drives remediate-vs-notify.
+- **Bulk-delete selected findings.** The Findings list gains a multi-select **Delete selected** action, behind a confirm dialog, that permanently removes the chosen findings — their rows and the originating exploration nodes — in one batch; ids that no longer exist are counted as missing rather than failing the whole operation.
+
+### Fixed
+
+- **Redacted mode no longer crash-loops the server.** The redactor could enter unbounded mutual recursion (`URL` ↔ `Text`) on a malformed `%`-escape in evidence — for example an injection payload like `http://x/%zz`: `net/url` handed the unparseable string back to the text scanner, which re-matched the same run as a URL and called back into the URL path, overflowing the stack and killing the whole process (a fatal crash, not a recoverable per-request error). So turning redacted mode on in 0.13.0 emptied the Findings page and restart-looped the backend. The URL fallback now masks an unparseable run as a single stable pseudonym and is idempotent, so redacted mode stays up and pseudonymizes correctly.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added
