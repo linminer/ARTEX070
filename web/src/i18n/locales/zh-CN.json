@@ -1672,6 +1672,7 @@
   "Only these vulnerability types": "只推这些漏洞类型",
   "Only tools with interception enabled go through rule matching; all other tools pass through directly": "只有启用拦截的工具才会进入规则匹配；其余工具直接放行",
   "Open": "待领",
+  "Hide retests of remediated findings so this list matches the Findings counts": "隐藏已修复发现的重测，使此列表与发现计数一致",
   "Open a persistent PTY interactive session": "开启持久 PTY 交互会话",
   "Open an issue or do reach out to me on {x}.": "可以提交 issue，或通过 {x} 联系我。",
   "Open intents": "待领意图",

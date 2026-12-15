@@ -1014,6 +1014,9 @@ export const api = {
     dir?: "asc" | "desc";
     // Completed-retest verdicts to hide (reproduced/fixed/inconclusive). Omitted when none.
     hideVerdicts?: ("reproduced" | "fixed" | "inconclusive")[];
+    // When true, narrow to still-open findings (hide remediated fixed/resolved),
+    // so the list reconciles with the Findings severity tiles.
+    openFindings?: boolean;
     page: number;
     pageSize: number;
   }) => {
@@ -1022,6 +1025,7 @@ export const api = {
     if (params.sort) p.set("sort", params.sort);
     if (params.dir) p.set("dir", params.dir);
     if (params.hideVerdicts && params.hideVerdicts.length > 0) p.set("hide_verdicts", params.hideVerdicts.join(","));
+    if (params.openFindings) p.set("finding", "open");
     return get<RetestsPage>(`/exploration/retests?${p.toString()}`);
   },
   // Executive Reporting page: findings & fixes over time. days is the lookback

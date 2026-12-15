@@ -1672,6 +1672,7 @@
   "Only these vulnerability types": "Uniquement ces types de vulnérabilités",
   "Only tools with interception enabled go through rule matching; all other tools pass through directly": "Seuls les outils dont l'interception est activée passent par la correspondance des règles ; tous les autres outils passent directement",
   "Open": "Ouvrir",
+  "Hide retests of remediated findings so this list matches the Findings counts": "Masquer les retests des constats corrigés pour que cette liste corresponde aux totaux des Constats",
   "Open a persistent PTY interactive session": "Ouvrir une session interactive PTY persistante",
   "Open an issue or do reach out to me on {x}.": "Ouvrez une issue ou contactez-moi sur {x}.",
   "Open intents": "Intentions ouvertes",

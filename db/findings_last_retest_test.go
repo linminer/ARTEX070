@@ -50,7 +50,7 @@ func TestRetestQueueOrdering(t *testing.T) {
 
 	mine := map[int64]bool{fDone: true, fPend: true, fRun: true}
 
-	items, _, err := d.ListFindingRetestsPage(ctx, RetestScopeAll, RetestSortQueue, false, nil, 1, 1000)
+	items, _, err := d.ListFindingRetestsPage(ctx, RetestScopeAll, RetestSortQueue, false, nil, false, 1, 1000)
 	if err != nil {
 		t.Fatalf("ListFindingRetestsPage: %v", err)
 	}
