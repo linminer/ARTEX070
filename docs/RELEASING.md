@@ -45,6 +45,35 @@ Note the separators are not interchangeable: the date uses a single-hyphen
 > changelog entry has to be reconstructed at cut time — write the entry in the
 > same PR as the change.
 
+## When to cut a release
+
+**Decouple merging from releasing.** Merging a PR does not require cutting a
+release. Let `[Unreleased]` accumulate across several merges and cut a tag only
+when you actually want to **deploy or announce** a batch — not once per PR.
+
+Because the `0.13.x` line is permanent, the patch number is the only version
+lever, so a reflexive cut-per-change makes it climb fast and turns each number
+into noise (a one-line fix and a whole feature look identical). Batching keeps
+the number meaningful: each release bundles a themed set and gets a
+`— <summary>` title (see [CHANGELOG conventions](#changelog-conventions)) that
+says what the batch is.
+
+**There is no cost to waiting.** Local and CI builds stamp their version from
+`git describe`, so the newest commit is always testable as `X.Y.Z-<n>-g<sha>`
+without a tag. Tags exist only to trigger the published `release.yml` artifact —
+reserve them for moments that ship something, and test freely in between off the
+untagged build.
+
+Rules of thumb for when to cut:
+
+- You are about to **deploy** to a real environment and want a clean tag for it.
+- `[Unreleased]` has grown to a **handful of user-visible items** that belong
+  together, and nothing in flight needs to land in the same batch.
+- You want to **announce** a change (or set of changes) to operators.
+
+If none of those is true, leave it in `[Unreleased]`; the next cut will pick it
+up.
+
 ## Cutting a release
 
 ### 1. Rewrite the CHANGELOG
