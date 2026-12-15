@@ -26,6 +26,11 @@ export const FINDING_CATEGORIES: FindingCategoryMeta[] = [
     badgeClass: "border-fuchsia-500/40 text-fuchsia-600 dark:text-fuchsia-400",
   },
   {
+    key: "data_exposure",
+    label: t("Exposed data"),
+    badgeClass: "border-teal-500/40 text-teal-600 dark:text-teal-400",
+  },
+  {
     key: "exfiltration",
     label: t("Data exfiltration"),
     badgeClass: "border-rose-500/40 text-rose-600 dark:text-rose-400",

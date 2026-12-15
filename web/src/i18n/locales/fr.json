@@ -3053,6 +3053,7 @@
   "Pivot": "Pivot",
   "Working credentials": "Identifiants valides",
   "Exposed secret": "Secret exposé",
+  "Exposed data": "Données exposées",
   "Data exfiltration": "Exfiltration de données",
   "Misconfiguration": "Mauvaise configuration",
   "Attack path": "Chemin d'attaque",

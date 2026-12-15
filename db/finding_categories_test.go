@@ -46,6 +46,13 @@ func TestFindingCategoriesFor(t *testing.T) {
 		// The spaced form stays working_credentials only: the hyphenated vulnclass is
 		// what secret_exposure owns, so the two filters never silently double-count.
 		{"exposed credential", "admin:admin", []string{"working_credentials"}},
+		// data_exposure: the non-secret OSINT exposure vulnclass (PII/internal data).
+		{"exposed-sensitive-information", "Public repo publishes internal screening data", []string{"data_exposure"}},
+		{"Sensitive Information Exposure", "", []string{"data_exposure"}},
+		{"Sensitive information disclosure / missing authentication", "", []string{"data_exposure"}},
+		// (Generic "Information disclosure" / "source map exposes code" stays nil — see
+		// the case above; data_exposure keys on the "sensitive" phrasing, not bare
+		// "information disclosure".)
 		{"SQL Injection", "union-based", nil}, // not in the taxonomy
 		{"", "", nil},
 	}

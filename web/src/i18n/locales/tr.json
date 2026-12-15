@@ -3053,6 +3053,7 @@
   "Pivot": "Pivot",
   "Working credentials": "Geçerli kimlik bilgileri",
   "Exposed secret": "Açığa çıkan sır",
+  "Exposed data": "Açığa çıkan veri",
   "Data exfiltration": "Veri sızdırma",
   "Misconfiguration": "Hatalı yapılandırma",
   "Attack path": "Saldırı yolu",

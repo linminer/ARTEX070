@@ -3053,6 +3053,7 @@
   "Pivot": "Pivot",
   "Working credentials": "Thông tin đăng nhập hợp lệ",
   "Exposed secret": "Bí mật bị lộ",
+  "Exposed data": "Dữ liệu bị lộ",
   "Data exfiltration": "Rò rỉ dữ liệu",
   "Misconfiguration": "Cấu hình sai",
   "Attack path": "Đường tấn công",
