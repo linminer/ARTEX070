@@ -12,6 +12,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ClipboardPasteIcon,
+  DownloadIcon,
   PauseIcon,
   PlayIcon,
   RotateCcwIcon,
@@ -28,6 +29,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -91,6 +98,19 @@ function isEligible(r: RetestListItem) {
   if (isActive(r)) return false;
   if (r.status === "completed" && r.verdict === "fixed") return false;
   return true;
+}
+
+// isExportable marks a row the operator can export from the Completed tab: any
+// finished retest, regardless of verdict (a team report wants the fixed ones too).
+function isExportable(r: RetestListItem) {
+  return r.status === "completed";
+}
+
+// selectableOn decides which rows carry a selection checkbox for the active tab:
+// on the Completed tab selection drives Export (every completed row), elsewhere it
+// drives re-run (only findings that can still be retested).
+function selectableOn(scope: Scope, r: RetestListItem) {
+  return scope === "done" ? isExportable(r) : isEligible(r);
 }
 
 // retestBadge shows the completed verdict when there is one, otherwise the run state.
@@ -351,6 +371,7 @@ export default function RetestingPage() {
   // straight onto the per-finding retest action.
   const [selected, setSelected] = React.useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
   const [refreshKey, setRefreshKey] = React.useState(0);
   // Live retest-queue state (paused + pending/running counts), refreshed each poll.
   const [queue, setQueue] = React.useState<RetestQueue | null>(null);
@@ -453,8 +474,8 @@ export default function RetestingPage() {
 
   // Eligible finding ids on the current page drive the header "select all" box.
   const pageEligibleFindingIds = React.useMemo(
-    () => Array.from(new Set(items.filter(isEligible).map((r) => r.finding_id))),
-    [items],
+    () => Array.from(new Set(items.filter((r) => selectableOn(scope, r)).map((r) => r.finding_id))),
+    [items, scope],
   );
   const selectedOnPage = pageEligibleFindingIds.filter((id) => selected.has(id));
   let headerChecked: boolean | "indeterminate" = false;
@@ -483,6 +504,24 @@ export default function RetestingPage() {
       });
     },
     [pageEligibleFindingIds],
+  );
+
+  // exportSelected downloads the selected findings through the same export the
+  // Findings page uses (scope=selected + a finding_id list), so a retested set can
+  // be handed to a team in one click. Only surfaced on the Completed tab.
+  const exportSelected = React.useCallback(
+    async (format: "md-single" | "md-zip" | "csv" | "json") => {
+      if (selected.size === 0 || exporting) return;
+      setExporting(true);
+      try {
+        await api.exportFindings({ scope: "selected", ids: [...selected].map(String), format });
+      } catch (e) {
+        toast.error((e as Error).message);
+      } finally {
+        setExporting(false);
+      }
+    },
+    [selected, exporting],
   );
 
   // applyBulkRetest fans one retest request out per selected finding (there is no
@@ -706,6 +745,25 @@ export default function RetestingPage() {
           <span className="text-muted-foreground text-xs tabular-nums">
             {t("{count} selected", { count: selected.size })}
           </span>
+          {scope === "done" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" disabled={exporting} aria-label={t("Export the selected findings")}>
+                  <DownloadIcon /> {exporting ? t("Exporting…") : t("Export selected")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onClick={() => void exportSelected("md-single")}>
+                  {t("Markdown summary (.md)")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void exportSelected("md-zip")}>
+                  {t("Markdown per finding (.zip)")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void exportSelected("csv")}>{t("CSV table (.csv)")}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void exportSelected("json")}>JSON (.json)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           <Button
             size="sm"
             variant="outline"
@@ -765,7 +823,7 @@ export default function RetestingPage() {
                   ))
                 : null}
               {items.map((r) => {
-                const eligible = isEligible(r);
+                const eligible = selectableOn(scope, r);
                 return (
                   <TableRow key={r.id} data-state={eligible && selected.has(r.finding_id) ? "selected" : undefined}>
                     <TableCell>

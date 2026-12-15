@@ -3135,5 +3135,9 @@
   "Launch {count} retests": "{count} yeniden test başlat",
   "Mark Fixed": "Düzeltildi işaretle",
   "Marked finding Fixed": "Bulgu düzeltildi olarak işaretlendi",
-  "Override the inconclusive verdict and mark this finding Fixed": "Sonuçsuz kararı geçersiz kıl ve bu bulguyu düzeltildi olarak işaretle"
+  "Override the inconclusive verdict and mark this finding Fixed": "Sonuçsuz kararı geçersiz kıl ve bu bulguyu düzeltildi olarak işaretle",
+  "Export selected": "Seçilenleri dışa aktar",
+  "Export the selected findings": "Seçili bulguları dışa aktar",
+  "Markdown summary (.md)": "Markdown özeti (.md)",
+  "Markdown per finding (.zip)": "Bulgu başına Markdown (.zip)"
 }
