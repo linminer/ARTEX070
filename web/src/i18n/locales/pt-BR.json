@@ -3132,5 +3132,8 @@
   "Notes for these retests (optional)": "Notas para estes retestes (opcional)",
   "Applied to every retest launched": "Aplicadas a cada reteste iniciado",
   "Launching…": "Iniciando…",
-  "Launch {count} retests": "Iniciar {count} retestes"
+  "Launch {count} retests": "Iniciar {count} retestes",
+  "Mark Fixed": "Marcar como corrigido",
+  "Marked finding Fixed": "Achado marcado como corrigido",
+  "Override the inconclusive verdict and mark this finding Fixed": "Substituir o veredito inconclusivo e marcar este achado como corrigido"
 }

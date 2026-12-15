@@ -3132,5 +3132,8 @@
   "Notes for these retests (optional)": "Notes pour ces retests (facultatif)",
   "Applied to every retest launched": "Appliquées à chaque retest lancé",
   "Launching…": "Lancement…",
-  "Launch {count} retests": "Lancer {count} retests"
+  "Launch {count} retests": "Lancer {count} retests",
+  "Mark Fixed": "Marquer comme corrigé",
+  "Marked finding Fixed": "Constat marqué comme corrigé",
+  "Override the inconclusive verdict and mark this finding Fixed": "Remplacer le verdict non concluant et marquer ce constat comme corrigé"
 }

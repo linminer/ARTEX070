@@ -3132,5 +3132,8 @@
   "Notes for these retests (optional)": "这些复测的备注（可选）",
   "Applied to every retest launched": "应用于发起的每一项复测",
   "Launching…": "正在发起…",
-  "Launch {count} retests": "发起 {count} 项复测"
+  "Launch {count} retests": "发起 {count} 项复测",
+  "Mark Fixed": "标记为已修复",
+  "Marked finding Fixed": "已将该发现标记为已修复",
+  "Override the inconclusive verdict and mark this finding Fixed": "覆盖无法确认的结论，并将该发现标记为已修复"
 }

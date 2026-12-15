@@ -9,6 +9,7 @@ import {
   ArrowUpDownIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
+  CheckIcon,
   ChevronDownIcon,
   ClipboardPasteIcon,
   PauseIcon,
@@ -527,6 +528,35 @@ export default function RetestingPage() {
     }
   }, [selected, bulkBusy]);
 
+  // Finding ids currently being marked Fixed, to disable the per-row override while
+  // its request is in flight.
+  const [markingFixed, setMarkingFixed] = React.useState<Set<number>>(new Set());
+
+  // markFixed is the inconclusive-verdict override: a retest often lands
+  // "inconclusive" because it couldn't meet the conditions to reproduce — which is
+  // usually the operator's cue that it's fixed. This marks the underlying finding
+  // Fixed in one click (reversible from Findings), instead of searching for it there.
+  const markFixed = React.useCallback(
+    async (findingId: number) => {
+      if (markingFixed.has(findingId)) return;
+      setMarkingFixed((prev) => new Set(prev).add(findingId));
+      try {
+        await api.setFindingStatus(String(findingId), "fixed");
+        toast.success(t("Marked finding Fixed"));
+        setRefreshKey((k) => k + 1);
+      } catch (e) {
+        toast.error((e as Error).message);
+      } finally {
+        setMarkingFixed((prev) => {
+          const next = new Set(prev);
+          next.delete(findingId);
+          return next;
+        });
+      }
+    },
+    [markingFixed],
+  );
+
   // Pause holds back new retest starts (in-flight ones drain); resume lifts it.
   const togglePause = React.useCallback(async () => {
     if (queueBusy || !queue) return;
@@ -775,13 +805,29 @@ export default function RetestingPage() {
                       {new Date(r.created_at).toLocaleString(intlLocale)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {r.conversation_id != null ? (
-                        <Button asChild variant="ghost" size="sm">
-                          <Link href={`/chat?c=${r.conversation_id}`}>{t("View session")}</Link>
-                        </Button>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">{t("Conversation deleted")}</span>
-                      )}
+                      <div className="flex items-center justify-end gap-1">
+                        {r.status === "completed" &&
+                        r.verdict === "inconclusive" &&
+                        r.finding_status !== "fixed" &&
+                        r.finding_status !== "resolved" ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void markFixed(r.finding_id)}
+                            disabled={markingFixed.has(r.finding_id)}
+                            title={t("Override the inconclusive verdict and mark this finding Fixed")}
+                          >
+                            <CheckIcon /> {t("Mark Fixed")}
+                          </Button>
+                        ) : null}
+                        {r.conversation_id != null ? (
+                          <Button asChild variant="ghost" size="sm">
+                            <Link href={`/chat?c=${r.conversation_id}`}>{t("View session")}</Link>
+                          </Button>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">{t("Conversation deleted")}</span>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

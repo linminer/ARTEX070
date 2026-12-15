@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **One-click "Mark Fixed" override for inconclusive retests.** A retest often lands `inconclusive` because it couldn't meet the conditions to reproduce the issue — which is usually the operator's signal that it's actually fixed. Previously confirming that meant leaving the Retesting page, searching the finding in Findings, and setting its status by hand. Each inconclusive row on the Retesting page now carries a **Mark Fixed** button (shown only while the finding isn't already fixed/resolved) that sets the finding's status to Fixed in place, with a toast; it's reversible from Findings like any status change. Uses the existing finding-status endpoint — no backend change.
+
 ## [0.13.4] - 2026-12-15 — Paste-and-retest on the Retesting page
 
 ### Added
