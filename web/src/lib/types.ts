@@ -924,6 +924,9 @@ export interface RetestListItem {
   finding_status: FindingStatus;
   task_id: number | null;
   ref_code: string;
+  // How many times the finding has been retested in all (every finding_retests
+  // row for it), independent of the page's scope/verdict filters.
+  retest_count: number;
 }
 
 // RetestQueue is the live state of the retest concurrency gate, for the
