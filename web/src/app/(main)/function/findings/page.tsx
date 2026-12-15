@@ -15,6 +15,7 @@ import {
   RotateCcwIcon,
   SearchIcon,
   ShieldAlertIcon,
+  Trash2Icon,
   TriangleAlertIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -23,6 +24,17 @@ import { toast } from "sonner";
 import { FindingRetestDialog } from "@/components/finding-retest-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { TablePagination } from "@/components/table-pagination";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -894,6 +906,32 @@ export default function FindingsPage() {
     }
   }, [bulkBusy, selectedIds, flat.items, activeRetests]);
 
+  // applyBulkDelete permanently deletes every selected finding, then clears the
+  // selection and reloads the current view (mirroring applyBulkStatus). Rows
+  // selected on other pages are included via their ids; the server reports how
+  // many were actually deleted.
+  const applyBulkDelete = React.useCallback(async () => {
+    if (selectedIds.size === 0 || bulkBusy) return;
+    dispatch({ type: "request/started", key: "bulkUpdate" });
+    try {
+      const r = await api.bulkDeleteFindings([...selectedIds]);
+      dispatch({ type: "selection/cleared" });
+      toast.success(t("Deleted {count} findings", { count: r.deleted }));
+      void loadFlat();
+      if (view === "asset") void loadAssetTree();
+      api
+        .findingStats(company)
+        .then((s) => dispatch({ type: "statsRefreshed", stats: s }))
+        .catch(() => {
+          // The list reload remains valid even if the aggregate refresh fails.
+        });
+    } catch (e) {
+      toast.error(t("Bulk delete failed: {error}", { error: (e as Error).message }));
+    } finally {
+      dispatch({ type: "request/finished", key: "bulkUpdate" });
+    }
+  }, [bulkBusy, loadAssetTree, loadFlat, selectedIds, view, company]);
+
   // The inline expanded detailed-report cache is keyed by the globally stable row key. report is long-form
   // Markdown the list query doesn't include, so it is fetched once by finding_id on expand; done with empty text = no report yet.
   // Inline editable buffer: the expanded row's name/category/severity, initialized from the row on expand and cleared on collapse.
@@ -1397,6 +1435,36 @@ export default function FindingsPage() {
                 >
                   <RotateCcwIcon /> {t("Retest selected")}
                 </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkBusy}
+                      className="text-muted-foreground hover:text-destructive"
+                      aria-label={t("Delete the selected findings")}
+                    >
+                      <Trash2Icon /> {t("Delete selected")}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        {t("Delete {count} selected findings?", { count: selectedIds.size })}
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t(
+                          "{count} findings will be permanently deleted and removed from the findings list, the task findings tabs, and the exploration graph. This action cannot be undone.",
+                          { count: selectedIds.size },
+                        )}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => void applyBulkDelete()}>{t("Delete")}</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             )}
             <Button size="sm" variant="outline" onClick={() => dispatch({ type: "exportOpened" })}>

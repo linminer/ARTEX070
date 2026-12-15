@@ -43,6 +43,32 @@ func TestNormalizeFindingIDs(t *testing.T) {
 	}
 }
 
+// bulkDeleteFinding validates the request before touching the database, so a
+// malformed body and an empty/non-positive id list are client errors handled
+// without a DB.
+func TestBulkDeleteFindingValidation(t *testing.T) {
+	s := &Server{m: &Manager{}}
+	cases := []struct {
+		name string
+		body string
+		want int
+	}{
+		{"bad json", `{`, http.StatusBadRequest},
+		{"empty ids", `{"ids":[]}`, http.StatusBadRequest},
+		{"non-positive ids", `{"ids":[0,-3]}`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, "/api/exploration/findings/bulk-delete", strings.NewReader(tc.body))
+			s.bulkDeleteFinding(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status %d, want %d: %s", rec.Code, tc.want, rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestBulkFindingReportStateValidation(t *testing.T) {
 	s := &Server{m: &Manager{}}
 	cases := []struct {

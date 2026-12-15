@@ -974,6 +974,13 @@ export const api = {
       blocked: number;
       results: { id: number; found: boolean; changed: boolean; blocked: boolean }[];
     }>("/exploration/findings/bulk-report-state", { ids: ids.map(Number), report_state }),
+  // Bulk delete: permanently removes the selected findings server-side (findings
+  // rows + originating exploration nodes). Unknown ids come back counted in
+  // `missing` instead of failing the batch; `ids` are those actually deleted.
+  bulkDeleteFindings: (ids: string[]) =>
+    post<{ deleted: number; missing: number; ids: number[] }>("/exploration/findings/bulk-delete", {
+      ids: ids.map(Number),
+    }),
   bulkSetFindingAffectedParty: (ids: string[], affected_party: "self" | "external" | "unknown") =>
     post<{
       updated: number;

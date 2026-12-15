@@ -913,6 +913,25 @@ func (d *DB) DeleteFinding(id int64) (n int64, err error) {
 	return
 }
 
+// DeleteFindings removes a batch of findings by id, reusing the single-row
+// DeleteFinding path per id (evidence lock + originating-node cascade) so each
+// deletion is exactly as safe as the single-row one. Ids with no matching
+// finding are skipped. Returns the ids actually deleted, in input order; a
+// mid-batch error stops and returns what was deleted up to that point.
+func (d *DB) DeleteFindings(ids []int64) ([]int64, error) {
+	deleted := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		n, err := d.DeleteFinding(id)
+		if err != nil {
+			return deleted, err
+		}
+		if n == 1 {
+			deleted = append(deleted, id)
+		}
+	}
+	return deleted, nil
+}
+
 // DeleteFindingsByTask removes all findings rows of a task. The originating
 // exploration finding nodes are cascade-deleted separately when the task's
 // exploration subgraph is dropped. Returns rows deleted.

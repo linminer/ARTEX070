@@ -78,6 +78,73 @@ func TestDeleteFinding(t *testing.T) {
 	}
 }
 
+// TestDeleteFindings verifies the bulk wrapper deletes each existing finding
+// (row + originating node), skips ids with no matching finding, and returns the
+// ids actually deleted in input order.
+func TestDeleteFindings(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	tk, err := d.CreateTask("bulk delete findings test", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteTask(tk.ID)
+
+	es := d.Exploration(tk.ExplorationID)
+	seed := func(name string) (int64, int64) {
+		nodeID, err := es.AddNode(KindFinding, map[string]any{"summary": name, "severity": "high"}, 5, "confirmed", "worker", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fid, err := d.AddFinding(tk.ID, nodeID, name, "cls", "high", "summary", "poc", "worker", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fid, nodeID
+	}
+	f1, n1 := seed("one")
+	f2, n2 := seed("two")
+	f3, n3 := seed("three")
+
+	// Delete f1 and f3 plus a bogus id; f2 stays. The bogus id is skipped, not errored.
+	deleted, err := d.DeleteFindings([]int64{f1, 999999999, f3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{f1, f3}; !slices.Equal(deleted, want) {
+		t.Fatalf("deleted ids: want %v, got %v", want, deleted)
+	}
+	for _, fid := range []int64{f1, f3} {
+		if f, _ := d.GetFinding(fid); f != nil {
+			t.Fatalf("finding %d should be gone, got %+v", fid, f)
+		}
+	}
+	if f, _ := d.GetFinding(f2); f == nil {
+		t.Fatalf("finding %d should remain", f2)
+	}
+	for _, nid := range []int64{n1, n3} {
+		var cnt int
+		d.QueryRow(`SELECT count(*) FROM exploration_nodes WHERE id=$1`, nid).Scan(&cnt)
+		if cnt != 0 {
+			t.Fatalf("originating node %d should be deleted, still %d", nid, cnt)
+		}
+	}
+	var cnt int
+	d.QueryRow(`SELECT count(*) FROM exploration_nodes WHERE id=$1`, n2).Scan(&cnt)
+	if cnt != 1 {
+		t.Fatalf("node %d for surviving finding should remain, got %d", n2, cnt)
+	}
+
+	// empty input is a no-op returning no ids
+	if got, err := d.DeleteFindings(nil); err != nil || len(got) != 0 {
+		t.Fatalf("empty: want (0,nil), got (%v,%v)", got, err)
+	}
+}
+
 func TestSetFindingStatusMirrorsNodePayload(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {
