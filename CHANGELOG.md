@@ -10,6 +10,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 - **Regenerate attack paths from the Attack Paths page.** The attack-path inference backfill — the idempotent pass that derives kill-chain links between findings — was reachable only from Settings, so looking at the paths on one page meant leaving for Settings to refresh them. The Attack Paths page now has a **Regenerate** button that runs the same pass and reloads the report in place (the Settings card stays as the canonical home). Because the pass is a global, every-operator-facing mutation, the button is routed through a single capability guard (`canRegenerateAttackPaths`) that returns `true` under today's single-user model and is the one place to gate to the manager role when multi-user/SSO lands.
 
+### Fixed
+
+- **Cold-node compaction no longer truncates on reasoning models.** The cold-digest summarizer hardcoded a 1500-token output cap on its §4 body call. That was safe only while the call also forced `thinking: disabled` — removed in the #550 fix so Claude Sonnet 5.5 would stop 400ing — so with any model that emits a reasoning trace (e.g. local DeepSeek/Qwen/Nemotron, or an Anthropic model with thinking on) the reasoning consumed the whole 1500-token budget and every summary stopped on `max_tokens`, logging `[compaction] compress failed … compaction summary truncated (max_tokens)` and skipping the block. Compaction now follows the active profile's output cap (via `SetMaxTokens`, `0` = no cap), exactly like the planner, worker and main-agent calls, so the summarizer has room to reason and still emit the body. Cold nodes get compacted again instead of accumulating in the planner's context.
+
 ## [0.13.7] - 2026-12-15 — Tracked retest batches, token burn-rate, redacted-mode fix
 
 ### Fixed
