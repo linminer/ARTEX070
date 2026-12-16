@@ -3156,5 +3156,10 @@
   "Batch dismissed": "Küme kapatıldı",
   "Regenerate": "Yeniden oluştur",
   "Regenerating…": "Yeniden oluşturuluyor…",
-  "Regenerate attack paths?": "Saldırı yolları yeniden oluşturulsun mu?"
+  "Regenerate attack paths?": "Saldırı yolları yeniden oluşturulsun mu?",
+  "Retention must be a whole number of days (0 to disable)": "Saklama, tam gün sayısı olmalıdır (devre dışı bırakmak için 0)",
+  "Auto-archive disabled": "Otomatik arşivleme devre dışı",
+  "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Otomatik arşivleme açık: {count} günden uzun süre boşta kalan tamamlanmış görevler arşivlenecek",
+  "Auto-archive · retention window": "Otomatik arşivleme · saklama penceresi",
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Etkin kümeyi küçük tutmak için tamamlanmış görevleri (done / failed / timeout) bu kadar gün boşta kaldıktan sonra otomatik olarak soğuk depolamaya arşivler. <b>0 bunu devre dışı bırakır</b> (varsayılan). Sabitlenmiş görevler asla arşivlenmez ve arşivlenen bir görev istendiğinde geri yüklenebilir. Yalnızca tamamlanmış görevler etkilenir; çalışan veya duraklatılmış görevlere dokunulmaz."
 }

@@ -3156,5 +3156,10 @@
   "Batch dismissed": "Lote dispensado",
   "Regenerate": "Regenerar",
   "Regenerating…": "Regenerando…",
-  "Regenerate attack paths?": "Regenerar os caminhos de ataque?"
+  "Regenerate attack paths?": "Regenerar os caminhos de ataque?",
+  "Retention must be a whole number of days (0 to disable)": "A retenção deve ser um número inteiro de dias (0 para desativar)",
+  "Auto-archive disabled": "Arquivamento automático desativado",
+  "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Arquivamento automático ativado: tarefas finalizadas inativas há mais de {count} dia(s) serão arquivadas",
+  "Auto-archive · retention window": "Arquivamento automático · janela de retenção",
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Arquiva automaticamente tarefas finalizadas (done / failed / timeout) no armazenamento frio depois que ficam inativas por esta quantidade de dias, para manter o conjunto ativo pequeno. <b>0 desativa</b> (o padrão). Tarefas fixadas nunca são arquivadas, e uma tarefa arquivada pode ser restaurada a qualquer momento. Apenas tarefas finalizadas são afetadas; tarefas em execução ou pausadas são deixadas em paz."
 }
