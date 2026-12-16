@@ -3161,5 +3161,14 @@
   "Auto-archive disabled": "已禁用自动归档",
   "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "已启用自动归档：闲置超过 {count} 天的已结束任务将被归档",
   "Auto-archive · retention window": "自动归档 · 保留窗口",
-  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "为保持活动任务集精简，在已结束的任务（done / failed / timeout）闲置达到指定天数后，自动将其归档到冷存储。<b>0 表示禁用</b>（默认）。已固定的任务永远不会被归档，已归档的任务可随时恢复。仅处理已结束的任务；正在运行或已暂停的任务不受影响。"
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "为保持活动任务集精简，在已结束的任务（done / failed / timeout）闲置达到指定天数后，自动将其归档到冷存储。<b>0 表示禁用</b>（默认）。已固定的任务永远不会被归档，已归档的任务可随时恢复。仅处理已结束的任务；正在运行或已暂停的任务不受影响。",
+  "Marked {marked} finding(s) as duplicates across {groups} group(s)": "已将 {marked} 个发现标记为重复，涉及 {groups} 个分组",
+  "No duplicate findings found": "未找到重复的发现",
+  "Dedup failed: {error}": "去重失败：{error}",
+  "Finding duplicates…": "正在查找重复项…",
+  "Find duplicates": "查找重复项",
+  "Find duplicate findings?": "查找重复的发现？",
+  "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "将跨任务中共享同一漏洞类别且资产完全相同的未处理发现分组，保留最早的一个，并将其余标记为重复。已完成分级的发现不受影响，你可以通过改回其状态来撤销任何操作。",
+  "Duplicate of {ref}": "{ref} 的重复项",
+  "Collapsed into the canonical finding by dedup": "已通过去重合并到规范发现"
 }

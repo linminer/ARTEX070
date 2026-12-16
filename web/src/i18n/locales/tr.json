@@ -3161,5 +3161,14 @@
   "Auto-archive disabled": "Otomatik arşivleme devre dışı",
   "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Otomatik arşivleme açık: {count} günden uzun süre boşta kalan tamamlanmış görevler arşivlenecek",
   "Auto-archive · retention window": "Otomatik arşivleme · saklama penceresi",
-  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Etkin kümeyi küçük tutmak için tamamlanmış görevleri (done / failed / timeout) bu kadar gün boşta kaldıktan sonra otomatik olarak soğuk depolamaya arşivler. <b>0 bunu devre dışı bırakır</b> (varsayılan). Sabitlenmiş görevler asla arşivlenmez ve arşivlenen bir görev istendiğinde geri yüklenebilir. Yalnızca tamamlanmış görevler etkilenir; çalışan veya duraklatılmış görevlere dokunulmaz."
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Etkin kümeyi küçük tutmak için tamamlanmış görevleri (done / failed / timeout) bu kadar gün boşta kaldıktan sonra otomatik olarak soğuk depolamaya arşivler. <b>0 bunu devre dışı bırakır</b> (varsayılan). Sabitlenmiş görevler asla arşivlenmez ve arşivlenen bir görev istendiğinde geri yüklenebilir. Yalnızca tamamlanmış görevler etkilenir; çalışan veya duraklatılmış görevlere dokunulmaz.",
+  "Marked {marked} finding(s) as duplicates across {groups} group(s)": "{groups} grupta {marked} bulgu yinelenen olarak işaretlendi",
+  "No duplicate findings found": "Yinelenen bulgu bulunamadı",
+  "Dedup failed: {error}": "Yineleme giderme başarısız: {error}",
+  "Finding duplicates…": "Yinelenenler bulunuyor…",
+  "Find duplicates": "Yinelenenleri bul",
+  "Find duplicate findings?": "Yinelenen bulgular bulunsun mu?",
+  "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Görevler arasında aynı güvenlik açığı sınıfını ve tamamen aynı varlıkları paylaşan açık bulguları gruplar, en eskisini tutar ve geri kalanları yinelenen olarak işaretler. Önceden önceliklendirilmiş bulgulara dokunulmaz ve durumunu yeniden değiştirerek herhangi birini geri alabilirsiniz.",
+  "Duplicate of {ref}": "{ref} bulgusunun kopyası",
+  "Collapsed into the canonical finding by dedup": "Yineleme giderme ile asıl bulguyla birleştirildi"
 }

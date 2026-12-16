@@ -1231,6 +1231,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/{id}/lineage", perm.Authenticated, s.findingLineage)
 	s.handle(mux, "GET /api/exploration/findings/{id}/attack-path", perm.Authenticated, s.findingAttackPath)
 	s.handle(mux, "POST /api/exploration/attack-path/infer", perm.Authenticated, s.inferAttackPath)
+	s.handle(mux, "POST /api/exploration/findings/dedupe", perm.Authenticated, s.dedupeFindings)
 	s.handle(mux, "POST /api/exploration/attack-path/infer-llm", perm.Authenticated, s.inferLLMChains)
 	s.handle(mux, "POST /api/exploration/attack-path/eval", perm.Authenticated, s.evalLLMChains)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
@@ -3254,6 +3255,19 @@ func (s *Server) inferAttackPath(w http.ResponseWriter, r *http.Request) {
 		"lateral_created": latCreated,
 		"lateral_scanned": latScanned,
 	})
+}
+
+// dedupeFindings runs the cross-task finding dedup pass: active findings that
+// share a normalized vulnclass + identical asset set are collapsed, the earliest
+// kept canonical and the rest marked status='duplicate' (duplicate_of set). The
+// pass is idempotent and reversible via the normal triage controls.
+func (s *Server) dedupeFindings(w http.ResponseWriter, r *http.Request) {
+	res, err := s.m.pg.DedupeFindings(r.Context())
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, res)
 }
 
 // remediationWorklist returns every finding that carries remediation guidance, severity

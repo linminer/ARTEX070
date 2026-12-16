@@ -9,6 +9,7 @@ import {
   BugIcon,
   ChevronRightIcon,
   ClockIcon,
+  CopyIcon,
   DownloadIcon,
   FileUpIcon,
   InfoIcon,
@@ -166,6 +167,9 @@ export default function FindingsPage() {
   const { preferencesHydrated } = state;
   const selectedIds = state.selection;
   const bulkBusy = requests.bulkUpdate.pending;
+  // Dedup is a global, selection-independent action; keep its busy flag local so
+  // it does not couple to the bulk-selection reducer.
+  const [deduping, setDeduping] = React.useState(false);
   const { key: expanded, edit } = expandedRow;
   const saving = requests.save.pending;
   const exporting = requests.export.pending;
@@ -822,6 +826,39 @@ export default function FindingsPage() {
     },
     [bulkBusy, loadAssetTree, loadFlat, selectedIds, view, company],
   );
+
+  // runDedupe collapses cross-task duplicate findings (same vulnclass + asset set)
+  // under the earliest, marking the rest "duplicate". Operator-triggered, idempotent,
+  // and reversible via the normal status controls. Reloads like a bulk status change.
+  const runDedupe = React.useCallback(async () => {
+    if (deduping) return;
+    setDeduping(true);
+    try {
+      const r = await api.dedupeFindings();
+      if (r.marked > 0) {
+        toast.success(
+          t("Marked {marked} finding(s) as duplicates across {groups} group(s)", {
+            marked: r.marked,
+            groups: r.groups,
+          }),
+        );
+        void loadFlat();
+        if (view === "asset") void loadAssetTree();
+        api
+          .findingStats(company)
+          .then((s) => dispatch({ type: "statsRefreshed", stats: s }))
+          .catch(() => {
+            // The list reload remains valid even if the aggregate refresh fails.
+          });
+      } else {
+        toast.info(t("No duplicate findings found"));
+      }
+    } catch (e) {
+      toast.error(t("Dedup failed: {error}", { error: (e as Error).message }));
+    } finally {
+      setDeduping(false);
+    }
+  }, [deduping, loadAssetTree, loadFlat, view, company]);
 
   const applyBulkReportState = React.useCallback(
     async (next: FindingReportState) => {
@@ -1569,6 +1606,27 @@ export default function FindingsPage() {
                 </AlertDialog>
               </div>
             )}
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" variant="outline" disabled={deduping}>
+                  <CopyIcon /> {deduping ? t("Finding duplicates…") : t("Find duplicates")}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("Find duplicate findings?")}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t(
+                      "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.",
+                    )}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void runDedupe()}>{t("Find duplicates")}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button size="sm" variant="outline" onClick={() => dispatch({ type: "exportOpened" })}>
               <DownloadIcon /> {t("Export")}
             </Button>

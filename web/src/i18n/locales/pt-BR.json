@@ -3161,5 +3161,14 @@
   "Auto-archive disabled": "Arquivamento automático desativado",
   "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Arquivamento automático ativado: tarefas finalizadas inativas há mais de {count} dia(s) serão arquivadas",
   "Auto-archive · retention window": "Arquivamento automático · janela de retenção",
-  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Arquiva automaticamente tarefas finalizadas (done / failed / timeout) no armazenamento frio depois que ficam inativas por esta quantidade de dias, para manter o conjunto ativo pequeno. <b>0 desativa</b> (o padrão). Tarefas fixadas nunca são arquivadas, e uma tarefa arquivada pode ser restaurada a qualquer momento. Apenas tarefas finalizadas são afetadas; tarefas em execução ou pausadas são deixadas em paz."
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Arquiva automaticamente tarefas finalizadas (done / failed / timeout) no armazenamento frio depois que ficam inativas por esta quantidade de dias, para manter o conjunto ativo pequeno. <b>0 desativa</b> (o padrão). Tarefas fixadas nunca são arquivadas, e uma tarefa arquivada pode ser restaurada a qualquer momento. Apenas tarefas finalizadas são afetadas; tarefas em execução ou pausadas são deixadas em paz.",
+  "Marked {marked} finding(s) as duplicates across {groups} group(s)": "{marked} descoberta(s) marcada(s) como duplicadas em {groups} grupo(s)",
+  "No duplicate findings found": "Nenhuma descoberta duplicada encontrada",
+  "Dedup failed: {error}": "Falha na deduplicação: {error}",
+  "Finding duplicates…": "Procurando duplicadas…",
+  "Find duplicates": "Encontrar duplicadas",
+  "Find duplicate findings?": "Encontrar descobertas duplicadas?",
+  "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Agrupa descobertas abertas que compartilham uma classe de vulnerabilidade e exatamente os mesmos ativos entre tarefas, mantém a mais antiga e marca as demais como duplicadas. Descobertas já triadas são mantidas intactas, e você pode desfazer qualquer uma alterando o status novamente.",
+  "Duplicate of {ref}": "Duplicada de {ref}",
+  "Collapsed into the canonical finding by dedup": "Agrupada na descoberta canônica pela deduplicação"
 }

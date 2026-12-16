@@ -3161,5 +3161,14 @@
   "Auto-archive disabled": "Archivage automatique désactivé",
   "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Archivage automatique activé : les tâches terminées inactives depuis plus de {count} jour(s) seront archivées",
   "Auto-archive · retention window": "Archivage automatique · fenêtre de rétention",
-  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Archive automatiquement les tâches terminées (done / failed / timeout) vers le stockage froid une fois qu'elles sont inactives depuis ce nombre de jours, afin de garder l'ensemble actif réduit. <b>0 le désactive</b> (valeur par défaut). Les tâches épinglées ne sont jamais archivées, et une tâche archivée peut être restaurée à tout moment. Seules les tâches terminées sont concernées ; les tâches en cours ou en pause sont laissées intactes."
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Archive automatiquement les tâches terminées (done / failed / timeout) vers le stockage froid une fois qu'elles sont inactives depuis ce nombre de jours, afin de garder l'ensemble actif réduit. <b>0 le désactive</b> (valeur par défaut). Les tâches épinglées ne sont jamais archivées, et une tâche archivée peut être restaurée à tout moment. Seules les tâches terminées sont concernées ; les tâches en cours ou en pause sont laissées intactes.",
+  "Marked {marked} finding(s) as duplicates across {groups} group(s)": "{marked} résultat(s) marqué(s) comme doublons dans {groups} groupe(s)",
+  "No duplicate findings found": "Aucun doublon trouvé",
+  "Dedup failed: {error}": "Échec de la déduplication : {error}",
+  "Finding duplicates…": "Recherche des doublons…",
+  "Find duplicates": "Rechercher les doublons",
+  "Find duplicate findings?": "Rechercher les résultats en double ?",
+  "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Regroupe les résultats ouverts qui partagent une classe de vulnérabilité et exactement les mêmes actifs entre les tâches, conserve le plus ancien et marque les autres comme doublons. Les résultats déjà triés sont laissés intacts, et vous pouvez annuler l'opération en modifiant à nouveau le statut.",
+  "Duplicate of {ref}": "Doublon de {ref}",
+  "Collapsed into the canonical finding by dedup": "Fusionné avec le résultat canonique par la déduplication"
 }

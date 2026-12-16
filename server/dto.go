@@ -379,7 +379,8 @@ type FindingDTO struct {
 	AffectedParty string   `json:"affected_party"`       // self | external | unknown — whose asset/secret the finding concerns
 	Summary       string   `json:"summary"`
 	Evidence      string   `json:"evidence"`
-	Report        string   `json:"report,omitempty"` // detailed report (Markdown); returned only by the detail endpoint, empty in lists
+	Report        string   `json:"report,omitempty"`       // detailed report (Markdown); returned only by the detail endpoint, empty in lists
+	DuplicateOf   string   `json:"duplicate_of,omitempty"` // ref code of the canonical finding this was collapsed into by dedup; set only on findings whose status is 'duplicate', detail endpoint only
 
 	IntentID        string            `json:"intent_id,omitempty"`
 	ParamID         string            `json:"param_id,omitempty"`
@@ -540,6 +541,11 @@ func findingFromDB(f *db.DBFinding, assets map[int64]*db.Asset) FindingDTO {
 	if f.LastRetestAt != nil {
 		d.LastRetestAt = rfc3339(*f.LastRetestAt)
 		d.LastRetestVerdict = f.LastRetestVerdict
+	}
+	// Only surface the canonical back-pointer for findings that are actually
+	// duplicates; a stale pointer on a reverted finding is not shown.
+	if f.DuplicateOf != nil && status == db.FindingDuplicate {
+		d.DuplicateOf = db.FindingRefCode(*f.DuplicateOf)
 	}
 	d.Assets = findingAssetDTOs(f.AssetIDs, assets)
 	if f.TaskID != nil {
