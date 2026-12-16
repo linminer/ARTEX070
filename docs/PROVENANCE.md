@@ -85,53 +85,47 @@ repository:
 It is a point-in-time review of a specific commit, not a third-party certification, and it states
 its own scope and residual-risk limitations. Read it as evidence to check, not as a guarantee.
 
-## Verifying a release you downloaded
+## Verifying an image you pulled
 
-Published releases (`v0.13.x`) are built only by
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) from a pushed tag — never by a
-manual upload — and ship with checksums, a Sigstore-signed build-provenance attestation, and an
-SBOM. Each release includes the five platform zips, `SHA256SUMS`, and `artex-v<version>.cdx.json`
-(CycloneDX SBOM).
+ARTEX is Docker only, and releases ship **container images, not binaries**. Published releases
+(`v0.13.x`) are built only by [`.github/workflows/release.yml`](../.github/workflows/release.yml)
+from a pushed tag — never by a manual upload. Each image (panel, runner, worker, egress-proxy) is
+built with buildx `provenance: true` and `sbom: true`, so it carries a Sigstore-signed SLSA
+build-provenance attestation and a CycloneDX SBOM, and every image is pullable anonymously from
+`ghcr.io/linminer/`.
 
-**1. Checksums.** From the directory holding the downloaded zips and `SHA256SUMS`:
-
-```bash
-sha256sum -c SHA256SUMS
-```
-
-**2. Build provenance (who built it, from which commit).** The release workflow signs an SLSA
-build-provenance attestation for every zip with Sigstore and stores it on the repository. Verify it
-binds the artifact to this repo's workflow (needs the GitHub CLI):
-
-```bash
-gh attestation verify artex-0.13.8-linux-amd64.zip --repo linminer/ARTEX070
-```
-
-A pass proves the zip was produced by `linminer/ARTEX070`'s release workflow from a specific commit
-— a locally-built or tampered binary will not verify.
-
-**3. SBOM (what's inside).** `artex-v0.13.8.cdx.json` is a CycloneDX bill of materials of the Go
-modules and npm packages in the shipped binary; inspect or scan it:
-
-```bash
-jq '.components[].purl' artex-v0.13.8.cdx.json       # list every component
-# or feed it to your scanner of choice, e.g. grype sbom:artex-v0.13.8.cdx.json
-```
-
-**4. Container images.** The runner, worker and egress-proxy images are built with provenance and
-SBOM attestations and are pullable anonymously. Verify an image the same way:
+**1. Build provenance (who built it, from which commit).** Verify the attestation binds the image to
+this repo's release workflow (needs the GitHub CLI):
 
 ```bash
 gh attestation verify oci://ghcr.io/linminer/artex-runner:v0.13.8 --repo linminer/ARTEX070
+```
+
+A pass proves the image was produced by `linminer/ARTEX070`'s release workflow from a specific commit
+— a locally-built or tampered image will not verify. Repeat for each image you run
+(`artex-panel`, `artex-runner`, `artex-worker`, `artex-egress`).
+
+**2. SBOM (what's inside).** Each image embeds a CycloneDX bill of materials of its Go modules and
+npm packages; pull it straight from the registry and inspect or scan it:
+
+```bash
+docker buildx imagetools inspect ghcr.io/linminer/artex-runner:v0.13.8 --format '{{ json .SBOM }}'
+# or feed it to your scanner of choice, e.g. grype ghcr.io/linminer/artex-runner:v0.13.8
+```
+
+**3. Provenance detail.** To read the raw SLSA provenance predicate (builder, source commit,
+materials):
+
+```bash
 docker buildx imagetools inspect ghcr.io/linminer/artex-runner:v0.13.8 --format '{{ json .Provenance }}'
 ```
 
 ## Building from source
 
-The most direct way to trust the binary is to build it yourself from a tag and compare — the build
+The most direct way to trust an image is to build it yourself from a tag and compare — the build
 stamps its version from `git describe`, so a clean tagged checkout reproduces the release version
-string. See [`INSTALL.md`](../INSTALL.md) and [`RELEASING.md`](RELEASING.md) for the build and
-release mechanics.
+string. `build.sh` is the Dockerfile's single build path. See [`INSTALL.md`](../INSTALL.md) and
+[`RELEASING.md`](RELEASING.md) for the build and release mechanics.
 
 ---
 

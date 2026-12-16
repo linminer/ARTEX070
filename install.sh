@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ARTEX install script: 1) all-Docker  2) local build & run
+# ARTEX install script: all-Docker (ARTEX is Docker only)
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
 

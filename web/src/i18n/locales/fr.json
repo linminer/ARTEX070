@@ -227,7 +227,6 @@
   "Agent": "Agent",
   "Agent \"{name}\" created": "Agent « {name} » créé",
   "Agent \"{name}\" deleted": "Agent « {name} » supprimé",
-  "Agent isolation is degraded: agent shells, tools and file tools run with the server's identity and may read its keys, config and database credentials.": "L'isolation des agents est dégradée : les shells, outils et outils de fichiers des agents s'exécutent avec l'identité du serveur et peuvent lire ses clés, sa configuration et ses identifiants de base de données.",
   "Agent is replying; type /btw to ask a side question…": "L'agent répond ; tapez /btw pour poser une question annexe…",
   "Agent is running": "L'agent est en cours d'exécution",
   "Agent list": "Liste des agents",

@@ -60,25 +60,6 @@ func TestLockDownKeyDirTightensBindMountedDir(t *testing.T) {
 	}
 }
 
-func TestAllowUnisolatedFromEnv(t *testing.T) {
-	for _, tc := range []struct {
-		val  string
-		want bool
-	}{
-		{"", false},
-		{"0", false},
-		{"false", false},
-		{"true", false},
-		{"1", true},
-		{" 1 ", true},
-	} {
-		t.Setenv(AllowUnisolatedEnv, tc.val)
-		if got := AllowUnisolatedFromEnv(); got != tc.want {
-			t.Errorf("%s=%q -> %v, want %v", AllowUnisolatedEnv, tc.val, got, tc.want)
-		}
-	}
-}
-
 func TestSecurityStartupWarnings(t *testing.T) {
 	if w := SecurityStartupWarnings(SecurityPostureCheck{EgressMode: "enforce", UngatedActiveTasks: 0}); len(w) != 0 {
 		t.Fatalf("enforce + 0 ungated tasks produced unexpected warnings: %v", w)

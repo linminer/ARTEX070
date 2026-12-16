@@ -38,8 +38,6 @@ export function MainContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   // Only set when the backend has the opt-in update check on (ARTEX_UPDATE_CHECK) and found a newer release.
   const [latest, setLatest] = useState("");
-  // Set when the server started with agent isolation degraded (server/isolation.go): the self-test failure.
-  const [degraded, setDegraded] = useState<string | null>(null);
   // Running backend version from /health, shown in the bottom-left corner. "dev (abc1234)" for local builds.
   const [version, setVersion] = useState("");
 
@@ -49,8 +47,6 @@ export function MainContent({ children }: { children: ReactNode }) {
       .then((h) => {
         const l = h.latest_version ?? "";
         setLatest(l && getLocalStorageValue(UPDATE_DISMISSED_KEY) !== l ? l : "");
-        // Degraded-isolation banner intentionally suppressed for this single-operator deployment.
-        setDegraded(null);
         const v = (h.version ?? "").trim();
         const commit = h.build?.commit?.slice(0, 7);
         setVersion(v === "dev" && commit ? `dev (${commit})` : /^\d/.test(v) ? `v${v}` : v);
@@ -67,20 +63,6 @@ export function MainContent({ children }: { children: ReactNode }) {
       {version}
     </div>
   ) : null;
-
-  // Not dismissible: it stays as long as the server runs without agent isolation.
-  const isolationBanner =
-    degraded !== null ? (
-      <div
-        role="alert"
-        title={degraded}
-        className="flex shrink-0 items-center justify-center gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-1 text-destructive text-xs"
-      >
-        {t(
-          "Agent isolation is degraded: agent shells, tools and file tools run with the server's identity and may read its keys, config and database credentials.",
-        )}
-      </div>
-    ) : null;
 
   const updateBanner = latest ? (
     <div className="flex shrink-0 items-center justify-center gap-2 border-b bg-muted/50 px-4 py-1 text-xs">
@@ -104,7 +86,6 @@ export function MainContent({ children }: { children: ReactNode }) {
   if (isFullBleed(pathname)) {
     return (
       <>
-        {isolationBanner}
         {updateBanner}
         {children}
         {versionBadge}
@@ -115,7 +96,6 @@ export function MainContent({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {isolationBanner}
       {updateBanner}
       <header
         className={cn(
