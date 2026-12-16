@@ -1,5 +1,11 @@
 # Security Policy
 
+This repository is **ARTEX070**, a security-reviewed fork of
+[BaaRai/ARTEX](https://github.com/BaaRai/ARTEX). For what this fork changes relative to upstream and
+how to verify a release, see [docs/PROVENANCE.md](docs/PROVENANCE.md); for the backdoor /
+exfiltration / application-security review, see
+[docs/security-audit-backdoor-exfil-2026-12-16.md](docs/security-audit-backdoor-exfil-2026-12-16.md).
+
 ## Supported Versions
 
 ARTEX is an autonomous penetration-testing tool. Security fixes are provided only for the latest official release line. The `main` branch is not considered a stable release and may change at any time.
@@ -8,13 +14,13 @@ Only the latest release line receives security fixes. Older releases do not rece
 
 Notes:
 - Please upgrade to the latest release before reporting a vulnerability.
-- Forks, custom builds from arbitrary commits, and modified versions are not covered by official support.
+- This policy covers the official ARTEX070 releases and `main`. Your own downstream forks, custom builds from arbitrary commits, and modified versions are not covered by this policy — reproduce an issue against a current official release before reporting it.
 
 ## Reporting a Vulnerability
 
 **Do not open a public issue for a security vulnerability.**
 
-Sign in to GitHub and use the [private vulnerability report form](https://github.com/BaaRai/ARTEX/security/advisories/new). You can also reach it from the repository's **Security and quality** tab under **Advisories** → **Report a vulnerability**. This is the only reporting channel.
+Sign in to GitHub and use this fork's [private vulnerability report form](https://github.com/linminer/ARTEX070/security/advisories/new). You can also reach it from this repository's **Security** tab under **Advisories** → **Report a vulnerability**. This is the only reporting channel. (Reports go to this fork's maintainer, not to upstream BaaRai/ARTEX.)
 
 Please include:
 - A description of the vulnerability and its expected impact.

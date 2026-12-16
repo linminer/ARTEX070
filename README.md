@@ -6,18 +6,23 @@
 
 **Autonomous penetration testing that keeps its receipts.**
 
+**ARTEX070** — a security-reviewed, containment-hardened distribution of
+[ARTEX](https://github.com/BaaRai/ARTEX).
+
 
 Self-hosted multi-agent offensive security. A planner explores, workers run real tools,
 and every finding stays bound to the assets and HTTP traffic that prove it.
 
-[![Release](https://badgen.net/github/release/BaaRai/ARTEX?label=release&color=6b34db)](https://github.com/BaaRai/ARTEX/releases)
-[![License](https://img.shields.io/github/license/BaaRai/ARTEX?color=6b34db)](LICENSE)
+[![Release](https://badgen.net/github/release/linminer/ARTEX070?label=release&color=6b34db)](https://github.com/linminer/ARTEX070/releases)
+[![License](https://img.shields.io/github/license/linminer/ARTEX070?color=6b34db)](LICENSE)
+[![CI](https://github.com/linminer/ARTEX070/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/linminer/ARTEX070/actions/workflows/ci.yml)
+[![Go](https://img.shields.io/github/go-mod/go-version/linminer/ARTEX070?color=6b34db)](go.mod)
+[![Security review](https://img.shields.io/badge/security-reviewed-6b34db)](docs/security-audit-backdoor-exfil-2026-12-16.md)
+[![Provenance](https://img.shields.io/badge/provenance-verifiable-6b34db)](docs/PROVENANCE.md)
 [![X](web/public/x-badge.svg)](https://x.com/racem_m3lm)
-[![CI](https://github.com/BaaRai/ARTEX/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BaaRai/ARTEX/actions/workflows/ci.yml)
-[![Go](https://img.shields.io/github/go-mod/go-version/BaaRai/ARTEX?color=6b34db)](go.mod)
 [![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh)
 
-[Quick start](#quick-start) · [Install guide](INSTALL.md) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Installation](#installation) · [Configuration](#configuration) · [Security](SECURITY.md)
+[Quick start](#quick-start) · [Install guide](INSTALL.md) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Installation](#installation) · [Configuration](#configuration) · [Security](SECURITY.md) · [Provenance](docs/PROVENANCE.md)
 
 [![Join us on Discord](https://img.shields.io/badge/JOIN%20US%20ON-DISCORD-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh) [![Follow me on X](web/public/x-badge-big.svg)](https://x.com/racem_m3lm)
 
@@ -44,11 +49,18 @@ justify it, and every autonomous action passes through scope rules, approval gat
 
 ---
 
-> **Security review.** ARTEX is an autonomous offensive-security tool, so how it contains itself
-> and handles data matters. A detailed backdoor / data-exfiltration and application-security review
-> of the codebase — covering the agent sandbox and egress controls, dependencies and supply chain,
-> authentication / SSO / RBAC, and prompt-injection containment — is published at
-> [docs/security-audit-backdoor-exfil-2026-12-16.md](docs/security-audit-backdoor-exfil-2026-12-16.md).
+> **Security review & provenance.** ARTEX is an autonomous offensive-security tool, so how it
+> contains itself and handles data matters — and because ARTEX070 is a fork of
+> [ARTEX](https://github.com/BaaRai/ARTEX), where the code came from matters too. Both are meant to
+> be *checked*, not taken on faith:
+>
+> - **Review** — a detailed backdoor / data-exfiltration and application-security review of the
+>   codebase (agent sandbox and egress controls, dependencies and supply chain,
+>   authentication / SSO / RBAC, prompt-injection containment):
+>   [docs/security-audit-backdoor-exfil-2026-12-16.md](docs/security-audit-backdoor-exfil-2026-12-16.md).
+> - **Provenance** — exactly what this fork changes vs upstream (**zero new dependencies**), the
+>   commands to reproduce that diff, and how to verify a release's checksums, Sigstore
+>   build-provenance attestation and SBOM: [docs/PROVENANCE.md](docs/PROVENANCE.md).
 
 ---
 
