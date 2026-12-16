@@ -6,6 +6,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Least-privilege default for every job: read-only access to the repo contents,
+# which is all the build/test/lint jobs need (checkout). Jobs that need more
+# declare their own block below (which fully overrides this one), e.g. `changes`
+# adds pull-requests: read for the paths filter.
+permissions:
+  contents: read
+
 jobs:
   # Which areas a pull request, or a push to main, changes. Each job below runs
   # only for its area; a manual run, and any failure of this job, run every job.
