@@ -3153,5 +3153,8 @@
   "Export tested IDs": "Xuất các ID đã kiểm thử",
   "Export the tested findings in this batch": "Xuất các phát hiện đã kiểm thử trong lô này",
   "Dismiss this tracked batch": "Bỏ lô được theo dõi này",
-  "Batch dismissed": "Đã bỏ lô"
+  "Batch dismissed": "Đã bỏ lô",
+  "Regenerate": "Tạo lại",
+  "Regenerating…": "Đang tạo lại…",
+  "Regenerate attack paths?": "Tạo lại các đường tấn công?"
 }

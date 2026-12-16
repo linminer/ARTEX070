@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Regenerate attack paths from the Attack Paths page.** The attack-path inference backfill — the idempotent pass that derives kill-chain links between findings — was reachable only from Settings, so looking at the paths on one page meant leaving for Settings to refresh them. The Attack Paths page now has a **Regenerate** button that runs the same pass and reloads the report in place (the Settings card stays as the canonical home). Because the pass is a global, every-operator-facing mutation, the button is routed through a single capability guard (`canRegenerateAttackPaths`) that returns `true` under today's single-user model and is the one place to gate to the manager role when multi-user/SSO lands.
+
 ## [0.13.7] - 2026-12-15 — Tracked retest batches, token burn-rate, redacted-mode fix
 
 ### Fixed

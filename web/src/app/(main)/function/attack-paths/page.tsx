@@ -4,14 +4,28 @@ import * as React from "react";
 
 import Link from "next/link";
 
-import { DownloadIcon, ShieldAlertIcon } from "lucide-react";
+import { DownloadIcon, RefreshCwIcon, ShieldAlertIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { auth } from "@/lib/auth";
+import { canRegenerateAttackPaths } from "@/lib/capabilities";
 import type { AttackPath, AttackPathReport } from "@/lib/types";
 
 function downloadBlob(filename: string, blob: Blob) {
@@ -69,7 +83,18 @@ export default function AttackPathsPage() {
   const [report, setReport] = React.useState<AttackPathReport | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [regenerating, setRegenerating] = React.useState(false);
+  // Bumped after a regenerate to re-run the loader without a full navigation.
+  const [refreshKey, setRefreshKey] = React.useState(0);
+  // Gate the global regenerate action. Resolved after mount so the single-user
+  // `true` and a future role check both read the client-side session, with no
+  // SSR/hydration mismatch (the button simply appears once mounted).
+  const [canRegen, setCanRegen] = React.useState(false);
+  React.useEffect(() => {
+    setCanRegen(canRegenerateAttackPaths(auth.getCurrentUser()));
+  }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey is a nonce kept as a dep to force a reload after a regenerate.
   React.useEffect(() => {
     let disposed = false;
     setLoading(true);
@@ -90,7 +115,23 @@ export default function AttackPathsPage() {
     return () => {
       disposed = true;
     };
-  }, []);
+  }, [refreshKey]);
+
+  // regenerate runs the global attack-path inference backfill (the same
+  // idempotent pass offered in Settings), then reloads the report so the new
+  // links show here without leaving the page. It only adds inferred links and
+  // never overwrites an agent- or operator-set one.
+  const regenerate = () => {
+    setRegenerating(true);
+    api
+      .inferAttackPath()
+      .then((r) => {
+        toast.success(t("Inferred {created} attack-path link(s) across {scanned} finding(s).", r));
+        setRefreshKey((k) => k + 1);
+      })
+      .catch((e) => toast.error(t("Inference failed: {error}", { error: (e as Error).message })))
+      .finally(() => setRegenerating(false));
+  };
 
   const paths = report?.paths ?? [];
   const keystones = report?.keystones ?? [];
@@ -186,6 +227,30 @@ export default function AttackPathsPage() {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        {canRegen && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button size="sm" disabled={regenerating || loading}>
+                <RefreshCwIcon className={regenerating ? "animate-spin" : undefined} />
+                {regenerating ? t("Regenerating…") : t("Regenerate")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("Regenerate attack paths?")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t(
+                    "Scans every finding and adds inferred links from each enabling ancestor (RCE, pivot, or working credentials) in its exploration lineage. Existing agent- and operator-set links are kept; running again only fills gaps.",
+                  )}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                <AlertDialogAction onClick={regenerate}>{t("Regenerate")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
         <div className="flex-1" />
         {report?.truncated && (
           <span className="text-muted-foreground text-xs">{t("Some attack paths were omitted.")}</span>

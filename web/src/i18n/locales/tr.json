@@ -3153,5 +3153,8 @@
   "Export tested IDs": "Test edilen kimlikleri dışa aktar",
   "Export the tested findings in this batch": "Bu kümede test edilen bulguları dışa aktar",
   "Dismiss this tracked batch": "Bu izlenen kümeyi kapat",
-  "Batch dismissed": "Küme kapatıldı"
+  "Batch dismissed": "Küme kapatıldı",
+  "Regenerate": "Yeniden oluştur",
+  "Regenerating…": "Yeniden oluşturuluyor…",
+  "Regenerate attack paths?": "Saldırı yolları yeniden oluşturulsun mu?"
 }

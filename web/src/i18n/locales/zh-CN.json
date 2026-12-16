@@ -3153,5 +3153,8 @@
   "Export tested IDs": "导出已测试的 ID",
   "Export the tested findings in this batch": "导出此批次中已测试的发现",
   "Dismiss this tracked batch": "忽略此跟踪批次",
-  "Batch dismissed": "已忽略批次"
+  "Batch dismissed": "已忽略批次",
+  "Regenerate": "重新生成",
+  "Regenerating…": "正在重新生成…",
+  "Regenerate attack paths?": "重新生成攻击路径？"
 }
