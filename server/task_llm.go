@@ -828,7 +828,9 @@ func (s *Server) agentsForTask(t *Task) *taskAgentBundle {
 	// cold-digest §7: background compaction of cold nodes. This per-task planner set
 	// (agentsForTask) is exactly what the engine actually drives through the authoritative
 	// resolver, so the Compactor must hook in here. The planner provider goes through task routing (§4: same model as the agent, resolved with the task's LLM chain); compaction uses Complete to generate the body in one shot.
-	pl.SetCompactor(agent.NewCompactor(plannerRuntime, "task-router"))
+	cmp := agent.NewCompactor(plannerRuntime, "task-router")
+	cmp.SetMaxTokens(plannerRuntime.maxTokens) // §4 body call follows the active profile's output cap (0 = no cap), like the planner itself — a fixed small cap truncated every summary on reasoning models (#550)
+	pl.SetCompactor(cmp)
 	// RSI shadow mode: select evidence-backed lessons for this task. Off by
 	// default; shadow logs what would be shown, inject appends the block.
 	s.wireTaskLessons(t, wk, pl)

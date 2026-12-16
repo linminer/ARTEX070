@@ -145,6 +145,52 @@ func TestCompactorCompressRetriesWithBetweenToolsOnAnthropic400(t *testing.T) {
 	}
 }
 
+// The §4 body call must carry the active profile's output cap (wired via
+// SetMaxTokens), not a hardcoded small cap. A fixed 1500 starved reasoning
+// models — the summary's reasoning trace ate the whole budget and every call
+// stopped on max_tokens — so compaction never produced a body.
+func TestCompactorCompressUsesProfileMaxTokens(t *testing.T) {
+	var (
+		mu   sync.Mutex
+		caps []float64
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var m map[string]any
+		_ = json.Unmarshal(raw, &m)
+		mu.Lock()
+		if v, ok := m["max_tokens"].(float64); ok {
+			caps = append(caps, v)
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"msg_4","type":"message","role":"assistant","content":[{"type":"text","text":"Summary (#10,#11)."}],"stop_reason":"end_turn","usage":{"input_tokens":10,"output_tokens":6}}`))
+	}))
+	defer srv.Close()
+
+	prov, err := llm.NewProvider(llm.Config{
+		Format:  llm.FormatAnthropic,
+		BaseURL: srv.URL,
+		APIKey:  "test-key",
+		Model:   "claude-sonnet-5-5",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	c := NewCompactor(prov, "claude-sonnet-5-5")
+	c.SetMaxTokens(func() int { return 9000 })
+	g, b, nodes := sampleCompactionInputs()
+	if _, err := c.compress(context.Background(), g, b, nodes); err != nil {
+		t.Fatalf("compress failed: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(caps) != 1 || caps[0] != 9000 {
+		t.Fatalf("expected the profile's max_tokens (9000) on the compaction request, got %v", caps)
+	}
+}
+
 func TestCompactorCompressRejectsTruncatedStopReason(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

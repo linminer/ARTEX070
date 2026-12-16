@@ -40,6 +40,15 @@ type Compactor struct {
 	cooldown time.Duration // min gap between compactions per task (§7 60s)
 	maxDur   time.Duration // hard cap on one background compaction
 
+	// maxTokens resolves the per-reply output cap for the §4 body call, following
+	// the currently active profile — the same resolver the planner/worker use. nil
+	// or a 0 return means "send no cap; the profile/server default decides", exactly
+	// like every other agent call. The body prompt bounds the summary's length, so
+	// the cap only needs to leave room for a reasoning model's trace plus the body;
+	// a fixed small cap starved reasoning models and truncated every summary (the
+	// §4 call does not force thinking off, #550).
+	maxTokens func() int
+
 	mu      sync.Mutex
 	running map[int64]bool
 	lastRun map[int64]time.Time
@@ -59,6 +68,26 @@ func NewCompactor(prov llm.Provider, model string) *Compactor {
 		running:  map[int64]bool{},
 		lastRun:  map[int64]time.Time{},
 	}
+}
+
+// SetMaxTokens wires the resolver for the §4 body call's output cap, so
+// compaction follows the active profile's cap like the planner, worker and main
+// agent. nil/unset or a 0 return sends no cap (the profile/server default
+// decides). Mirrors (*Planner).SetMaxTokens.
+func (c *Compactor) SetMaxTokens(fn func() int) {
+	if c == nil {
+		return
+	}
+	c.maxTokens = fn
+}
+
+// outputCap returns the §4 body call's MaxTokens: the active profile's cap, or 0
+// (send no cap) when no resolver is wired.
+func (c *Compactor) outputCap() int {
+	if c.maxTokens == nil {
+		return 0
+	}
+	return c.maxTokens()
 }
 
 // OnPlannerRound is the single entry the planner calls each wake-up. It bumps the
@@ -554,9 +583,13 @@ func isThinkingBetweenToolsError(err error) bool {
 // thinking setting avoids sending an unsupported parameter, #550).
 func (c *Compactor) compress(ctx context.Context, g *coldGraph, b block, nodeByID map[int64]*db.Node) (string, error) {
 	req := llm.CompletionRequest{
-		System:    []string{compressionSystem},
-		Messages:  []llm.Message{llm.UserText(buildCompressionInput(g, b, nodeByID))},
-		MaxTokens: 1500,
+		System:   []string{compressionSystem},
+		Messages: []llm.Message{llm.UserText(buildCompressionInput(g, b, nodeByID))},
+		// Follow the active profile's output cap (0 = no cap), like every other
+		// agent call. A fixed 1500 starved reasoning models — the §4 call no longer
+		// forces thinking off (#550), so the model's reasoning trace consumed the
+		// whole budget and every summary stopped on max_tokens before the body.
+		MaxTokens: c.outputCap(),
 	}
 	msg, stop, _, err := c.prov.Complete(ctx, req)
 	if err != nil && isThinkingBetweenToolsError(err) {
