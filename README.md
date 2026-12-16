@@ -44,6 +44,14 @@ justify it, and every autonomous action passes through scope rules, approval gat
 
 ---
 
+> **Security review.** ARTEX is an autonomous offensive-security tool, so how it contains itself
+> and handles data matters. A detailed backdoor / data-exfiltration and application-security review
+> of the codebase — covering the agent sandbox and egress controls, dependencies and supply chain,
+> authentication / SSO / RBAC, and prompt-injection containment — is published at
+> [docs/security-audit-backdoor-exfil-2026-12-16.md](docs/security-audit-backdoor-exfil-2026-12-16.md).
+
+---
+
 > **Installing ARTEX for the first time?** [INSTALL.md](INSTALL.md) has the three-command Docker
 > setup, the first login with the setup token, and fixes for the most common installation errors.
 
