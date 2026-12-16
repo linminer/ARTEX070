@@ -3161,5 +3161,14 @@
   "Auto-archive disabled": "Đã tắt tự động lưu trữ",
   "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Đã bật tự động lưu trữ: các tác vụ đã kết thúc nhàn rỗi quá {count} ngày sẽ được lưu trữ",
   "Auto-archive · retention window": "Tự động lưu trữ · khoảng thời gian lưu giữ",
-  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Tự động lưu trữ các tác vụ đã kết thúc (done / failed / timeout) vào bộ lưu trữ lạnh sau khi chúng nhàn rỗi bấy nhiêu ngày, để giữ cho tập hoạt động nhỏ gọn. <b>0 sẽ tắt tính năng này</b> (mặc định). Các tác vụ đã ghim không bao giờ bị lưu trữ, và một tác vụ đã lưu trữ có thể được khôi phục bất cứ lúc nào. Chỉ các tác vụ đã kết thúc bị ảnh hưởng; các tác vụ đang chạy hoặc tạm dừng được giữ nguyên."
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Tự động lưu trữ các tác vụ đã kết thúc (done / failed / timeout) vào bộ lưu trữ lạnh sau khi chúng nhàn rỗi bấy nhiêu ngày, để giữ cho tập hoạt động nhỏ gọn. <b>0 sẽ tắt tính năng này</b> (mặc định). Các tác vụ đã ghim không bao giờ bị lưu trữ, và một tác vụ đã lưu trữ có thể được khôi phục bất cứ lúc nào. Chỉ các tác vụ đã kết thúc bị ảnh hưởng; các tác vụ đang chạy hoặc tạm dừng được giữ nguyên.",
+  "Marked {marked} finding(s) as duplicates across {groups} group(s)": "Đã đánh dấu {marked} phát hiện là trùng lặp trong {groups} nhóm",
+  "No duplicate findings found": "Không tìm thấy phát hiện trùng lặp",
+  "Dedup failed: {error}": "Khử trùng lặp thất bại: {error}",
+  "Finding duplicates…": "Đang tìm bản trùng lặp…",
+  "Find duplicates": "Tìm bản trùng lặp",
+  "Find duplicate findings?": "Tìm các phát hiện trùng lặp?",
+  "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Nhóm các phát hiện đang mở có cùng lớp lỗ hổng và cùng chính xác các tài sản giữa các tác vụ, giữ lại phát hiện sớm nhất và đánh dấu phần còn lại là trùng lặp. Các phát hiện đã phân loại được giữ nguyên, và bạn có thể hoàn tác bất kỳ phát hiện nào bằng cách đổi lại trạng thái của nó.",
+  "Duplicate of {ref}": "Bản trùng của {ref}",
+  "Collapsed into the canonical finding by dedup": "Đã gộp vào phát hiện chuẩn bởi quá trình khử trùng lặp"
 }

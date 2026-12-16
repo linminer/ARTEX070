@@ -213,6 +213,11 @@ function FindingDetailInner() {
           <Separator orientation="vertical" className="mx-1 h-4" />
           <StatusBadge domain="severity" value={finding.severity} dot />
           <StatusBadge domain="finding" value={finding.status} dot />
+          {finding.duplicate_of && (
+            <Badge variant="outline" title={t("Collapsed into the canonical finding by dedup")}>
+              {t("Duplicate of {ref}", { ref: finding.duplicate_of })}
+            </Badge>
+          )}
           <ReportStateBadge state={finding.report_state} />
           <VerificationBadge finding={finding} />
           {finding.inherited && finding.source_task_id && (

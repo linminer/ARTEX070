@@ -48,6 +48,7 @@ import type {
   ExplorationNodeQuery,
   Finding,
   FindingAssetTree,
+  FindingDedupeResult,
   FindingDeepenResponse,
   FindingGroupsPage,
   FindingQuery,
@@ -1066,6 +1067,10 @@ export const api = {
   // Operator-triggered backfill: derive source='inferred' attack-path links between
   // existing findings from the exploration DAG. Re-runnable and idempotent.
   inferAttackPath: () => post<{ created: number; scanned: number }>("/exploration/attack-path/infer", {}),
+
+  // Collapse cross-task duplicate findings: active findings sharing a normalized
+  // vulnclass + identical asset set are marked status="duplicate" under the earliest.
+  dedupeFindings: () => post<FindingDedupeResult>("/exploration/findings/dedupe", {}),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(

@@ -589,6 +589,7 @@ export interface Finding {
   summary: string;
   evidence: string;
   report?: string; // detailed report (Markdown); returned only by the detail endpoint, empty in lists
+  duplicate_of?: string; // ref code of the canonical finding this was collapsed into by dedup; set only when status==="duplicate", detail endpoint only
   intent_id?: string;
   param_id?: string;
   task_id?: string;
@@ -599,6 +600,13 @@ export interface Finding {
   ts: string;
   last_retest_at?: string; // most recent completed retest time (RFC3339); omitted when never retested
   last_retest_verdict?: "reproduced" | "fixed" | "inconclusive"; // most recent completed retest outcome
+}
+
+// FindingDedupeResult summarizes a cross-task finding dedup pass.
+export interface FindingDedupeResult {
+  scanned: number; // fingerprintable candidate findings examined
+  groups: number; // duplicate groups collapsed
+  marked: number; // findings newly marked status="duplicate"
 }
 
 // FindingsPage is the server-side paginated response of the findings list.

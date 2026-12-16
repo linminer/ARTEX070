@@ -38,6 +38,7 @@ type DBFinding struct {
 	VerificationStatus string // verified / unverified / blocked / not_assessed / false_positive
 	VerificationNote   string // why the status was reached; empty when verified
 	Report             string // detailed report (Markdown); only populated by GetFinding, not by list queries
+	DuplicateOf        *int64 // canonical finding this was collapsed into by dedup; only populated by GetFinding. Meaningful only while Status=="duplicate".
 	CreatedAt          time.Time
 	TaskDescription    string // populated via LEFT JOIN on tasks
 
@@ -896,13 +897,13 @@ func (d *DB) FindingStatsForCompany(company string) (*FindingStats, error) {
 func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 	f := &DBFinding{}
 	var aidsJSON string
-	err := d.QueryRow(`SELECT `+findingSelectCols+`, COALESCE(f.report, '')
+	err := d.QueryRow(`SELECT `+findingSelectCols+`, COALESCE(f.report, ''), f.duplicate_of
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.ReportState, &f.CreatedAt,
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.AffectedParty, &f.Report)
+		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.PoELevel, &f.VerificationStatus, &f.VerificationNote, &f.Counterevidence, &f.ConfidenceRationale, &f.RefCode, &f.TrafficCount, &f.LastRetestAt, &f.LastRetestVerdict, &f.AffectedParty, &f.Report, &f.DuplicateOf)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
