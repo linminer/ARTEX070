@@ -19,12 +19,8 @@ and every finding stays bound to the assets and HTTP traffic that prove it.
 [![Go](https://img.shields.io/github/go-mod/go-version/linminer/ARTEX070?color=6b34db)](go.mod)
 [![Security review](https://img.shields.io/badge/security-reviewed-6b34db)](docs/security-audit-backdoor-exfil-2026-12-16.md)
 [![Provenance](https://img.shields.io/badge/provenance-verifiable-6b34db)](docs/PROVENANCE.md)
-[![X](web/public/x-badge.svg)](https://x.com/racem_m3lm)
-[![Discord](https://img.shields.io/badge/Discord-join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh)
 
 [Quick start](#quick-start) · [Install guide](INSTALL.md) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Installation](#installation) · [Configuration](#configuration) · [Security](SECURITY.md) · [Provenance](docs/PROVENANCE.md)
-
-[![Join us on Discord](https://img.shields.io/badge/JOIN%20US%20ON-DISCORD-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/VKyvMTcgXh) [![Follow me on X](web/public/x-badge-big.svg)](https://x.com/racem_m3lm)
 
 </div>
 
