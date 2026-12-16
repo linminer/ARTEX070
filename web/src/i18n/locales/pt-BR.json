@@ -3170,5 +3170,6 @@
   "Find duplicate findings?": "Encontrar descobertas duplicadas?",
   "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Agrupa descobertas abertas que compartilham uma classe de vulnerabilidade e exatamente os mesmos ativos entre tarefas, mantém a mais antiga e marca as demais como duplicadas. Descobertas já triadas são mantidas intactas, e você pode desfazer qualquer uma alterando o status novamente.",
   "Duplicate of {ref}": "Duplicada de {ref}",
-  "Collapsed into the canonical finding by dedup": "Agrupada na descoberta canônica pela deduplicação"
+  "Collapsed into the canonical finding by dedup": "Agrupada na descoberta canônica pela deduplicação",
+  "Only a manager can change this setting.": "Somente um gerente pode alterar esta configuração."
 }

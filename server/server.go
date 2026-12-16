@@ -1109,6 +1109,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/auth/login", perm.Public, s.authLogin)
 	s.handle(mux, "POST /api/auth/change-password", perm.Public, s.authChangePassword)
 	s.handle(mux, "POST /api/auth/logout", perm.Public, s.authLogout)
+	s.handle(mux, "GET /api/auth/me", perm.Public, s.authMe)
 
 	s.handle(mux, "GET /api/health", perm.Public, s.health)
 	s.handle(mux, "GET /api/ready", perm.Public, s.ready)
@@ -4914,6 +4915,22 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
 		return
+	}
+	// Manager-only settings: the privacy / retention controls are part of the
+	// administrative surface, so an operator may not change them even though the
+	// rest of this endpoint is operator-accessible. Checked up front — if a
+	// non-manager sends any of these, nothing is written. (redacted_mode and the
+	// retention window today; SSO config joins this list in phase 2.)
+	if req.RedactedMode != nil || req.TaskRetentionDays != nil {
+		mgr, err := s.isManager(r)
+		if err != nil {
+			writeErr(w, 503, errDataSourceUnavailable)
+			return
+		}
+		if !mgr {
+			writeErr(w, 403, "Only a manager can change redacted mode or the retention window")
+			return
+		}
 	}
 	// Validated before any other field is written, so a bad value changes nothing.
 	var noise egress.Profile

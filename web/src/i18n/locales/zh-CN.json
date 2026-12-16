@@ -3170,5 +3170,6 @@
   "Find duplicate findings?": "查找重复的发现？",
   "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "将跨任务中共享同一漏洞类别且资产完全相同的未处理发现分组，保留最早的一个，并将其余标记为重复。已完成分级的发现不受影响，你可以通过改回其状态来撤销任何操作。",
   "Duplicate of {ref}": "{ref} 的重复项",
-  "Collapsed into the canonical finding by dedup": "已通过去重合并到规范发现"
+  "Collapsed into the canonical finding by dedup": "已通过去重合并到规范发现",
+  "Only a manager can change this setting.": "只有管理员可以更改此设置。"
 }

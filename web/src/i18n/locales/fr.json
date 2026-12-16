@@ -3170,5 +3170,6 @@
   "Find duplicate findings?": "Rechercher les résultats en double ?",
   "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Regroupe les résultats ouverts qui partagent une classe de vulnérabilité et exactement les mêmes actifs entre les tâches, conserve le plus ancien et marque les autres comme doublons. Les résultats déjà triés sont laissés intacts, et vous pouvez annuler l'opération en modifiant à nouveau le statut.",
   "Duplicate of {ref}": "Doublon de {ref}",
-  "Collapsed into the canonical finding by dedup": "Fusionné avec le résultat canonique par la déduplication"
+  "Collapsed into the canonical finding by dedup": "Fusionné avec le résultat canonique par la déduplication",
+  "Only a manager can change this setting.": "Seul un gestionnaire peut modifier ce paramètre."
 }

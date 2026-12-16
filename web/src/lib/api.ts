@@ -386,6 +386,9 @@ export const api = {
     post<{ token: string }>("/auth/init", { password, setup_token: setupToken }),
   changePassword: (oldPassword: string, newPassword: string) =>
     post<{ ok: boolean }>("/auth/change-password", { old_password: oldPassword, new_password: newPassword }),
+  // Authoritative current-user identity + role (the JWT carries only the
+  // username; role must be read fresh, never cached in the token).
+  me: () => get<{ id: string; username: string; display_name: string; email: string; role: string }>("/auth/me"),
 
   // ---- tasks ----
   tasks: (companyId: number | null = null) =>

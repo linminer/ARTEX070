@@ -19,7 +19,10 @@ import { api } from "@/lib/api";
 // stored data is never changed, and turning it off restores the real values. The
 // mapping is deterministic and consistent, so a masked attack chain still reads
 // as two distinct hosts.
-export function RedactedModeCard() {
+// canManage is the manager-tier gate: operators see the current state read-only
+// (the Switch is disabled and a hint is shown); only a manager can toggle it.
+// The server enforces the same boundary in PUT /api/settings.
+export function RedactedModeCard({ canManage = true }: { canManage?: boolean }) {
   const [enabled, setEnabled] = React.useState<boolean | null>(null);
   const [saving, setSaving] = React.useState(false);
   const latestRequest = React.useRef(0);
@@ -44,6 +47,7 @@ export function RedactedModeCard() {
   }, [refresh]);
 
   const toggle = (v: boolean) => {
+    if (!canManage) return; // manager-only; server enforces too
     setEnabled(v); // optimistic
     setSaving(true);
     api
@@ -78,16 +82,19 @@ export function RedactedModeCard() {
           )}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex items-center justify-between gap-4">
-        <Label htmlFor="redacted-mode" className="text-sm font-normal text-muted-foreground">
-          {t("Mask identifiable data")}
-        </Label>
-        <Switch
-          id="redacted-mode"
-          checked={enabled ?? false}
-          disabled={enabled === null || saving}
-          onCheckedChange={toggle}
-        />
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="redacted-mode" className="font-normal text-muted-foreground text-sm">
+            {t("Mask identifiable data")}
+          </Label>
+          <Switch
+            id="redacted-mode"
+            checked={enabled ?? false}
+            disabled={enabled === null || saving || !canManage}
+            onCheckedChange={toggle}
+          />
+        </div>
+        {!canManage && <p className="text-muted-foreground text-xs">{t("Only a manager can change this setting.")}</p>}
       </CardContent>
     </Card>
   );

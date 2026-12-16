@@ -19,8 +19,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import { canManageSecuritySettings } from "@/lib/capabilities";
 import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSendMode } from "@/lib/chat-send-mode";
 import type { Settings } from "@/lib/types";
 
@@ -64,6 +66,9 @@ export default function SystemSettingsPage() {
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
   const { set: keenableKeySet, input: keenableKeyInput } = apiKeys.keenable;
   const { pythonInterpreter: pyInterp, workers, retestConcurrency, taskRetentionDays } = runtime;
+  // Manager-only: the privacy / retention surface. Operators see the current
+  // value read-only; the real boundary is the server check in PUT /api/settings.
+  const canManageSecurity = canManageSecuritySettings(useCurrentUser());
   const saving = requests.save.pending;
   const savingKey = requests.braveKey.pending;
   const savingTavilyKey = requests.tavilyKey.pending;
@@ -116,6 +121,7 @@ export default function SystemSettingsPage() {
   };
 
   const saveTaskRetention = () => {
+    if (!canManageSecurity) return; // manager-only; server enforces too
     const n = Number(taskRetentionDays);
     if (!Number.isInteger(n) || n < 0) {
       toast.error(t("Retention must be a whole number of days (0 to disable)"));
@@ -429,7 +435,7 @@ export default function SystemSettingsPage() {
         <OperatingModeCard />
         <NoiseProfileCard />
         <YoloModeCard />
-        <RedactedModeCard />
+        <RedactedModeCard canManage={canManageSecurity} />
         <AttackPathInferenceCard />
         <DNSLogCard />
 
@@ -1010,13 +1016,16 @@ export default function SystemSettingsPage() {
                 className="w-32 font-mono text-sm"
                 placeholder="0"
                 value={taskRetentionDays}
-                disabled={!loaded || savingRetention}
+                disabled={!loaded || savingRetention || !canManageSecurity}
                 onChange={(e) => dispatch({ type: "runtimeChanged", patch: { taskRetentionDays: e.target.value } })}
               />
-              <Button onClick={saveTaskRetention} disabled={!loaded || savingRetention}>
+              <Button onClick={saveTaskRetention} disabled={!loaded || savingRetention || !canManageSecurity}>
                 {t("Save")}
               </Button>
             </div>
+            {!canManageSecurity && (
+              <p className="text-muted-foreground text-xs">{t("Only a manager can change this setting.")}</p>
+            )}
           </CardContent>
         </Card>
 
