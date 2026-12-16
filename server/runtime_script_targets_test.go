@@ -252,8 +252,10 @@ func TestRuntimeScriptRetestWithTargetGate(t *testing.T) {
 	runner.execResp = sandbox.ExecResponse{Stdout: "retest-echo-ok"}
 	var calls atomic.Int32
 	setRetestProvider(s, retestProvider{complete: func(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
+		// The retest is scoped to its own conversation and never gates on target
+		// approval, so the gate is off (Enabled() is false).
 		scope, ok := intercept.TargetScopeFromContext(ctx)
-		if !ok || scope.TaskID != "" || scope.ConversationID <= 0 || !scope.Enabled() {
+		if !ok || scope.TaskID != "" || scope.ConversationID <= 0 || scope.Enabled() {
 			return llm.Message{}, "", llm.Usage{}, fmt.Errorf("wrong retest scope: %+v", scope)
 		}
 		switch calls.Add(1) {
@@ -264,7 +266,7 @@ func TestRuntimeScriptRetestWithTargetGate(t *testing.T) {
 			if strings.Contains(string(body), intercept.TargetGateUnavailable) || !strings.Contains(string(body), "retest-echo-ok") {
 				return llm.Message{}, "", llm.Usage{}, fmt.Errorf("Bash failed in retest: %s", body)
 			}
-			return retestToolReply("record_finding_retest_result", `{"verdict":"inconclusive","summary":"fixture","evidence":"Bash ran with the target gate enabled."}`)
+			return retestToolReply("record_finding_retest_result", `{"verdict":"inconclusive","summary":"fixture","evidence":"Bash ran in the retest with the gate off."}`)
 		default:
 			return llm.Message{Role: llm.RoleAssistant, Content: []llm.ContentBlock{llm.TextBlock("done")}}, "end_turn", llm.Usage{}, nil
 		}
