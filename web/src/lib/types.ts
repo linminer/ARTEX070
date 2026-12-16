@@ -1342,6 +1342,39 @@ export interface SsoConfig {
   redirect_uri: string;
 }
 
+// AdminUser is one row of the manager-only user roster (GET /api/users and the
+// admin mutation endpoints). password_hash is never serialized. A disabled
+// account has disabled_at set; is_break_glass marks the seeded emergency account
+// (which the server refuses to disable when it is the last one enabled).
+export interface AdminUser {
+  id: number;
+  username: string;
+  display_name: string;
+  email?: string;
+  source: string; // local | oidc | saml | ldap | scim
+  role: string; // operator | manager
+  is_break_glass: boolean;
+  disabled_at?: string;
+  created_at: string;
+  updated_at: string;
+  last_login_at?: string;
+}
+
+// AdminUserSession is one of a user's sign-in sessions (GET
+// /api/users/{id}/sessions). active folds revoked / expired / disabled-user into
+// a single verdict the server computes.
+export interface AdminUserSession {
+  id: string;
+  user_id: number;
+  created_at: string;
+  expires_at: string;
+  last_seen_at: string;
+  revoked_at?: string;
+  user_agent: string;
+  client_ip: string;
+  active: boolean;
+}
+
 export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // agents auto-bind traffic evidence, off by default; does not affect manual binding

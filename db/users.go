@@ -205,6 +205,40 @@ func (d *DB) GetUserByUsername(username string) (*User, error) {
 	return d.getUser(`SELECT `+userCols+` FROM users WHERE lower(username)=lower($1)`, strings.TrimSpace(username))
 }
 
+// ListUsers returns every user, ordered by username (case-insensitively, as
+// the unique index compares). Disabled users are included; PasswordHash is
+// never serialized (json:"-"). The list is small (an operator-managed roster),
+// so it is returned whole.
+func (d *DB) ListUsers() ([]*User, error) {
+	rows, err := d.Query(`SELECT ` + userCols + ` FROM users ORDER BY lower(username)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// EnableUser clears disabled_at, letting the account sign in again. It does not
+// restore the sessions DisableUser revoked — the user signs in afresh. ok is
+// false when the user does not exist; enabling an already-enabled user keeps
+// disabled_at NULL and returns ok true.
+func (d *DB) EnableUser(id int64) (ok bool, err error) {
+	res, err := d.Exec(`UPDATE users SET disabled_at=NULL, updated_at=now() WHERE id=$1`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // SetUserPassword stores a new bcrypt hash; an empty hash clears the local
 // password. A user from an identity provider cannot get one
 // (ErrUserInvalid, users_password_local_only). It does not revoke sessions:
@@ -399,6 +433,29 @@ func (d *DB) RevokeSession(id string) (ok bool, err error) {
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
+}
+
+// ListUserSessions returns the user's session rows that still exist (expired
+// ones are removed by DeleteExpiredSessions), newest activity first. Revoked
+// rows that have not yet expired are included so the console can show them as
+// signed out; UserSession.Active reports the live ones. Username and
+// UserDisabled are not populated here — the caller knows the user.
+func (d *DB) ListUserSessions(userID int64) ([]UserSession, error) {
+	rows, err := d.Query(`SELECT id, user_id, created_at, expires_at, last_seen_at, revoked_at, user_agent, client_ip
+FROM user_sessions WHERE user_id=$1 ORDER BY last_seen_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []UserSession
+	for rows.Next() {
+		var s UserSession
+		if err := rows.Scan(&s.ID, &s.UserID, &s.CreatedAt, &s.ExpiresAt, &s.LastSeenAt, &s.RevokedAt, &s.UserAgent, &s.ClientIP); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
 }
 
 // RevokeUserSessions revokes every session of the user that is not revoked yet
