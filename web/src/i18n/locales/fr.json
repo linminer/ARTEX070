@@ -3153,5 +3153,8 @@
   "Export tested IDs": "Exporter les ID testés",
   "Export the tested findings in this batch": "Exporter les constats testés de ce lot",
   "Dismiss this tracked batch": "Ignorer ce lot suivi",
-  "Batch dismissed": "Lot ignoré"
+  "Batch dismissed": "Lot ignoré",
+  "Regenerate": "Régénérer",
+  "Regenerating…": "Régénération…",
+  "Regenerate attack paths?": "Régénérer les chemins d'attaque ?"
 }
