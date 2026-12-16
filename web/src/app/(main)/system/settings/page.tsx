@@ -35,6 +35,7 @@ import { AttackPathInferenceCard } from "./attack-path-inference-card";
 import { NoiseProfileCard } from "./noise-profile-card";
 import { OperatingModeCard } from "./operating-mode-card";
 import { RedactedModeCard } from "./redacted-mode-card";
+import { SsoCard } from "./sso-card";
 import { YoloModeCard } from "./yolo-mode-card";
 
 // Renders a translated string, turning <b>…</b> and <code>…</code> spans into elements, so a sentence with emphasis stays one key.
@@ -436,6 +437,7 @@ export default function SystemSettingsPage() {
         <NoiseProfileCard />
         <YoloModeCard />
         <RedactedModeCard canManage={canManageSecurity} />
+        <SsoCard canManage={canManageSecurity} />
         <AttackPathInferenceCard />
         <DNSLogCard />
 

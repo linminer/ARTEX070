@@ -813,7 +813,21 @@ func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, errDataSourceUnavailable)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"initialized": u != nil && u.PasswordHash != ""})
+	// SSO availability is advisory for the login page (show the button, hide the
+	// password form when enforced). A config read error must not fail the whole
+	// status check — the page still needs {initialized} to route first-run setup
+	// — so it degrades to "no SSO". sso_enabled reflects ready(), not the bare
+	// Enabled flag: a half-configured provider offers no button.
+	ssoEnabled, ssoEnforced := false, false
+	if cfg, cerr := loadOIDCConfig(pg); cerr == nil {
+		ssoEnabled = cfg.ready()
+		ssoEnforced = ssoEnabled && cfg.Enforce
+	}
+	writeJSON(w, 200, map[string]any{
+		"initialized":  u != nil && u.PasswordHash != "",
+		"sso_enabled":  ssoEnabled,
+		"sso_enforced": ssoEnforced,
+	})
 }
 
 // setupTokenOut is where the setup token is printed: the stderr of the process.
@@ -1224,6 +1238,23 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if u == nil || u.PasswordHash == "" || !match {
 		writeErr(w, 401, "Incorrect username or password")
 		return
+	}
+	// Enforce-SSO: once single sign-on is required, only break-glass accounts
+	// may still sign in with a password — the escape hatch that keeps an outage
+	// in the identity provider from locking everyone out. Checked only after a
+	// correct password, so it leaks nothing about which accounts exist, and
+	// gated on ready() inside loadOIDCConfig's caller via cfg.Enforce (which the
+	// config API only lets a manager set once the provider is enabled).
+	if !u.IsBreakGlass && s.m != nil && s.m.pg != nil {
+		cfg, cerr := loadOIDCConfig(s.m.pg)
+		if cerr != nil {
+			writeErr(w, 503, errDataSourceUnavailable)
+			return
+		}
+		if cfg.Enforce {
+			writeErr(w, 403, "Single sign-on is required for this account. Use \"Sign in with Microsoft\".")
+			return
+		}
 	}
 	tok, err := s.issueSession(r, u, version)
 	if err != nil {

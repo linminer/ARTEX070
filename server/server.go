@@ -1110,6 +1110,11 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/auth/change-password", perm.Public, s.authChangePassword)
 	s.handle(mux, "POST /api/auth/logout", perm.Public, s.authLogout)
 	s.handle(mux, "GET /api/auth/me", perm.Public, s.authMe)
+	// Entra OIDC sign-in — the browser is redirected here and back, so these
+	// are GET and Public (no bearer token exists yet). They validate state,
+	// nonce and the id_token signature themselves.
+	s.handle(mux, "GET /api/auth/oidc/start", perm.Public, s.oidcStart)
+	s.handle(mux, "GET /api/auth/oidc/callback", perm.Public, s.oidcCallback)
 
 	s.handle(mux, "GET /api/health", perm.Public, s.health)
 	s.handle(mux, "GET /api/ready", perm.Public, s.ready)
@@ -1296,6 +1301,11 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/settings/dnslog/test", perm.Authenticated, s.testDNSLog)
 	s.handle(mux, "GET /api/settings", perm.Authenticated, s.getSettings)
 	s.handle(mux, "PUT /api/settings", perm.Authenticated, s.putSettings)
+	// Single sign-on (Entra OIDC) provider config — the administrative surface,
+	// so manager-only. The secret is write-only (never returned).
+	s.handle(mux, "GET /api/settings/oidc", perm.Manager, s.getOIDCConfig)
+	s.handle(mux, "PUT /api/settings/oidc", perm.Manager, s.putOIDCConfig)
+	s.handle(mux, "POST /api/settings/oidc/test", perm.Manager, s.testOIDCConfig)
 	s.handle(mux, "GET /api/settings/noise", perm.Authenticated, s.noiseStatus) // current noise profile + per-host counters (no reset)
 	// Vulnerability IM push. Channels are "multi-instance + per-instance filter rules" resources, so they get their own group of
 	// REST endpoints instead of being stuffed into the flat /api/settings key-value store.
