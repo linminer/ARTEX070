@@ -18,12 +18,48 @@ import { readReturnTo } from "@/lib/navigation";
 
 import { initialLoginPageState, loginPageReducer } from "./_state/login-page.reducer";
 
+// The Microsoft four-square mark, for the SSO button.
+function MicrosoftLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 21 21" aria-hidden="true" className={className}>
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+  );
+}
+
+// ssoStartUrl is the server-driven sign-in entry point, carrying the page the
+// user was trying to reach so the callback can land them back there.
+function ssoStartUrl(): string {
+  const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+  return returnTo ? `/api/auth/oidc/start?returnTo=${encodeURIComponent(returnTo)}` : "/api/auth/oidc/start";
+}
+
+// oidcErrorMessage maps the short code the callback puts in the URL fragment to
+// a user-facing message. The detailed cause is logged server-side only.
+function oidcErrorMessage(code: string): string {
+  switch (code) {
+    case "disabled":
+      return t("Single sign-on is not configured.");
+    case "disabled_account":
+      return t("Your account is disabled. Contact an administrator.");
+    default:
+      return t("Single sign-on failed. Try again, or sign in with a password.");
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [state, dispatch] = useReducer(loginPageReducer, initialLoginPageState);
   const { password, agreed } = state.form;
   const { open: termsOpen, readToEnd } = state.terms;
   const { checking, submitting: loading, error } = state.status;
+  const { enabled: ssoEnabled, enforced: ssoEnforced, showPassword } = state.sso;
+  // The password form is the break-glass path: shown unless SSO is enforced and
+  // the user hasn't asked to reveal it.
+  const passwordVisible = !ssoEnforced || showPassword;
   const termsBodyRef = useRef<HTMLDivElement>(null);
 
   // Scroll to the bottom of the terms (including when everything fits without scrolling) to unlock "Agree".
@@ -43,6 +79,28 @@ export default function LoginPage() {
   }, [termsOpen]);
 
   useEffect(() => {
+    // The OIDC callback redirects here with the result in the URL *fragment*
+    // (never the query — a fragment is not sent to the server and stays out of
+    // logs and the Referer header). A fresh token wins over any stale one.
+    const hash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
+    if (hash) {
+      const frag = new URLSearchParams(hash);
+      const ssoToken = frag.get("token");
+      if (ssoToken) {
+        auth.setToken(ssoToken);
+        const returnTo = frag.get("returnTo") || "/";
+        window.location.replace(returnTo);
+        return;
+      }
+      const oidcError = frag.get("oidc_error");
+      if (oidcError) {
+        // Drop the fragment so a reload doesn't re-show the error, then fall
+        // through to the normal status check to render the form.
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+        dispatch({ type: "statusCheckFailed", error: oidcErrorMessage(oidcError) });
+      }
+    }
+
     // Already signed in — go straight to the main UI (static export has no middleware to do this redirect).
     const token = auth.getToken();
     if (token) {
@@ -54,8 +112,12 @@ export default function LoginPage() {
     }
     api
       .authStatus()
-      .then(({ initialized }) => {
-        if (!initialized) router.replace("/setup");
+      .then(({ initialized, sso_enabled, sso_enforced }) => {
+        if (!initialized) {
+          router.replace("/setup");
+          return;
+        }
+        dispatch({ type: "ssoChanged", patch: { enabled: sso_enabled, enforced: sso_enforced } });
       })
       .catch(() => dispatch({ type: "statusCheckFailed", error: t("Unable to connect to the backend service") }))
       .finally(() => dispatch({ type: "statusChecked" }));
@@ -117,50 +179,85 @@ export default function LoginPage() {
           <div className="space-y-4 text-center">
             <h2 className="text-2xl font-medium tracking-tight">{t("Sign in")}</h2>
             <p className="mx-auto max-w-xl text-muted-foreground">
-              {t("Welcome back — enter your password to continue using ARTEX")}
+              {ssoEnforced
+                ? t("Sign in with your organization account to continue using ARTEX")
+                : t("Welcome back — enter your password to continue using ARTEX")}
             </p>
           </div>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="username">{t("Username")}</Label>
-              <Input id="username" value="ARTEX" readOnly className="bg-muted text-muted-foreground" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">{t("Password")}</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => dispatch({ type: "formChanged", patch: { password: e.target.value } })}
-                placeholder={t("Enter your password")}
-                autoFocus
-                autoComplete="current-password"
-              />
-            </div>
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="agree-terms"
-                checked={agreed}
-                onCheckedChange={(v) => dispatch({ type: "formChanged", patch: { agreed: v === true } })}
-                className="mt-0.5"
-              />
-              <Label htmlFor="agree-terms" className="text-sm font-normal leading-relaxed text-muted-foreground">
-                {agreeBefore}
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: "termsChanged", patch: { open: true } })}
-                  className="mx-0.5 font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  {t("Terms of Use")}
-                </button>
-                {agreeAfter}
-              </Label>
-            </div>
+          <div className="flex flex-col gap-4">
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
-              {loading ? t("Signing in...") : t("Sign in")}
-            </Button>
-          </form>
+
+            {ssoEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-2"
+                onClick={() => window.location.assign(ssoStartUrl())}
+              >
+                <MicrosoftLogo className="size-4" />
+                {t("Sign in with Microsoft")}
+              </Button>
+            )}
+
+            {ssoEnabled && passwordVisible && (
+              <div className="flex items-center gap-3 text-muted-foreground text-xs">
+                <span className="h-px flex-1 bg-border" />
+                {t("or")}
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            )}
+
+            {passwordVisible ? (
+              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="username">{t("Username")}</Label>
+                  <Input id="username" value="ARTEX" readOnly className="bg-muted text-muted-foreground" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="password">{t("Password")}</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => dispatch({ type: "formChanged", patch: { password: e.target.value } })}
+                    placeholder={t("Enter your password")}
+                    autoFocus
+                    autoComplete="current-password"
+                  />
+                </div>
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="agree-terms"
+                    checked={agreed}
+                    onCheckedChange={(v) => dispatch({ type: "formChanged", patch: { agreed: v === true } })}
+                    className="mt-0.5"
+                  />
+                  <Label htmlFor="agree-terms" className="text-sm font-normal leading-relaxed text-muted-foreground">
+                    {agreeBefore}
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: "termsChanged", patch: { open: true } })}
+                      className="mx-0.5 font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      {t("Terms of Use")}
+                    </button>
+                    {agreeAfter}
+                  </Label>
+                </div>
+                <Button type="submit" className="w-full" disabled={loading || !password || !agreed}>
+                  {loading ? t("Signing in...") : t("Sign in")}
+                </Button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "ssoChanged", patch: { showPassword: true } })}
+                className="text-center text-muted-foreground text-sm underline-offset-4 hover:underline"
+              >
+                {t("Use a break-glass password instead")}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

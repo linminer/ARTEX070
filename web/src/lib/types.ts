@@ -1329,6 +1329,19 @@ export interface TrafficHost {
 }
 
 // ---- App settings (runtime toggles) ----
+// SsoConfig is the Entra OIDC provider configuration (manager-only). The
+// client secret is write-only, so only client_secret_set is read back.
+// redirect_uri is computed server-side from the request origin — the value the
+// admin must register in the Entra app.
+export interface SsoConfig {
+  enabled: boolean;
+  enforce: boolean;
+  tenant_id: string;
+  client_id: string;
+  client_secret_set: boolean;
+  redirect_uri: string;
+}
+
 export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // agents auto-bind traffic evidence, off by default; does not affect manual binding

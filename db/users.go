@@ -77,6 +77,24 @@ func validUsername(username string) error {
 	return nil
 }
 
+// CutUsername sanitizes an externally supplied name (e.g. an OIDC
+// preferred_username) into something CreateUser will accept: trimmed, with
+// control characters removed and cut to UsernameMaxChars runes. It may return
+// "" (the input was all control characters), which the caller must handle.
+func CutUsername(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(strings.TrimSpace(s), ""))
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) <= UsernameMaxChars {
+		return s
+	}
+	return string([]rune(s)[:UsernameMaxChars])
+}
+
 // cutUTF8 returns s cut to at most max bytes, on a character boundary, as
 // valid UTF-8.
 func cutUTF8(s string, max int) string {

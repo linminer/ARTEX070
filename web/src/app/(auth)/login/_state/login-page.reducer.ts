@@ -16,10 +16,19 @@ export type LoginStatus = {
   error: string;
 };
 
+// Single sign-on availability, read from /auth/status. enforced hides the
+// password form; showPassword re-reveals it for a break-glass sign-in.
+export type LoginSso = {
+  enabled: boolean;
+  enforced: boolean;
+  showPassword: boolean;
+};
+
 export type LoginPageState = {
   form: LoginForm;
   terms: LoginTerms;
   status: LoginStatus;
+  sso: LoginSso;
 };
 
 export type LoginPageAction =
@@ -28,6 +37,7 @@ export type LoginPageAction =
   | { type: "termsAgreed" }
   | { type: "statusCheckFailed"; error: string }
   | { type: "statusChecked" }
+  | { type: "ssoChanged"; patch: Partial<LoginSso> }
   | { type: "validationFailed"; error: string }
   | { type: "submitStarted" }
   | { type: "submitFailed"; error: string }
@@ -37,6 +47,7 @@ export const initialLoginPageState: LoginPageState = {
   form: { password: "", agreed: false },
   terms: { open: false, readToEnd: false },
   status: { checking: true, submitting: false, error: "" },
+  sso: { enabled: false, enforced: false, showPassword: false },
 };
 
 function withStatus(state: LoginPageState, patch: Partial<LoginStatus>): LoginPageState {
@@ -51,6 +62,8 @@ export function loginPageReducer(state: LoginPageState, action: LoginPageAction)
       return setSlice(state, "terms", mergePatch(state.terms, action.patch));
     case "termsAgreed":
       return { ...state, form: { ...state.form, agreed: true }, status: { ...state.status, error: "" } };
+    case "ssoChanged":
+      return setSlice(state, "sso", mergePatch(state.sso, action.patch));
     case "statusCheckFailed":
     case "validationFailed":
     case "submitFailed":

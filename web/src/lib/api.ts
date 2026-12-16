@@ -102,6 +102,7 @@ import type {
   SkillItem,
   SSProject,
   SSTask,
+  SsoConfig,
   Stats,
   TamperDryRunRequest,
   TamperDryRunResult,
@@ -380,7 +381,7 @@ export const api = {
     }>("/target-gate/posture", { signal }),
 
   // ---- auth ----
-  authStatus: () => get<{ initialized: boolean }>("/auth/status"),
+  authStatus: () => get<{ initialized: boolean; sso_enabled: boolean; sso_enforced: boolean }>("/auth/status"),
   login: (username: string, password: string) => post<{ token: string }>("/auth/login", { username, password }),
   initPassword: (password: string, setupToken: string) =>
     post<{ token: string }>("/auth/init", { password, setup_token: setupToken }),
@@ -1316,6 +1317,18 @@ export const api = {
   testDNSLog: () => post<{ ok: boolean }>(`/settings/dnslog/test`, {}),
   settings: () => get<Settings>(`/settings`),
   setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
+  // Single sign-on (Entra OIDC) provider config — manager-only. The client
+  // secret is write-only: the server returns only client_secret_set, and a
+  // patch omits client_secret to keep it, sends "" to clear, or a value to set.
+  ssoConfig: () => get<SsoConfig>(`/settings/oidc`),
+  setSsoConfig: (patch: {
+    enabled?: boolean;
+    enforce?: boolean;
+    tenant_id?: string;
+    client_id?: string;
+    client_secret?: string;
+  }) => put<SsoConfig>(`/settings/oidc`, patch),
+  testSsoConfig: () => post<{ ok: boolean; issuer?: string; error?: string }>(`/settings/oidc/test`, {}),
   noiseStatus: () => get<import("@/lib/types").NoiseStatus>(`/settings/noise`),
   // Run a real "test" search with the given (or saved) config to verify it works.
   testWebSearch: (patch: {
