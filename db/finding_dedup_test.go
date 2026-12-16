@@ -10,11 +10,10 @@ import (
 // (canonical) finding, non-matching / non-fingerprintable / already-dispositioned
 // findings are untouched, and a second run is a no-op.
 func TestDedupeFindings(t *testing.T) {
-	d, err := Open(testDSN(t))
-	if err != nil {
-		SkipPGUnavailable(t, err)
-	}
-	defer d.Close()
+	// Isolated scratch DB: DedupeFindings is a global pass and this test asserts a
+	// global Scanned count, which any fingerprintable finding left behind by
+	// another test in the shared DB would inflate (want 3, got 4).
+	_, d := openScratch(t, "dedup")
 
 	ctx := context.Background()
 

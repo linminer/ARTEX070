@@ -21,6 +21,9 @@ import (
 // routes tagged perm.Public.
 var wantPublicRoutes = []string{
 	"GET /api/auth/status",
+	"GET /api/auth/me",
+	"GET /api/auth/oidc/start",
+	"GET /api/auth/oidc/callback",
 	"POST /api/auth/init",
 	"POST /api/auth/login",
 	"POST /api/auth/change-password",
@@ -42,7 +45,7 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		switch p {
 		case perm.Public:
 			public = append(public, pattern)
-		case perm.Authenticated:
+		case perm.Authenticated, perm.Manager:
 		default:
 			t.Errorf("%s: unknown permission %v", pattern, p)
 		}

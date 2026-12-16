@@ -189,8 +189,8 @@ WHERE contype='c' AND conrelid IN ('users'::regclass, 'user_identities'::regclas
 	want := []string{
 		"user_identities_provider_nonblank", "user_identities_subject_nonblank",
 		"user_sessions_client_ip_len", "user_sessions_id_nonblank", "user_sessions_user_agent_len",
-		"users_break_glass_local", "users_password_local_only", "users_source_valid",
-		"users_username_limits", "users_username_nonblank",
+		"users_break_glass_local", "users_password_local_only", "users_role_valid",
+		"users_source_valid", "users_username_limits", "users_username_nonblank",
 	}
 	if !slices.Equal(names, want) {
 		t.Errorf("CHECK constraints = %v, want %v", names, want)

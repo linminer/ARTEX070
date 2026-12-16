@@ -137,6 +137,12 @@ func TestRetestActiveStatusLifecycle(t *testing.T) {
 	}
 	check("", 0)
 	for _, terminal := range []string{"completed", "failed", "stopped"} {
+		// The "completed" iteration records a "fixed" verdict, which remediates the
+		// finding; CreateFindingRetest refuses a remediated finding, so re-open it
+		// before each iteration so every terminal kind can be exercised.
+		if _, err := s.m.pg.Exec(`UPDATE findings SET status=$1 WHERE id=$2`, db.FindingConfirmed, fid); err != nil {
+			t.Fatal(err)
+		}
 		r, c, _, err := s.m.pg.CreateFindingRetest(t.Context(), fid, "private notes")
 		if err != nil {
 			t.Fatal(err)

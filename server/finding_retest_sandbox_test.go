@@ -98,9 +98,12 @@ func TestRetestSandboxSharesWorkspaceAndApprovedScope(t *testing.T) {
 			if !ok || "conv-"+strings.TrimPrefix(info.TaskID, "retest-") != transcript.SessionIDFrom(ctx) {
 				return llm.Message{}, "", llm.Usage{}, errors.New("missing or mismatched retest identity")
 			}
+			// A retest is scoped to its own conversation but never gates on target
+			// approval (it re-verifies an already-approved finding), so the scope is
+			// present with the gate off.
 			gate, ok := intercept.TargetScopeFromContext(ctx)
-			if !ok || !gate.Enabled() {
-				return llm.Message{}, "", llm.Usage{}, errors.New("target approval gate lost")
+			if !ok || gate.Enabled() {
+				return llm.Message{}, "", llm.Usage{}, errors.New("retest scope should be present with the gate off")
 			}
 			if !strings.Contains(strings.Join(req.System, "\n"), "Bash runs in /workspace") {
 				return llm.Message{}, "", llm.Usage{}, errors.New("sandbox path mapping missing from prompt")
