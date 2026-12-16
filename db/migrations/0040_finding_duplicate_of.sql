@@ -13,10 +13,10 @@
 -- ON DELETE SET NULL: deleting the canonical finding must not orphan or cascade
 -- into its duplicates — they simply lose the back-pointer.
 ALTER TABLE findings
-	ADD COLUMN duplicate_of bigint REFERENCES findings(id) ON DELETE SET NULL;
+	ADD COLUMN IF NOT EXISTS duplicate_of bigint REFERENCES findings(id) ON DELETE SET NULL;
 
 -- Small partial index: only the handful of rows that actually point somewhere
 -- are indexed, for the reverse lookup ("what collapsed into this finding").
-CREATE INDEX idx_findings_duplicate_of
+CREATE INDEX IF NOT EXISTS idx_findings_duplicate_of
 	ON findings (duplicate_of)
 	WHERE duplicate_of IS NOT NULL;

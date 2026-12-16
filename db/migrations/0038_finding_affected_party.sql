@@ -8,14 +8,17 @@
 -- one company, "First Advantage", exists and almost no exposure finding resolves
 -- to it). The specific org name stays in the finding's name/summary prose.
 ALTER TABLE findings
-	ADD COLUMN affected_party text NOT NULL DEFAULT 'unknown';
+	ADD COLUMN IF NOT EXISTS affected_party text NOT NULL DEFAULT 'unknown';
 
+-- Re-runnable: drop-then-add, since Postgres has no ADD CONSTRAINT IF NOT EXISTS.
+ALTER TABLE findings
+	DROP CONSTRAINT IF EXISTS findings_affected_party_chk;
 ALTER TABLE findings
 	ADD CONSTRAINT findings_affected_party_chk
 	CHECK (affected_party IN ('self', 'external', 'unknown'));
 
 -- Partial index: the filter only ever selects the classified rows, and most rows
 -- stay 'unknown', so excluding them keeps the index small.
-CREATE INDEX idx_findings_affected_party
+CREATE INDEX IF NOT EXISTS idx_findings_affected_party
 	ON findings (affected_party)
 	WHERE affected_party <> 'unknown';

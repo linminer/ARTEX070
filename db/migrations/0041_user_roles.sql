@@ -11,7 +11,7 @@
 -- unchanged. The seeded break-glass account administers the instance, so it is
 -- promoted to manager — otherwise no one could reach the manager surface.
 ALTER TABLE users
-	ADD COLUMN role TEXT NOT NULL DEFAULT 'operator'
+	ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'operator'
 	CONSTRAINT users_role_valid CHECK (role IN ('operator', 'manager'));
 
 UPDATE users SET role = 'manager' WHERE is_break_glass;
