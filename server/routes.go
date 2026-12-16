@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 
+	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/server/perm"
 )
 
@@ -46,6 +47,20 @@ func (s *Server) requirePerm(mux *apiMux) http.Handler {
 			case perm.Authenticated:
 				if !s.sessionOK(extractToken(r)) {
 					writeErr(w, 401, "Unauthorized")
+					return
+				}
+			case perm.Manager:
+				if !s.sessionOK(extractToken(r)) {
+					writeErr(w, 401, "Unauthorized")
+					return
+				}
+				role, err := s.currentUserRole(r)
+				if err != nil {
+					writeErr(w, 503, errDataSourceUnavailable)
+					return
+				}
+				if role != db.UserRoleManager {
+					writeErr(w, 403, "Forbidden")
 					return
 				}
 			default:

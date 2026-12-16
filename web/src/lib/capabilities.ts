@@ -8,10 +8,18 @@ import type { CurrentUser } from "./auth";
 // control; the API gate is the real boundary).
 
 // canRegenerateAttackPaths gates the global attack-path inference backfill
-// (POST /exploration/attack-path/infer). That pass rewrites source='inferred'
-// links across every finding and changes what all operators see on the Attack
-// Paths page and each finding's Attack path tab, so in a multi-user model it
-// belongs to the manager tier — the same tier as redacted mode.
+// (POST /exploration/attack-path/infer). It is a reversible, idempotent
+// operational action, so it stays available to every operator. (Kept here as a
+// capability so the policy has one home if it ever moves to the manager tier.)
 export function canRegenerateAttackPaths(_user: CurrentUser | null): boolean {
   return true;
+}
+
+// canManageSecuritySettings gates the administrative privacy / retention
+// surface — redacted mode and the auto-archive retention window today, SSO
+// configuration in phase 2. Only a manager may change these; operators see the
+// current value read-only. The matching server-side boundary is the
+// manager-only check in PUT /api/settings (the UI guard only hides the control).
+export function canManageSecuritySettings(user: CurrentUser | null): boolean {
+  return user?.role === "manager";
 }

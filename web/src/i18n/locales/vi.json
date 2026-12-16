@@ -3170,5 +3170,6 @@
   "Find duplicate findings?": "Tìm các phát hiện trùng lặp?",
   "Groups open findings that share a vulnerability class and the exact same assets across tasks, keeps the earliest, and marks the rest as duplicates. Already-triaged findings are left alone, and you can undo any by changing its status back.": "Nhóm các phát hiện đang mở có cùng lớp lỗ hổng và cùng chính xác các tài sản giữa các tác vụ, giữ lại phát hiện sớm nhất và đánh dấu phần còn lại là trùng lặp. Các phát hiện đã phân loại được giữ nguyên, và bạn có thể hoàn tác bất kỳ phát hiện nào bằng cách đổi lại trạng thái của nó.",
   "Duplicate of {ref}": "Bản trùng của {ref}",
-  "Collapsed into the canonical finding by dedup": "Đã gộp vào phát hiện chuẩn bởi quá trình khử trùng lặp"
+  "Collapsed into the canonical finding by dedup": "Đã gộp vào phát hiện chuẩn bởi quá trình khử trùng lặp",
+  "Only a manager can change this setting.": "Chỉ người quản lý mới có thể thay đổi cài đặt này."
 }

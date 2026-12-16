@@ -63,6 +63,63 @@ func countUsers(t *testing.T, d *DB) int {
 
 // A fresh install has no password yet: the seed creates ARTEX without a hash,
 // and running the migration again neither fails nor adds a second row.
+// TestValidUserRole is a pure check of the role whitelist (no database).
+func TestValidUserRole(t *testing.T) {
+	for _, s := range []string{UserRoleOperator, UserRoleManager} {
+		if !ValidUserRole(s) {
+			t.Errorf("%q should be a valid role", s)
+		}
+	}
+	for _, s := range []string{"", "admin", "Operator", "manager ", "MANAGER"} {
+		if ValidUserRole(s) {
+			t.Errorf("%q should be an invalid role", s)
+		}
+	}
+}
+
+// TestUserRoles covers the role column (migration 0041): the break-glass seed
+// is a manager, new users default to operator, SetUserRole promotes, and an
+// unknown role or id is rejected without a write.
+func TestUserRoles(t *testing.T) {
+	_, d := openScratch(t, "user_roles")
+
+	if bg := mustBreakGlass(t, d); bg.Role != UserRoleManager {
+		t.Fatalf("break-glass role = %q, want manager", bg.Role)
+	}
+
+	u, err := d.CreateUser(NewUser{Username: "role-newbie", Source: UserSourceLocal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Role != UserRoleOperator {
+		t.Fatalf("new user role = %q, want operator (the default)", u.Role)
+	}
+
+	if ok, err := d.SetUserRole(u.ID, UserRoleManager); err != nil || !ok {
+		t.Fatalf("SetUserRole(manager): ok=%v err=%v", ok, err)
+	}
+	got, err := d.GetUserByID(u.ID)
+	if err != nil || got == nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	if got.Role != UserRoleManager {
+		t.Fatalf("after promotion role = %q, want manager", got.Role)
+	}
+
+	// An unknown role is refused before the write.
+	if _, err := d.SetUserRole(u.ID, "admin"); !errors.Is(err, ErrUserInvalid) {
+		t.Fatalf("SetUserRole(admin) err = %v, want ErrUserInvalid", err)
+	}
+	if again, _ := d.GetUserByID(u.ID); again.Role != UserRoleManager {
+		t.Fatalf("role after rejected SetUserRole = %q, want still manager", again.Role)
+	}
+
+	// A missing user is ok=false, not an error.
+	if ok, err := d.SetUserRole(999999999, UserRoleOperator); err != nil || ok {
+		t.Fatalf("SetUserRole(missing) = (%v, %v), want (false, nil)", ok, err)
+	}
+}
+
 func TestUsersMigrationFreshInstall(t *testing.T) {
 	dsn, d := openScratch(t, "users_fresh")
 	if u := mustBreakGlass(t, d); u.PasswordHash != "" {

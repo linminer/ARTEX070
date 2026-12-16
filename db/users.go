@@ -25,6 +25,20 @@ const (
 	UserSourceSCIM  = "scim"
 )
 
+// User roles: the only values the users.role CHECK allows (migration 0041).
+// operator is today's full operational access; manager adds the administrative
+// / privacy surface (user admin, security & privacy settings). Checked
+// server-side on every manager-tier request — the authoritative boundary.
+const (
+	UserRoleOperator = "operator"
+	UserRoleManager  = "manager"
+)
+
+// ValidUserRole reports whether s is a known role.
+func ValidUserRole(s string) bool {
+	return s == UserRoleOperator || s == UserRoleManager
+}
+
 var (
 	ErrUsernameTaken   = errors.New("a user with this username already exists")
 	ErrIdentityLinked  = errors.New("this identity is already linked to a user")
@@ -86,6 +100,7 @@ type User struct {
 	Email        *string    `json:"email,omitempty"`
 	PasswordHash string     `json:"-"`
 	Source       string     `json:"source"`
+	Role         string     `json:"role"` // operator | manager (migration 0041)
 	IsBreakGlass bool       `json:"is_break_glass"`
 	DisabledAt   *time.Time `json:"disabled_at,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
@@ -104,11 +119,11 @@ type NewUser struct {
 	Source       string
 }
 
-const userCols = `id, username, display_name, email, COALESCE(password_hash, ''), source, is_break_glass, disabled_at, created_at, updated_at, last_login_at`
+const userCols = `id, username, display_name, email, COALESCE(password_hash, ''), source, COALESCE(role, 'operator'), is_break_glass, disabled_at, created_at, updated_at, last_login_at`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
-	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Source,
+	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Source, &u.Role,
 		&u.IsBreakGlass, &u.DisabledAt, &u.CreatedAt, &u.UpdatedAt, &u.LastLoginAt); err != nil {
 		return nil, err
 	}
@@ -182,6 +197,23 @@ func (d *DB) SetUserPassword(id int64, hash string) (ok bool, err error) {
 	if userCheckViolation(err, "users_password_local_only") {
 		return false, fmt.Errorf("%w: only a local user can have a password", ErrUserInvalid)
 	}
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// SetUserRole sets a user's role (operator | manager). An unknown role is
+// refused with ErrUserInvalid before the write; ok is false when the user does
+// not exist. Callers that demote a user do not need to revoke sessions — the
+// role is resolved from this row on every manager-tier request, so the change
+// takes effect on the user's next request.
+func (d *DB) SetUserRole(id int64, role string) (ok bool, err error) {
+	if !ValidUserRole(role) {
+		return false, fmt.Errorf("%w: unknown role %q", ErrUserInvalid, role)
+	}
+	res, err := d.Exec(`UPDATE users SET role=$2, updated_at=now() WHERE id=$1`, id, role)
 	if err != nil {
 		return false, err
 	}
