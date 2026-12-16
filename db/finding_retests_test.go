@@ -109,6 +109,13 @@ func TestRetestAtomicDeduplicationAndHistory(t *testing.T) {
 	if f.Status != FindingFixed || f.Evidence != "changed evidence" || f.Report != "" {
 		t.Fatal("fixed retest did not update only triage", f)
 	}
+	// CreateFindingRetest now refuses a fixed/resolved finding (it has reached the
+	// retest goal). Re-open it — as a triage revert of a premature "fixed" would —
+	// so the second-retest path (history accumulation, verdict-less finish = failed)
+	// is still exercised here.
+	if _, err := d.Exec(`UPDATE findings SET status=$1 WHERE id=$2`, FindingConfirmed, fid); err != nil {
+		t.Fatalf("re-open finding: %v", err)
+	}
 	next, _, created, err := d.CreateFindingRetest(ctx, fid, "second")
 	if err != nil || !created || next.ID == r.ID {
 		t.Fatalf("new history=%+v created=%t err=%v", next, created, err)

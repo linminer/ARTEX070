@@ -98,20 +98,12 @@ func TestFindingStatusEventsRecorded(t *testing.T) {
 // backlog math is checked via a bucket-to-bucket delta (scoped to this test's
 // events), so no global table wipe is needed.
 func TestReportingOverviewAggregation(t *testing.T) {
-	d, err := Open(testDSN(t))
-	if err != nil {
-		SkipPGUnavailable(t, err)
-	}
+	// Isolated scratch DB: the overview is a global, point-in-time aggregate, so
+	// run it against a DB that holds only this test's findings rather than the
+	// shared one (where residue from other tests perturbs the backlog buckets).
+	_, d := openScratch(t, "reporting")
 	ctx := context.Background()
 	now := time.Now().UTC()
-
-	var ids []int64
-	t.Cleanup(func() {
-		for _, id := range ids {
-			_, _ = d.DeleteFinding(id)
-		}
-		d.Close()
-	})
 
 	backdate := func(id int64, ts time.Time) {
 		if _, err := d.Exec(`UPDATE findings SET created_at=$2 WHERE id=$1`, id, ts); err != nil {
@@ -126,7 +118,6 @@ func TestReportingOverviewAggregation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("AddFinding: %v", err)
 		}
-		ids = append(ids, id)
 		backdate(id, created)
 		return id
 	}

@@ -973,21 +973,24 @@ func TestConversationTargetGateRoundTrip(t *testing.T) {
 	}
 }
 
-// A retest conversation takes the flag of the finding's task and none of its
-// pins.
-func TestRetestConversationCopiesFlagNotPins(t *testing.T) {
+// A retest conversation never gates on target approval and never inherits the
+// finding's task target pins.
+func TestRetestConversationNeverGatesNorPins(t *testing.T) {
 	d := openTargetDB(t)
+	// A retest re-verifies a finding whose target was already approved, so its
+	// conversation never gates on target approval and never inherits the task's
+	// target pins — regardless of whether the finding's task itself is gated.
 	for _, tc := range []struct {
-		name string
-		want bool
+		name     string
+		taskGate bool
 	}{
-		{"gate on", true},
-		{"gate off", false},
+		{"task gate on", true},
+		{"task gate off", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			task := targetTask(t, d, TaskCreateOptions{})
 			approveTarget(t, d, TargetScopeRef{TaskID: task.ID}, "app.example.com", 443, "203.0.113.7")
-			if !tc.want {
+			if !tc.taskGate {
 				off := false
 				if updated, err := d.UpdateTask(task.ID, TaskPatch{TargetGate: &off}); err != nil || updated == nil || updated.TargetGate {
 					t.Fatalf("disable target gate: task=%+v err=%v", updated, err)
@@ -1005,11 +1008,11 @@ func TestRetestConversationCopiesFlagNotPins(t *testing.T) {
 			if err != nil || !created || conv == nil {
 				t.Fatalf("retest: conv=%+v created=%v err=%v", conv, created, err)
 			}
-			if conv.TargetGate != tc.want {
-				t.Fatalf("retest conversation gate = %v, want %v", conv.TargetGate, tc.want)
+			if conv.TargetGate {
+				t.Fatalf("retest conversation gated (task gate=%v); a retest must never gate", tc.taskGate)
 			}
-			if stored, err := d.GetConversation(conv.ID); err != nil || stored == nil || stored.TargetGate != tc.want {
-				t.Fatalf("stored retest conversation = %+v, %v", stored, err)
+			if stored, err := d.GetConversation(conv.ID); err != nil || stored == nil || stored.TargetGate {
+				t.Fatalf("stored retest conversation gated = %+v, %v", stored, err)
 			}
 			if pins, err := d.ListTargetPins(TargetScopeRef{ConversationID: conv.ID}); err != nil || len(pins) != 0 {
 				t.Fatalf("retest conversation inherited pins: %+v, %v", pins, err)
