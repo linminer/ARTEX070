@@ -3156,5 +3156,10 @@
   "Batch dismissed": "Đã bỏ lô",
   "Regenerate": "Tạo lại",
   "Regenerating…": "Đang tạo lại…",
-  "Regenerate attack paths?": "Tạo lại các đường tấn công?"
+  "Regenerate attack paths?": "Tạo lại các đường tấn công?",
+  "Retention must be a whole number of days (0 to disable)": "Thời gian lưu giữ phải là số ngày nguyên (0 để tắt)",
+  "Auto-archive disabled": "Đã tắt tự động lưu trữ",
+  "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "Đã bật tự động lưu trữ: các tác vụ đã kết thúc nhàn rỗi quá {count} ngày sẽ được lưu trữ",
+  "Auto-archive · retention window": "Tự động lưu trữ · khoảng thời gian lưu giữ",
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "Tự động lưu trữ các tác vụ đã kết thúc (done / failed / timeout) vào bộ lưu trữ lạnh sau khi chúng nhàn rỗi bấy nhiêu ngày, để giữ cho tập hoạt động nhỏ gọn. <b>0 sẽ tắt tính năng này</b> (mặc định). Các tác vụ đã ghim không bao giờ bị lưu trữ, và một tác vụ đã lưu trữ có thể được khôi phục bất cứ lúc nào. Chỉ các tác vụ đã kết thúc bị ảnh hưởng; các tác vụ đang chạy hoặc tạm dừng được giữ nguyên."
 }

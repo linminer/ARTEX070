@@ -38,6 +38,7 @@ export type RuntimeSettings = {
   pythonInterpreter: string;
   workers: string;
   retestConcurrency: string;
+  taskRetentionDays: string;
 };
 
 /**
@@ -54,6 +55,7 @@ export type SettingsRequest =
   | "globalProxyTest"
   | "workers"
   | "retestConcurrency"
+  | "taskRetentionDays"
   | "test";
 
 export type SystemSettingsPageState = {
@@ -95,7 +97,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     keenable: { set: false, input: "" },
   },
   globalProxy: "",
-  runtime: { pythonInterpreter: "", workers: "3", retestConcurrency: "3" },
+  runtime: { pythonInterpreter: "", workers: "3", retestConcurrency: "3", taskRetentionDays: "0" },
   requests: createRequests<SettingsRequest>([
     "save",
     "braveKey",
@@ -106,6 +108,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     "globalProxyTest",
     "workers",
     "retestConcurrency",
+    "taskRetentionDays",
     "test",
   ]),
 };
@@ -149,6 +152,7 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       pythonInterpreter: s.python_interpreter ?? "",
       workers: String(s.workers ?? 3),
       retestConcurrency: String(s.retest_concurrency ?? 3),
+      taskRetentionDays: String(s.task_retention_days ?? 0),
     }),
   );
 }

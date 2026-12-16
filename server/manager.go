@@ -374,6 +374,11 @@ const (
 	// when on, the four agent kinds wired into the platform (planner/worker/main
 	// agent/chat) have context compaction taken over by noa, replacing the built-in compaction. Read once per run; toggling affects only runs started afterwards.
 	settingNoaCompaction = "noa_compaction"
+	// Auto-archive retention window in days. 0 (the default) disables auto-archive;
+	// a positive N makes the background sweeper move terminal tasks whose
+	// completed_at is older than N days to cold storage, through the ordinary
+	// archive path. Read live by the sweeper each pass.
+	settingTaskRetentionDays = "task_retention_days"
 	// Target noise profile (off|quiet|balanced|aggressive). When stored it wins over
 	// ARTEX_NOISE_PROFILE, which stays the fallback; applied at startup and on PUT.
 	settingNoiseProfile = "noise_profile"
@@ -475,6 +480,30 @@ func (m *Manager) SetRedactedMode(on bool) error {
 // iteration; putSettings and startup keep it in step with the stored setting.
 func (m *Manager) OperatingMode() OperatingMode {
 	return currentOperatingMode()
+}
+
+// TaskRetentionDays returns the auto-archive retention threshold in days. 0 (the
+// default, and the value for any unset/invalid/negative stored setting) disables
+// auto-archive; a positive N means terminal tasks idle longer than N days are
+// swept to cold storage. Read live by the retention sweeper each pass, so a
+// change applies on the next sweep with no restart.
+func (m *Manager) TaskRetentionDays() int {
+	if v, ok, err := m.pg.GetSetting(settingTaskRetentionDays); err == nil && ok {
+		if n, perr := strconv.Atoi(strings.TrimSpace(v)); perr == nil && n >= 0 {
+			return n
+		}
+	}
+	return 0
+}
+
+// SetTaskRetentionDays persists the auto-archive retention window (days). 0
+// disables auto-archive; negative values are rejected. A large value simply means
+// tasks are archived later.
+func (m *Manager) SetTaskRetentionDays(n int) error {
+	if n < 0 {
+		return fmt.Errorf("task_retention_days must be >= 0")
+	}
+	return m.pg.SetSetting(settingTaskRetentionDays, strconv.Itoa(n))
 }
 
 // SetWorkers persists the concurrent work-agent count. Values <=0 are rejected.

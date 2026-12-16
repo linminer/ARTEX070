@@ -3156,5 +3156,10 @@
   "Batch dismissed": "已忽略批次",
   "Regenerate": "重新生成",
   "Regenerating…": "正在重新生成…",
-  "Regenerate attack paths?": "重新生成攻击路径？"
+  "Regenerate attack paths?": "重新生成攻击路径？",
+  "Retention must be a whole number of days (0 to disable)": "保留期必须是整数天数（0 表示禁用）",
+  "Auto-archive disabled": "已禁用自动归档",
+  "Auto-archive on: terminal tasks idle more than {count} day(s) will be archived": "已启用自动归档：闲置超过 {count} 天的已结束任务将被归档",
+  "Auto-archive · retention window": "自动归档 · 保留窗口",
+  "Automatically archive finished tasks (done / failed / timeout) to cold storage once they have been idle this many days, to keep the active set small. <b>0 disables it</b> (the default). Pinned tasks are never archived, and an archived task can be restored at any time. Only terminal tasks are touched; running or paused tasks are left alone.": "为保持活动任务集精简，在已结束的任务（done / failed / timeout）闲置达到指定天数后，自动将其归档到冷存储。<b>0 表示禁用</b>（默认）。已固定的任务永远不会被归档，已归档的任务可随时恢复。仅处理已结束的任务；正在运行或已暂停的任务不受影响。"
 }
