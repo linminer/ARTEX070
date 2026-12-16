@@ -1306,6 +1306,15 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/settings/oidc", perm.Manager, s.getOIDCConfig)
 	s.handle(mux, "PUT /api/settings/oidc", perm.Manager, s.putOIDCConfig)
 	s.handle(mux, "POST /api/settings/oidc/test", perm.Manager, s.testOIDCConfig)
+	// User administration — the manager surface: roster, local-user creation,
+	// role changes, enable/disable, and session review/revocation. Self-lockout
+	// guards live in the handlers (a manager cannot demote or disable itself).
+	s.handle(mux, "GET /api/users", perm.Manager, s.usersList)
+	s.handle(mux, "POST /api/users", perm.Manager, s.usersCreate)
+	s.handle(mux, "PATCH /api/users/{id}", perm.Manager, s.usersUpdate)
+	s.handle(mux, "POST /api/users/{id}/password", perm.Manager, s.usersSetPassword)
+	s.handle(mux, "GET /api/users/{id}/sessions", perm.Manager, s.usersSessions)
+	s.handle(mux, "DELETE /api/users/{id}/sessions/{sid}", perm.Manager, s.usersRevokeSession)
 	s.handle(mux, "GET /api/settings/noise", perm.Authenticated, s.noiseStatus) // current noise profile + per-host counters (no reset)
 	// Vulnerability IM push. Channels are "multi-instance + per-instance filter rules" resources, so they get their own group of
 	// REST endpoints instead of being stuffed into the flat /api/settings key-value store.

@@ -25,6 +25,7 @@ import {
   Sparkles,
   Target,
   Terminal,
+  Users,
   Wrench,
 } from "lucide-react";
 
@@ -130,6 +131,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "chat-bridge", title: t("Chat bot"), url: "/system/chat-bridge", icon: Send },
       { id: "logs", title: t("Logs"), url: "/system/logs", icon: ScrollText },
       { id: "backup", title: t("Backup & Restore"), url: "/system/backup", icon: DatabaseBackup },
+      { id: "users", title: t("Users"), url: "/system/users", icon: Users },
       { id: "settings", title: t("System Settings"), url: "/system/settings", icon: Settings2 },
     ],
   },

@@ -14,6 +14,8 @@ import { SSEStream } from "@/lib/sse";
 import type {
   ActiveFindingRetest,
   Activity,
+  AdminUser,
+  AdminUserSession,
   Agent,
   AgentDetail,
   AgentTrigger,
@@ -1329,6 +1331,16 @@ export const api = {
     client_secret?: string;
   }) => put<SsoConfig>(`/settings/oidc`, patch),
   testSsoConfig: () => post<{ ok: boolean; issuer?: string; error?: string }>(`/settings/oidc/test`, {}),
+  // ---- user administration (manager-only; server gates /api/users to the
+  // manager role). The frontend guards only hide controls. ----
+  listUsers: () => get<{ users: AdminUser[] | null }>("/users").then((r) => arr(r.users)),
+  createUser: (input: { username: string; display_name: string; email: string; password: string; role: string }) =>
+    post<AdminUser>("/users", input),
+  updateUser: (id: number, changes: { role?: string; disabled?: boolean }) => patch<AdminUser>(`/users/${id}`, changes),
+  setUserPassword: (id: number, password: string) => post<{ ok: boolean }>(`/users/${id}/password`, { password }),
+  listUserSessions: (id: number) =>
+    get<{ sessions: AdminUserSession[] | null }>(`/users/${id}/sessions`).then((r) => arr(r.sessions)),
+  revokeUserSession: (id: number, sid: string) => del<void>(`/users/${id}/sessions/${encodeURIComponent(sid)}`),
   noiseStatus: () => get<import("@/lib/types").NoiseStatus>(`/settings/noise`),
   // Run a real "test" search with the given (or saved) config to verify it works.
   testWebSearch: (patch: {
