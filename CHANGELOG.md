@@ -6,6 +6,8 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.8] - 2026-12-16 — Finding dedup, task auto-archive, compaction fix
+
 ### Added
 
 - **Find duplicate findings across tasks.** Findings accumulated with no way to collapse the same issue re-reported by different tasks or re-runs. A new **Find duplicates** button on the Findings page runs an operator-triggered dedup pass: open findings (pending / in_progress / confirmed) that share a normalized vulnerability class **and** the exact same asset set are grouped, the earliest kept as canonical, and the rest marked `status='duplicate'` with a `duplicate_of` back-pointer (shown as a "Duplicate of ARTEX-F-…" badge on the finding). The pass is conservative (findings with no assets or no vulnclass are never collapsed; already-triaged findings are left alone), idempotent (a second run is a no-op), and fully reversible — a wrongly-collapsed finding is moved back out of `duplicate` with the normal status controls, and the existing `duplicate` status filter surfaces everything the pass touched for review. Each transition routes through `SetFindingStatusTx`, so it records a `finding_status_events` row, mirrors onto the exploration node, reopens any goal it invalidates, and fires a status-change push — identical to manual triage. Backed by `duplicate_of` (migration 0040) + `DedupeFindings` + `POST /api/exploration/findings/dedupe`.
