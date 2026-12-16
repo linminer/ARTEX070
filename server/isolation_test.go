@@ -22,64 +22,32 @@ func captureLog(t *testing.T, fn func()) string {
 	return buf.String()
 }
 
-// The start decision, branch by branch.
+// The start decision: fail-closed, no bypass.
 func TestEnforceIsolation(t *testing.T) {
 	cause := errors.New("Bash runs as uid 0, not the executor uid 10001")
-	root := ExecPrivilege{Enabled: true, UID: 10001, GID: 10001} // drop on: the server is root
-	off := ExecPrivilege{}                                       // not root, or -exec-uid=-1
-	const banner = "AGENT ISOLATION IS DEGRADED"
 
-	var (
-		st  IsolationStatus
-		err error
-	)
-
-	// Fail-closed everywhere when self-test fails and ARTEX_ALLOW_UNISOLATED=1 is not set.
-	var out string
-	for _, c := range []struct {
-		goos string
-		p    ExecPrivilege
-	}{{"linux", root}, {"linux", off}, {"windows", off}, {"darwin", off}, {"darwin", root}} {
-		out = captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, false) })
-		if err == nil || !strings.Contains(err.Error(), cause.Error()) || !strings.Contains(err.Error(), AllowUnisolatedEnv+"=1") {
-			t.Fatalf("%s drop=%v: err = %v, want fatal error naming cause and %s=1", c.goos, c.p.Enabled, err, AllowUnisolatedEnv)
-		}
-		if st.Mode != "" || strings.Contains(out, banner) {
-			t.Fatalf("%s drop=%v: status %+v, unexpected banner in\n%s", c.goos, c.p.Enabled, st, out)
-		}
+	// A failed self-test always stops the start — there is no environment or
+	// development bypass.
+	st, err := EnforceIsolation(cause)
+	if err == nil || !strings.Contains(err.Error(), cause.Error()) {
+		t.Fatalf("failed self-test: err = %v, want a fatal error naming the cause", err)
+	}
+	if st.Mode != "" {
+		t.Fatalf("failed self-test: status %+v, want the zero status", st)
 	}
 
-	// Explicit opt-out (ARTEX_ALLOW_UNISOLATED=1): starts degraded with a loud warning banner.
-	for _, c := range []struct {
-		goos string
-		p    ExecPrivilege
-	}{{"linux", root}, {"linux", off}, {"darwin", off}} {
-		out := captureLog(t, func() { st, err = EnforceIsolation(c.goos, c.p, cause, true) })
-		if err != nil || st.Mode != IsolationDegraded || st.Reason != cause.Error() {
-			t.Fatalf("%s drop=%v with opt-out: status %+v err %v, want degraded", c.goos, c.p.Enabled, st, err)
-		}
-		for _, want := range []string{banner, AllowUnisolatedEnv + "=1", "DEVELOPMENT ONLY", cause.Error(), "keys", "database"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("%s drop=%v opt-out banner lacks %q:\n%s", c.goos, c.p.Enabled, want, out)
-			}
-		}
-	}
-
-	// A passing self-test starts isolated, escape or not, without a banner.
-	for _, escape := range []bool{false, true} {
-		out = captureLog(t, func() { st, err = EnforceIsolation("linux", root, nil, escape) })
-		if err != nil || st.Mode != IsolationIsolated || !strings.Contains(out, "self-test passed") || strings.Contains(out, banner) {
-			t.Fatalf("passing self-test (escape %v): status %+v err=%v\n%s", escape, st, err, out)
-		}
+	// A passing self-test starts isolated.
+	out := captureLog(t, func() { st, err = EnforceIsolation(nil) })
+	if err != nil || st.Mode != IsolationIsolated || !strings.Contains(out, "self-test passed") {
+		t.Fatalf("passing self-test: status %+v err=%v\n%s", st, err, out)
 	}
 }
 
-// GET /api/health reports the isolation status to a signed-in caller only: the web
-// UI shows the degraded banner from it.
+// GET /api/health reports the isolation status to a signed-in caller only.
 func TestHealthReportsIsolation(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	s := &Server{jwtKey: key}
-	WithIsolationStatus(IsolationStatus{Mode: IsolationDegraded, Reason: "the server is not root"})(s)
+	WithIsolationStatus(IsolationStatus{Mode: IsolationIsolated})(s)
 
 	w := httptest.NewRecorder()
 	s.health(w, httptest.NewRequest("GET", "/api/health", nil))
@@ -99,8 +67,8 @@ func TestHealthReportsIsolation(t *testing.T) {
 		Isolation *IsolationStatus `json:"isolation"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.Isolation == nil ||
-		body.Isolation.Mode != IsolationDegraded || body.Isolation.Reason != "the server is not root" {
-		t.Fatalf("signed in: %s, want the degraded status", w.Body.String())
+		body.Isolation.Mode != IsolationIsolated {
+		t.Fatalf("signed in: %s, want the isolated status", w.Body.String())
 	}
 }
 

@@ -69,7 +69,7 @@
               "anyOf": [
                 { "pattern": "_([kK][eE][yY]|[tT][oO][kK][eE][nN]|[pP][aA][sS][sS][wW][oO][rR][dD]|[sS][eE][cC][rR][eE][tT])$" },
                 { "pattern": "^(ARTEX_PG_|ARTEX_RUNNER_|ARTEX_KUBE_|PG)" },
-                { "enum": ["ARTEX_SANDBOX", "ARTEX_ALLOW_UNISOLATED", "ARTEX_JWT_KEY_DIR"] }
+                { "enum": ["ARTEX_SANDBOX", "ARTEX_JWT_KEY_DIR"] }
               ]
             }
           },

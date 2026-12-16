@@ -571,9 +571,9 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		return nil, err
 	}
 	// cmd/artex runs this before the isolation self-test and fails the start on
-	// an error unless the operator opts out (ARTEX_ALLOW_UNISOLATED=1), as for the
-	// key directory. Here it covers every other way a Manager is built, and only
-	// logs: the start decision is made there.
+	// an error (fail-closed, no bypass), as for the key directory. Here it covers
+	// every other way a Manager is built, and only logs: the start decision is
+	// made there.
 	if err := LockDownPrivateDataDirs(dir); err != nil {
 		log.Printf("[data] keep transcripts and noa owner-only: %v", err)
 	}

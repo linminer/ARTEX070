@@ -20,12 +20,11 @@ Open `http://localhost:7878`. The first visit to `/setup` asks for the one-time 
 token printed at startup (`[auth] no admin password is set. Setup token for the /setup
 page: ...` in `server/auth.go`).
 
-From source (no embedded UI):
+For development (frontend hot reload against the Docker backend):
 
 ```bash
-go run ./cmd/artex                       # backend only, 127.0.0.1:7878
+scripts/dev-compose.sh up -d --build     # backend 127.0.0.1:7878 + traffic proxy :8788 (isolated)
 cd web && npm run dev                    # UI on :5173, /api proxied to the backend
-# or: ./dev.sh                           # both, plus the traffic proxy on :8788
 ```
 
 The process prints one `[config] snapshot {...}` line at startup. It is the authoritative

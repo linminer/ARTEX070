@@ -111,9 +111,8 @@ reverse proxy also set `ARTEX_TRUSTED_PROXIES` (see [Configuration](#configurati
 > [Docker Desktop on Windows and macOS](#docker-desktop-on-windows-and-macos).
 
 > Multi-arch release images (`linux/amd64`, `linux/arm64`) are published to GitHub Container
-> Registry at `ghcr.io/baarai/artex`; `0.7.1` and later pull anonymously. For pulling the
-> prebuilt image and all other installation paths (script, binaries, source, release archives),
-> see [Installation](#installation).
+> Registry at `ghcr.io/baarai/artex`; `0.7.1` and later pull anonymously. ARTEX is Docker only;
+> for pulling and running the images, see [Installation](#installation).
 
 ---
 
@@ -402,8 +401,8 @@ worker remains confined to the intent it claimed.
 - **Web search**: the agent's search tool uses Brave, Tavily or the opt-in Keenable backend,
   configured in **System → Settings** with the key encrypted at rest; search can also egress
   through its own proxy.
-- **Single binary**: the Next.js UI is embedded with `go:embed`; PostgreSQL is the only external
-  dependency.
+- **Single-binary image**: the Go server embeds the Next.js UI with `go:embed` and ships as the
+  container image; PostgreSQL is the only external dependency.
 
 ---
 
@@ -563,7 +562,8 @@ cannot write to them; on Docker Desktop it cannot: Windows/WSL forces the bind m
 
 Layer `docker-compose.desktop.yml` over the base file to swap those three host bind mounts for
 Docker-managed named volumes, which live inside the VM's own filesystem where the server's
-permission hardening takes effect, so isolation stays **enabled** (no `-dev-insecure-no-isolation`):
+permission hardening takes effect, so the isolation self-test passes and the server starts
+(there is no bypass — ARTEX refuses to start unless it is fully isolated):
 
 If you are migrating an **existing bind-mount deployment** whose Postgres database already holds
 encrypted secrets, seed the named `keys` and `data` volumes **before the first `up`** (or set
@@ -627,60 +627,10 @@ The opt-in overlay starts the digest-pinned `ghidra-headless-rest` image on an i
 the tools report that the service is not configured. See [`docs/ghidra.md`](docs/ghidra.md) for the
 trust boundary, tool list, resource use and troubleshooting.
 
-### Option 3: prebuilt binaries (Releases)
-
-Download the zip for your platform from [Releases](https://github.com/BaaRai/ARTEX/releases). It
-contains `artex`, `start.sh` (`start.bat` on Windows), `skills/` and `config.example.json`:
-
-```bash
-cp config.example.json config.json   # fill in the database connection
-./start.sh                           # → http://localhost:7878
-```
-
-Start with `start.sh` / `start.bat`, not `./artex`: it is a daemon script that restarts the process
-after a backoff. To keep it in the background: `nohup ./start.sh >artex.log 2>&1 &`.
-
-#### Verifying a release
-
-Each release attaches `SHA256SUMS` and a CycloneDX SBOM, `artex-<tag>.cdx.json` (Go modules in the
-linux/amd64 binary, the frontend `package-lock.json`, `go.mod`/`go.sum`), next to the zips. The zips
-also carry a GitHub build provenance attestation. Releases published before this was added have
-neither.
-
-```bash
-sha256sum -c SHA256SUMS                           # add --ignore-missing if you downloaded only some zips
-gh attestation verify <zip> --repo BaaRai/ARTEX   # built by this repository's release workflow
-```
-
-### Option 4: build the single binary from source
-
-Requires Node.js >= 20.9 (Node 22 LTS recommended; the frontend uses Next.js 16) and Go. `./build.sh` checks the Node version up front.
-
-```bash
-cd web && npm ci && npm run build:static && cd ..
-cp -r web/out server/webui/dist
-CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
-./start.sh
-```
-
-Only `-tags embedui` embeds the frontend into the binary.
-
-### Option 5: cross-platform release archives
-
-`build.sh` builds and embeds the frontend, strips debug info, and writes zips for Linux
-amd64/arm64, macOS amd64/arm64 and Windows amd64 by default:
-
-```bash
-./build.sh --release
-# output: dist/artex-<version>-*.zip
-
-ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
-./build.sh --target linux/amd64 --upx
-```
-
-UPX is disabled by default: self-extracting binaries may be incompatible with some kernels,
-virtualization environments or security policies. Pass `--upx` only after confirming the target
-runtime supports it.
+> **Docker only.** ARTEX runs only as the published container images: the agent sandbox,
+> egress proxy and unprivileged executor that contain it exist only there, and the server is
+> fail-closed — it refuses to start without them. There is no supported bare-binary or systemd
+> deployment. To verify a release's images, see [docs/PROVENANCE.md](docs/PROVENANCE.md).
 
 ---
 
@@ -809,8 +759,8 @@ Chat, goal decomposition, and side questions are stored on the same task and are
 The per-worker average is not restored (usage rows have no run boundary), so the estimate starts
 from the defaults until a worker finishes in this process.
 
-**Common flags**: `./start.sh -addr :7878 -proxy :8788` (`-addr` frontend/API, `-proxy` traffic
-recording proxy).
+**Common flags**: the server listens on `:7878` (frontend/API, also `ARTEX_HTTP_PORT`) and runs the
+traffic recording proxy on `:8788`; both are configured through the Compose file and `.env`.
 
 ### External PostgreSQL
 
@@ -929,8 +879,6 @@ budget and an attacker who fails 10 logins blocks everyone, admin included, for 
 Keep the `X-Forwarded-For` line and set `ARTEX_TRUSTED_PROXIES` (comma-separated CIDRs, empty by
 default) to the address ARTEX sees the proxy connect from:
 
-- **nginx and ARTEX both on the host** (binary, `./start.sh`): the peer is `127.0.0.1`; start ARTEX
-  with `ARTEX_TRUSTED_PROXIES=127.0.0.1/32`.
 - **nginx on the host, ARTEX in Docker** (`docker-compose.yml`): the connection reaches the
   container from the Docker bridge gateway (a `172.x` address), not from `127.0.0.1`. Find it with
   `docker network inspect artex_default --format '{{(index .IPAM.Config 0).Gateway}}'` (the network
@@ -1098,36 +1046,21 @@ docker compose -f docker-compose.ghcr.yml --profile build-only pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-#### Option 3: prebuilt binaries
-
-Download the new zip, stop the old process, overwrite `artex` and `skills/` (keep `config.json` and
-`data/`), then restart:
-
-```bash
-cp -r <extracted dir>/skills ./ && cp <extracted dir>/artex ./
-./start.sh
-```
-
-#### Option 4: build from source
-
-```bash
-git pull
-cd web && npm ci && npm run build:static && cd ..
-cp -r web/out server/webui/dist
-CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
-# restart ./start.sh
-```
-
 ---
 
 ## Development
 
+ARTEX runs only in its container (it is fail-closed on agent isolation), so develop against the
+Docker stack and run the frontend dev server on top:
+
 ```bash
-./dev.sh    # backend(:7878) + traffic proxy(:8788) + frontend next dev(:5173) → http://localhost:5173
+scripts/dev-compose.sh up -d --build    # backend :7878 + traffic proxy :8788 (isolated, as in prod)
+cd web && npm run dev                    # UI on :5173, /api reverse-proxied to :7878, hot reload
 ```
 
-- Backend: `go run ./cmd/artex` (without `-tags embedui`, the frontend is not embedded)
-- Frontend: `cd web && npm run dev` (`/api` is reverse-proxied to the backend, with hot reload)
+After a backend change, rebuild the one service: `scripts/dev-compose.sh build artex && scripts/dev-compose.sh up -d artex`.
+On Docker Desktop (macOS/Windows), add the `docker-compose.desktop.yml` overlay so the isolation
+self-test passes (see [Installation](#installation)).
 - Tests: `go test ./...`
 - Reproduce the fast CI checks locally: `./scripts/verify.sh` (add `--full` for `-race` and the static web build; add `--security` for `govulncheck`)
 - Security scan: install `govulncheck` and run `./scripts/verify.sh --security` (CI runs this on every push and pull request)
@@ -1222,8 +1155,8 @@ Operational security properties:
 - **Login protection**: 10 attempts per minute per client IP, with `ARTEX_TRUSTED_PROXIES` for
   correct client attribution behind a reverse proxy.
 - **Untrusted tool output**: framed as data for every agent by default (prompt-injection boundary).
-- **Release integrity**: SHA-256 sums, CycloneDX SBOM and GitHub build provenance attestations for
-  release archives.
+- **Release integrity**: every release image carries a CycloneDX SBOM and a GitHub build provenance
+  attestation; see [docs/PROVENANCE.md](docs/PROVENANCE.md) to verify.
 
 ---
 

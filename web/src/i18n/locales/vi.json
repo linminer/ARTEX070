@@ -227,7 +227,6 @@
   "Agent": "Agent",
   "Agent \"{name}\" created": "Đã tạo agent \"{name}\"",
   "Agent \"{name}\" deleted": "Đã xóa agent \"{name}\"",
-  "Agent isolation is degraded: agent shells, tools and file tools run with the server's identity and may read its keys, config and database credentials.": "Cơ chế cách ly agent bị suy giảm: shell, công cụ và công cụ tệp của agent chạy với danh tính của máy chủ và có thể đọc khóa, cấu hình và thông tin đăng nhập cơ sở dữ liệu của nó.",
   "Agent is replying; type /btw to ask a side question…": "Agent đang trả lời; gõ /btw để hỏi câu hỏi phụ…",
   "Agent is running": "Agent đang chạy",
   "Agent list": "Danh sách agent",

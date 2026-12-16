@@ -6,9 +6,12 @@ add it later in the UI.
 
 | Path | Needs | Use it when |
 | --- | --- | --- |
-| One-click script | Docker with Compose v2, or Go 1.26 and Node 22 | You want the script to choose Docker or a local build |
+| One-click script | Docker with Compose v2 | You want the script to set everything up |
 | Docker Compose | Docker Engine 24+ or Docker Desktop, Compose v2, buildx | You want to see and control every step |
-| Prebuilt binary or source build | Go 1.26, Node 22, an existing PostgreSQL | You cannot run Docker or want a single binary |
+
+ARTEX is **Docker only**: the agent sandbox, egress proxy and unprivileged executor that contain it
+exist only in the container deployment, and the server is fail-closed — it refuses to start without
+them. There is no bare-binary or systemd install.
 
 ## Requirements
 
@@ -20,8 +23,7 @@ add it later in the UI.
   (`podman info`), validate it, and write it to `.env`. Set `ARTEX_DOCKER_SOCK` yourself for any other
   engine path. Task networking, cgroup limits and port publishing under rootless Podman are not
   verified yet (#742), so the scripts still warn rather than claiming full support.
-- PostgreSQL 16 is started by the Compose files. A local binary or a standalone container needs an
-  existing database.
+- PostgreSQL 16 is started by the Compose files, or point ARTEX at an existing external database.
 - An Anthropic or OpenAI compatible API key for exploration. It can be set in `.env` or later in
   **System, LLM**.
 - Ports 7878 (console) and 8788 (recording proxy) free on the host.
@@ -34,8 +36,8 @@ cd ARTEX
 ./install.sh
 ```
 
-Choose **1) all-Docker**. The script creates `.env`, starts the stack and prints the URL. It can
-also install Docker on supported Linux distributions.
+The script creates `.env`, starts the Docker stack and prints the URL. It can also install Docker on
+supported Linux distributions.
 
 Open <http://localhost:7878>. On the first visit, `/setup` asks for the one-time setup token printed
 at startup:
@@ -116,12 +118,10 @@ docker compose up -d artex
 Only expose it behind a firewall or a reverse proxy. The setup token protects the first-run claim,
 not the console afterwards.
 
-## Other installation paths
+## Prebuilt images
 
-- Prebuilt binaries and release archives: see [Installation](README.md#installation) options 3 and 5.
-- Build the binary from source: see option 4 in the same section.
-- Prebuilt GHCR images: `0.7.1` and later are published and pull anonymously; see
-  [Compose stack from the prebuilt image](README.md#compose-stack-from-the-prebuilt-image).
+Instead of building from the checkout, run the published GHCR images: `0.7.1` and later pull
+anonymously. See [Compose stack from the prebuilt image](README.md#compose-stack-from-the-prebuilt-image).
 
 ## Troubleshooting
 

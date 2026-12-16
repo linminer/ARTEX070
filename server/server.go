@@ -1533,7 +1533,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"ok": true, "service": "artex", "version": BuildVersion, "build": currentBuildInfo(BuildVersion, BuildCommit)}
-	// The web UI shows a banner on every page for a degraded isolation (isolation.go).
+	// Reported to signed-in callers; the server runs only fully isolated (isolation.go).
 	if s.isolation.Mode != "" {
 		out["isolation"] = s.isolation
 	}

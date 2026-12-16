@@ -21,7 +21,8 @@
 #
 # This overlay swaps those three host bind mounts for Docker-managed named
 # volumes, which live inside the Docker VM's own filesystem where the server's
-# chown/chmod take effect, so isolation stays ENABLED (no -dev-insecure-no-isolation).
+# chown/chmod take effect, so the isolation self-test passes and the server starts
+# (there is no bypass -- ARTEX refuses to start unless it is fully isolated).
 # The default docker-compose.yml is left untouched, so native-Linux installs,
 # where host bind mounts work, keep their ./data, ./keys and ./skills directories.
 #
