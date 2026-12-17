@@ -4,6 +4,7 @@ import type {
   Agent,
   ConvTokenSummary,
   Finding,
+  FindingStats,
   InterceptPending,
   LLMProfile,
   MCPServer,
@@ -25,6 +26,10 @@ export type TokenDays = 7 | 30 | 90 | 180 | 365;
 /** Fast-poll sources (every 5s), fetched together and applied in one dispatch. */
 export type DashboardLive = {
   findings: Finding[];
+  /** Authoritative, company-aware findings aggregate (open-severity counts, total, resolved).
+   *  Drives the "Confirmed findings" card so it matches the Findings page and is never truncated
+   *  by the `findings` array's server-side row cap. */
+  findingStats: FindingStats | null;
   stats: Stats | null;
   settings: Settings | null;
   pending: InterceptPending[];
@@ -70,6 +75,7 @@ export const initialDashboardPageState: DashboardPageState = {
   tasks: [],
   live: {
     findings: [],
+    findingStats: null,
     stats: null,
     settings: null,
     pending: [],

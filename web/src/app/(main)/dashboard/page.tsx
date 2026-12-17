@@ -120,7 +120,7 @@ export default function DashboardPage() {
   const company = useActiveCompany();
   const [state, dispatch] = React.useReducer(dashboardPageReducer, initialDashboardPageState);
   const { tasks, live, system, tokenView } = state;
-  const { findings, stats, settings, pending, activity, convTokens } = live;
+  const { findings, findingStats, stats, settings, pending, activity, convTokens } = live;
   const { traffic, assetCounts, tools, llmProfiles, usageStats } = system;
   const { version: tokenVersion, tab: tokenTab, days: tokenDays } = tokenView;
 
@@ -163,20 +163,23 @@ export default function DashboardPage() {
       if (loading) return;
       loading = true;
       try {
-        const [findings, stats, settings, pending, activity, tokens, conversationTokens] = await Promise.all([
-          api.findings(undefined, company),
-          api.stats(),
-          api.settings(),
-          api.interceptPending(),
-          api.activity(undefined, { limit: 30 }),
-          api.tokenStats(),
-          api.conversationTokens(),
-        ]);
+        const [findings, findingStats, stats, settings, pending, activity, tokens, conversationTokens] =
+          await Promise.all([
+            api.findings(undefined, company),
+            api.findingStats(company),
+            api.stats(),
+            api.settings(),
+            api.interceptPending(),
+            api.activity(undefined, { limit: 30 }),
+            api.tokenStats(),
+            api.conversationTokens(),
+          ]);
         if (!alive) return;
         dispatch({
           type: "liveLoaded",
           live: {
             findings,
+            findingStats,
             stats,
             settings,
             pending,
@@ -248,18 +251,12 @@ export default function DashboardPage() {
     return m;
   }, [tasks]);
 
-  const findingsBySev = React.useMemo(() => {
-    const m = { critical: 0, high: 0, medium: 0, low: 0 };
-    for (const f of findings) {
-      if (f.severity in m) m[f.severity as keyof typeof m]++;
-    }
-    return m;
-  }, [findings]);
-
-  // Findings in the terminal Resolved state — surfaced alongside the severity split.
-  // Fixed is temporary (set when a retest stops reproducing); Resolved is set manually
-  // once fixes are submitted to engineering, so it's the meaningful exec-facing count.
-  const findingsResolved = React.useMemo(() => findings.filter((f) => f.status === "resolved").length, [findings]);
+  // Severity split, the "Confirmed findings" total and the Resolved count all come from
+  // findingStats (api.findingStats) — the authoritative, company-aware server aggregate that
+  // matches the Findings page. The `findings` array is only the recent-findings feed below and is
+  // capped server-side, so counting over it undercounts the total and overcounts open severities
+  // (it includes resolved). Severity tiles are OPEN only; Resolved (set once fixes ship to
+  // engineering) is the meaningful exec-facing count, surfaced alongside the split.
 
   const sortedTasks = React.useMemo(
     () =>
@@ -521,14 +518,14 @@ export default function DashboardPage() {
             <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
               <BugIcon className="size-3" /> {t("Confirmed findings")}
             </div>
-            <div className="text-2xl font-semibold tabular-nums">{findings.length}</div>
+            <div className="text-2xl font-semibold tabular-nums">{findingStats?.total ?? 0}</div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2.5 text-[10px]">
-            <span className="text-rose-500">{t("Critical {count}", { count: findingsBySev.critical })}</span>
-            <span className="text-red-400">{t("High {count}", { count: findingsBySev.high })}</span>
-            <span className="text-amber-400">{t("Medium {count}", { count: findingsBySev.medium })}</span>
-            <span className="text-slate-400">{t("Low {count}", { count: findingsBySev.low })}</span>
-            <span className="text-emerald-500">{t("Resolved {count}", { count: findingsResolved })}</span>
+            <span className="text-rose-500">{t("Critical {count}", { count: findingStats?.critical ?? 0 })}</span>
+            <span className="text-red-400">{t("High {count}", { count: findingStats?.high ?? 0 })}</span>
+            <span className="text-amber-400">{t("Medium {count}", { count: findingStats?.medium ?? 0 })}</span>
+            <span className="text-slate-400">{t("Low {count}", { count: findingStats?.low ?? 0 })}</span>
+            <span className="text-emerald-500">{t("Resolved {count}", { count: findingStats?.resolved ?? 0 })}</span>
           </CardContent>
         </Card>
 
