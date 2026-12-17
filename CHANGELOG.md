@@ -6,6 +6,8 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.9] - 2026-12-16 — Multi-user RBAC, Entra SSO & user management; Docker-only; supply-chain hardening
+
 ### Added
 
 - **Operator / manager roles (RBAC foundation).** Every user carried the same, implicitly-total authority, so there was no way to let an operator run assessments without also handing them the privacy and data-retention controls. Each user now has a **role** — `operator` (the default) or `manager` — stored on the `users` table (migration 0041; the seeded break-glass admin is promoted to `manager`). A new `GET /api/auth/me` returns the signed-in user's real identity and role, and the frontend resolves the current role from it per request rather than trusting the JWT, so a demotion takes effect immediately on the next call. The manager-only surface is the security/privacy settings — **redacted mode** and the **task-retention window**: operators see the current values read-only (the control is disabled with a "Only a manager can change this setting" hint) and the real boundary is enforced server-side in `PUT /api/settings` (manager-tier check → 403), not just in the UI. This is the groundwork for the upcoming multi-user + Entra SSO work; today's single admin is a manager, so nothing changes for an existing single-operator install.
