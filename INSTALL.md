@@ -31,8 +31,8 @@ them. There is no bare-binary or systemd install.
 ## Option 1: one-click script, recommended
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/linminer/ARTEX070.git
+cd ARTEX070
 ./install.sh
 ```
 
@@ -49,8 +49,8 @@ docker compose logs artex | grep "Setup token"
 ## Option 2: Docker Compose manual
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/linminer/ARTEX070.git
+cd ARTEX070
 cp .env.example .env            # set POSTGRES_PASSWORD, optionally an LLM key
 # set ARTEX_RUNNER_TOKEN too: Compose refuses to start while it is empty
 # (openssl rand -hex 32)
@@ -121,8 +121,10 @@ not the console afterwards.
 
 ## Prebuilt images
 
-Instead of building from the checkout, run the published GHCR images: `0.7.1` and later pull
-anonymously. See [Compose stack from the prebuilt image](README.md#compose-stack-from-the-prebuilt-image).
+Instead of building from the checkout, run the published GHCR images
+(`ghcr.io/linminer/artex-panel` plus the `artex-runner`, `artex-worker` and `artex-egress-proxy`
+sandbox images); the released images pull anonymously. See
+[Compose stack from the prebuilt image](README.md#compose-stack-from-the-prebuilt-image).
 
 ## Troubleshooting
 
@@ -204,9 +206,9 @@ does not reset an existing password.
 
 ### The GHCR image cannot be pulled
 
-`ghcr.io/baarai/artex:0.7.1` pulls without GHCR credentials. A `denied` error means the tag is
-misspelled or predates the first publish: set `ARTEX_IMAGE_TAG` to a published tag (`0.7.1` or
-`latest`), or use the checkout build in [Option 2](#option-2-docker-compose-manual).
+`ghcr.io/linminer/artex-panel:latest` pulls without GHCR credentials. A `denied` error means the tag
+is misspelled or predates the first publish: set `ARTEX_IMAGE_TAG` to a published tag (`latest` or a
+pinned `v<version>`), or use the checkout build in [Option 2](#option-2-docker-compose-manual).
 
 ## Update and back up
 
