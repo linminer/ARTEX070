@@ -151,6 +151,11 @@ type ToolSet struct {
 	// focus for the ask_corpus tool (Phase B). Advisory: nil, or any error, falls back
 	// to deterministic ranking. See agent/corpus_advisor.go.
 	corpusAdvisor CorpusAdvisor
+	// corpusBrief, when non-nil, is the per-run override of the ARTEX_CORPUS_BRIEF env
+	// gate injected by the server from the corpus_brief_enabled setting; nil = fall
+	// back to the env var. Governs ask_corpus and the dispatch priors signal. See
+	// agent/corpus_brief.go.
+	corpusBrief *bool
 	// trafficProofChecker verifies that a bound snapshot's source_traffic_id
 	// exists in the live capture store during prove_goal. Planner.Plan wires it
 	// from the finding recorder; nil or any error fails closed.

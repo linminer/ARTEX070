@@ -760,9 +760,10 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// worker only executes and writes back its single intent):
 		// list_facts / list_companies / list_worker_traces.
 	}
-	// ask_corpus (Phase B): on-demand consultation of the findings corpus. Behind
-	// ARTEX_CORPUS_BRIEF (default-off), same switch as the Phase A launch block.
-	if corpusBriefEnabled() {
+	// ask_corpus (Phase B): on-demand consultation of the findings corpus. Behind the
+	// corpus_brief_enabled setting (env ARTEX_CORPUS_BRIEF fallback), same switch as
+	// the Phase A launch block.
+	if t.corpusBriefOn() {
 		tools = append(tools, t.askCorpus())
 	}
 	return tools

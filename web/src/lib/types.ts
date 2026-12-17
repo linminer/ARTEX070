@@ -1415,6 +1415,16 @@ export interface Settings {
   // platform's four agent kinds (planner/worker/main agent/chat) have context compression
   // taken over by noa, replacing built-in compaction; read once per run, applying to runs started afterwards.
   noa_compaction?: boolean;
+  // Corpus-aware worker context (Phases A/B/C): the launch brief, the ask_corpus tool
+  // and the dispatch-time priors signal. Default = the ARTEX_CORPUS_BRIEF env gate; read
+  // per agent run and injected onto the worker/planner, applies to runs started afterwards.
+  corpus_brief_enabled?: boolean;
+  // Decision model for closed-list judgements — the report_finding duplicate check and the
+  // ask_corpus (Phase B) relevance pick: an llm_profiles row serving the /v1/systemone
+  // contract. 0 / absent = off (the main model decides). Read per agent run.
+  triage_profile_id?: number;
+  // Suppression threshold (0..1) for a duplicate verdict; empty = 0.5.
+  triage_min_confidence?: number;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link
