@@ -3253,5 +3253,16 @@
   "LLM call records · retention window": "LLM 调用记录 · 保留窗口",
   "LLM-record pruning disabled": "已禁用 LLM 记录清理",
   "LLM-record pruning on: records older than {count} day(s) will be deleted": "已启用 LLM 记录清理：超过 {count} 天的记录将被删除",
-  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "当存储的 LLM 请求/响应记录超过设定的天数后将其删除，以防止数据库无限增长（这些行占据了数据库的绝大部分大小）。<b>0 表示禁用</b>（默认值）。此操作仅清理已存储的行——不会改变是否记录新的调用（这由 LLM 记录开关控制）。旧行由后台清理程序分小批次删除。"
+  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "当存储的 LLM 请求/响应记录超过设定的天数后将其删除，以防止数据库无限增长（这些行占据了数据库的绝大部分大小）。<b>0 表示禁用</b>（默认值）。此操作仅清理已存储的行——不会改变是否记录新的调用（这由 LLM 记录开关控制）。旧行由后台清理程序分小批次删除。",
+  "Reclaim disk space": "回收磁盘空间",
+  "Pruning deletes rows but leaves their space allocated to the table. Reclaim rewrites the table to hand that space back to the operating system. It briefly locks the table — new LLM calls are not recorded and the records page stalls while it runs — so run it in a quiet window, after pruning.": "修剪会删除行，但其空间仍分配给表。回收会重写表，将该空间交还给操作系统。它会短暂锁定表——运行期间新的 LLM 调用不会被记录，记录页面会停滞——因此请在修剪之后、空闲时段运行它。",
+  "Reclaim now": "立即回收",
+  "Reclaiming… ({elapsed})": "正在回收…（{elapsed}）",
+  "Current size: {size}": "当前大小：{size}",
+  "Last reclaim freed {freed} ({before} → {after}).": "上次回收释放了 {freed}（{before} → {after}）。",
+  "Last reclaim failed: {error}": "上次回收失败：{error}",
+  "Reclaim started — this can take a while.": "回收已开始——这可能需要一段时间。",
+  "Could not start the reclaim: {error}": "无法开始回收：{error}",
+  "Reclaim disk space now?": "现在回收磁盘空间吗？",
+  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "这会重写 llm_records 表并对其加排他锁。运行期间，新的 LLM 调用不会被记录，LLM 记录页面会停滞。在大表上可能需要几分钟，且一旦开始便无法取消。"
 }

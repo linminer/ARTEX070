@@ -206,7 +206,13 @@ type Server struct {
 	archiveWG       sync.WaitGroup
 	archiveStore    *archivestore.Store
 	archiveStoreErr error
-	side            *sideQuestionState
+
+	// LLM-records disk reclaim: a manager-triggered, single-flight VACUUM FULL on
+	// llm_records. reclaimMu guards reclaimState for the start/status endpoints.
+	reclaimMu    sync.Mutex
+	reclaimState llmRecordReclaimState
+
+	side *sideQuestionState
 
 	// redactor pseudonymizes identifiable fields when demo-safety redacted mode is
 	// on (server/redaction.go). Built once, lazily, with a per-process random seed
@@ -1302,6 +1308,11 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/settings/dnslog/test", perm.Authenticated, s.testDNSLog)
 	s.handle(mux, "GET /api/settings", perm.Authenticated, s.getSettings)
 	s.handle(mux, "PUT /api/settings", perm.Authenticated, s.putSettings)
+	// LLM-records disk reclaim (manager-only): trigger a VACUUM FULL on llm_records
+	// to return pruned space to the OS, and poll its status. Destructive/locking, so
+	// manager-gated like the retention window it complements.
+	s.handle(mux, "POST /api/settings/llm-records/reclaim", perm.Manager, s.reclaimLLMRecordsStart)
+	s.handle(mux, "GET /api/settings/llm-records/reclaim", perm.Manager, s.reclaimLLMRecordsStatus)
 	// Single sign-on (Entra OIDC) provider config — the administrative surface,
 	// so manager-only. The secret is write-only (never returned).
 	s.handle(mux, "GET /api/settings/oidc", perm.Manager, s.getOIDCConfig)

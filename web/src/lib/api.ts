@@ -74,6 +74,7 @@ import type {
   LLMProfile,
   LLMRecordDetail,
   LLMRecordItem,
+  LLMRecordsReclaimStatus,
   LLMRetryOverride,
   LLMRetryPolicy,
   LLMTask,
@@ -1319,6 +1320,10 @@ export const api = {
   testDNSLog: () => post<{ ok: boolean }>(`/settings/dnslog/test`, {}),
   settings: () => get<Settings>(`/settings`),
   setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
+  // LLM-records disk reclaim (manager-only): start a VACUUM FULL on llm_records,
+  // and poll its status. Start returns 409 (ApiError) if one is already running.
+  reclaimLLMRecords: () => post<LLMRecordsReclaimStatus>(`/settings/llm-records/reclaim`, {}),
+  llmRecordsReclaimStatus: () => get<LLMRecordsReclaimStatus>(`/settings/llm-records/reclaim`),
   // Single sign-on (Entra OIDC) provider config — manager-only. The client
   // secret is write-only: the server returns only client_secret_set, and a
   // patch omits client_secret to keep it, sends "" to clear, or a value to set.

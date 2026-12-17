@@ -34,6 +34,7 @@ import {
 } from "./_state/system-settings-page.reducer";
 import { AttackPathInferenceCard } from "./attack-path-inference-card";
 import { CorpusContextCard } from "./corpus-context-card";
+import { LLMRecordsReclaim } from "./llm-records-reclaim";
 import { NoiseProfileCard } from "./noise-profile-card";
 import { OperatingModeCard } from "./operating-mode-card";
 import { RedactedModeCard } from "./redacted-mode-card";
@@ -1094,6 +1095,7 @@ export default function SystemSettingsPage() {
                 {t("Save")}
               </Button>
             </div>
+            <LLMRecordsReclaim canManage={canManageSecurity} />
             {!canManageSecurity && (
               <p className="text-muted-foreground text-xs">{t("Only a manager can change this setting.")}</p>
             )}
