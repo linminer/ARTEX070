@@ -1473,6 +1473,15 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	if gateWarn != "" {
 		payload["gate_constant_shadow_warning"] = gateWarn
 	}
+	// Dispatch-time corpus pass (Phase C, default-off): if the corpus already has
+	// findings on these assets, annotate the intent so the planner can anchor it to
+	// the existing finding or lower its priority. Deterministic + injection-safe
+	// (ids + class tokens only). See docs/corpus-advisor-design.md.
+	if len(anchors) > 0 {
+		if cp := t.corpusPriorsSignal(anchors); cp != "" {
+			payload["corpus_priors"] = cp
+		}
+	}
 	id, err := t.ts.AddIntent(payload, priority, anchors, "planner")
 	if err != nil {
 		return 0, err
