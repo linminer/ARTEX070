@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"regexp"
@@ -598,7 +599,15 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 						}
 					}
 				}
-				return jsonResult(map[string]any{"retest": r, "current_constraints": constraints})
+				// The recorded proof traffic (when the finding carries any) is the exact
+				// request(s) that proved it, so the retester can replay the PoC as its
+				// first step rather than reconstructing it from prose. Best-effort: a
+				// load error yields no proof_traffic rather than failing the context read.
+				return jsonResult(map[string]any{
+					"retest":              r,
+					"current_constraints": constraints,
+					"proof_traffic":       s.retestProofTraffic(ctx, r.FindingID),
+				})
 			}),
 		wrTool("record_finding_retest_result", "Save the single conclusion for the current retest session; the original vulnerability evidence and report stay unchanged. When the session ends successfully with a fixed verdict, the system automatically sets the vulnerability status to Fixed; other verdicts keep the original status. Evidence from this actual check is required; when it cannot be confirmed, state the blocking reason. Include negative_control for reproduced and fixed verdicts to record the equivalent benign/baseline check.",
 			objSchema(map[string]any{
@@ -637,6 +646,99 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				})
 			}),
 	}
+}
+
+// Caps for the proof-traffic view returned by get_finding_retest_context. These
+// bound the context the retester reads; they do not affect the replay-first tier,
+// which loads the full recorded body from the evidence store at send time.
+const (
+	retestCtxMaxBindings = 12       // at most this many bound exchanges surfaced
+	retestCtxMaxReqBody  = 32 << 10 // request body bytes included inline (then truncated)
+	retestCtxMaxRespHead = 2 << 10  // recorded response-header bytes included
+)
+
+// retestProofTraffic returns a compact, replay-ready view of a finding's bound
+// traffic evidence: for each binding, the role, the exact proof request (method,
+// URL, headers, and a capped body) and the response it originally produced (status
+// and length), so the retester can re-send the PoC as its first step instead of
+// reconstructing it from prose. Returns nil when the finding carries no bound
+// traffic. Best-effort: any load error yields nil rather than failing the context
+// read, bodies are capped, and a non-text (binary) body is summarized, not dumped.
+func (s *Server) retestProofTraffic(ctx context.Context, findingID int64) []map[string]any {
+	ft, err := s.m.pg.GetFindingTraffic(ctx, findingID)
+	if err != nil || ft == nil || len(ft.Bindings) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(ft.Bindings))
+	for i, b := range ft.Bindings {
+		if i >= retestCtxMaxBindings {
+			break
+		}
+		snap := b.Snapshot
+		resp := map[string]any{"status": snap.Status, "length": snap.RespLen}
+		if snap.ContentType != "" {
+			resp["content_type"] = snap.ContentType
+		}
+		if head := truncateForContext(snap.RespHead, retestCtxMaxRespHead); head != "" {
+			resp["headers"] = head
+		}
+		item := map[string]any{
+			"role":              b.Role,
+			"method":            snap.Method,
+			"url":               snap.URL,
+			"request_headers":   snap.ReqHead,
+			"request_body_len":  snap.ReqLen,
+			"recorded_response": resp,
+		}
+		if b.Note != "" {
+			item["note"] = b.Note
+		}
+		if snap.ReqLen > 0 {
+			if body, truncated, binary := s.openRetestReqBody(snap); binary {
+				item["request_body"] = fmt.Sprintf("(binary body, %d bytes — load from evidence if you need it)", snap.ReqLen)
+			} else if body != "" {
+				item["request_body"] = body
+				if truncated {
+					item["request_body_truncated"] = true
+				}
+			}
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+// openRetestReqBody loads the recorded proof request body for the context view,
+// capped at retestCtxMaxReqBody. It reports binary=true for a non-UTF-8 body (so
+// the caller summarizes it instead of dumping raw bytes) and truncated=true when
+// the body was longer than the cap. A load error returns empty, non-binary.
+func (s *Server) openRetestReqBody(snap db.TrafficEvidenceSnapshot) (body string, truncated, binary bool) {
+	f, _, err := s.evidenceStore().OpenBody(snap, "request")
+	if err != nil {
+		return "", false, false
+	}
+	defer f.Close()
+	raw, err := io.ReadAll(io.LimitReader(f, retestCtxMaxReqBody+1))
+	if err != nil || len(raw) == 0 {
+		return "", false, false
+	}
+	if len(raw) > retestCtxMaxReqBody {
+		raw = raw[:retestCtxMaxReqBody]
+		truncated = true
+	}
+	if !utf8.Valid(raw) {
+		return "", false, true
+	}
+	return string(raw), truncated, false
+}
+
+// truncateForContext caps a string to max bytes on a valid-UTF-8 boundary, adding
+// a marker when it cut. Empty in, empty out.
+func truncateForContext(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	return strings.ToValidUTF8(s[:max], "") + "\n…(truncated)"
 }
 
 // Seed the editable agent atomically, without an automatic discovery trigger.
