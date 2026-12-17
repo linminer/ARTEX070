@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -304,6 +305,26 @@ DELETE FROM llm_records
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+// LLMRecordsSize returns the total on-disk size of the llm_records table in
+// bytes — main heap + TOAST (the request/response bodies, which dominate) +
+// indexes. Used by the reclaim UI for its before/after and current-size display.
+func (d *DB) LLMRecordsSize() (int64, error) {
+	var n int64
+	err := d.QueryRow(`SELECT pg_total_relation_size('llm_records')`).Scan(&n)
+	return n, err
+}
+
+// VacuumFullLLMRecords rewrites the llm_records table to return space freed by
+// pruning to the OS (a plain DELETE/VACUUM only frees it for reuse). VACUUM FULL
+// takes an ACCESS EXCLUSIVE lock for its whole run — the table is unreadable and
+// unwritable until it finishes, so new LLM calls are not recorded meanwhile — and
+// cannot run inside a transaction, so it goes through the pool in autocommit.
+// Canceling ctx (e.g. on shutdown) aborts it, rolling back with no change.
+func (d *DB) VacuumFullLLMRecords(ctx context.Context) error {
+	_, err := d.ExecContext(ctx, `VACUUM (FULL, ANALYZE) llm_records`)
+	return err
 }
 
 // GetLLMRecord returns a single LLM record with full request/response bodies.

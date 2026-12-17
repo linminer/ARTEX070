@@ -1379,6 +1379,18 @@ export interface AdminUserSession {
   active: boolean;
 }
 
+// Status of the manager-triggered VACUUM FULL on llm_records (disk reclaim).
+// Single-flight; current_bytes is the live table size, refreshed on every read.
+export interface LLMRecordsReclaimStatus {
+  running: boolean;
+  started_at?: number; // unix seconds
+  finished_at?: number; // unix seconds of the last completion
+  before_bytes?: number;
+  after_bytes?: number;
+  current_bytes: number;
+  error?: string;
+}
+
 export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // agents auto-bind traffic evidence, off by default; does not affect manual binding
