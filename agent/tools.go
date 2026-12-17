@@ -147,6 +147,10 @@ type ToolSet struct {
 	// judgements (currently the duplicate check in report_finding). nil = the
 	// judgement is left to the main model, exactly as before. See agent/triage.go.
 	triage TriageClient
+	// corpusAdvisor, if set, ranks retrieved prior findings against a worker's free-text
+	// focus for the ask_corpus tool (Phase B). Advisory: nil, or any error, falls back
+	// to deterministic ranking. See agent/corpus_advisor.go.
+	corpusAdvisor CorpusAdvisor
 	// trafficProofChecker verifies that a bound snapshot's source_traffic_id
 	// exists in the live capture store during prove_goal. Planner.Plan wires it
 	// from the finding recorder; nil or any error fails closed.
