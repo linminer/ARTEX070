@@ -31,7 +31,7 @@ const corpusPriorsRefCap = corpusBriefCap
 // corpusPriorsSignal returns the dispatch-time annotation for an intent on assetIDs,
 // or "" when the feature is off, there is no asset key, or the corpus has nothing.
 func (t *ToolSet) corpusPriorsSignal(assetIDs []int64) string {
-	if !corpusBriefEnabled() {
+	if !t.corpusBriefOn() {
 		return ""
 	}
 	return formatCorpusPriorsSignal(t.corpusFindingsForAssets(assetIDs))

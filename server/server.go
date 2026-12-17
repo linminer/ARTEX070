@@ -4768,6 +4768,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"scope_auto_approve":       s.m.pg.GetBool(db.SettingAutoApproveScope, false),
 		"triage_profile_id":        s.triageProfileID(),
 		"triage_min_confidence":    s.triageMinConfidence(),
+		"corpus_brief_enabled":     s.m.CorpusBriefEnabled(),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
 		"web_search_backend":       backend,
@@ -4904,6 +4905,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		TriageMinConfidence *float64 `json:"triage_min_confidence"`
 		// Experimental: noa context compaction switch (default off); read per run, applies to runs started afterwards, no agent rebuild needed.
 		NoaCompaction *bool `json:"noa_compaction"`
+		// Corpus-aware worker context switch (default = ARTEX_CORPUS_BRIEF env gate); read per run and injected onto the worker/planner, applies to runs started afterwards, no rebuild.
+		CorpusBriefEnabled *bool `json:"corpus_brief_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// Vulnerability IM push global settings. The delivery engine re-reads all three every round, so changes
@@ -5080,6 +5083,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.NoaCompaction != nil {
 		// The resolver is read per run; toggling takes effect immediately for runs started afterwards, no applyLLM rebuild needed.
 		if err := s.m.SetNoaCompaction(*req.NoaCompaction); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.CorpusBriefEnabled != nil {
+		// Read and injected per agent run; toggling applies to runs started afterwards, no rebuild needed.
+		if err := s.m.SetCorpusBrief(*req.CorpusBriefEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

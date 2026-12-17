@@ -30,6 +30,7 @@ type Planner struct {
 	settlementGrace   time.Duration
 	findingRecorder   FindingRecorder
 	triage            TriageClient // advisory decision-model client (agent/triage.go); nil = off
+	corpusBrief       *bool        // per-run override of ARTEX_CORPUS_BRIEF (corpus_brief_enabled setting); nil = env. See agent/corpus_brief.go.
 	prov              llm.Provider
 	model             string
 	tx                *transcript.Store                      // raw LLM conversation persistence (nil = off)
@@ -601,6 +602,7 @@ func (p *Planner) planOnce(ctx context.Context, taskID int64, as *db.AssetStore,
 	tsx := NewToolSet(ts, "planner")
 	tsx.SetFindingRecorder(p.findingRecorder)
 	tsx.SetTriageClient(p.triage)
+	tsx.SetCorpusBrief(corpusBriefResolved(p.corpusBrief)) // dispatch-time corpus priors signal (Phase C)
 	// The host's finding recorder owns the live capture; prove_goal checks bound
 	// traffic_refs against it. No checker means finding proofs are refused.
 	if c, ok := p.findingRecorder.(TrafficCaptureChecker); ok {

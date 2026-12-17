@@ -52,6 +52,32 @@ func corpusBriefEnabled() bool {
 	return false
 }
 
+// CorpusBriefEnvDefault exposes the ARTEX_CORPUS_BRIEF env gate so the server can
+// use it as the default for the stored corpus_brief_enabled setting — an existing
+// env-based config keeps working until an operator writes the toggle.
+func CorpusBriefEnvDefault() bool { return corpusBriefEnabled() }
+
+// corpusBriefResolved returns the per-run override the server injected from the
+// corpus_brief_enabled setting, or the ARTEX_CORPUS_BRIEF env gate when nothing was
+// injected (nil override). This is the single gate the three corpus phases read.
+func corpusBriefResolved(override *bool) bool {
+	if override != nil {
+		return *override
+	}
+	return corpusBriefEnabled()
+}
+
+// SetCorpusBrief installs a per-run override of the corpus-aware-context gate. On a
+// ToolSet it governs ask_corpus insertion (Phase B) and the dispatch-time priors
+// signal (Phase C); the worker and planner propagate their own override onto the
+// per-run ToolSet, exactly like the triage client.
+func (t *ToolSet) SetCorpusBrief(on bool) { t.corpusBrief = &on }
+func (w *Worker) SetCorpusBrief(on bool)  { w.corpusBrief = &on }
+func (p *Planner) SetCorpusBrief(on bool) { p.corpusBrief = &on }
+
+func (t *ToolSet) corpusBriefOn() bool { return corpusBriefResolved(t.corpusBrief) }
+func (w *Worker) corpusBriefOn() bool  { return corpusBriefResolved(w.corpusBrief) }
+
 // corpusBriefItem is one prior finding surfaced to the worker. Only the fields a
 // worker needs to decide "is this worth re-probing here?" are rendered.
 type corpusBriefItem struct {

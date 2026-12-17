@@ -396,6 +396,12 @@ const (
 	// (0..1, empty = 0.5). Confidence on true duplicates moves with the question's
 	// width, so this is a knob rather than a constant.
 	settingTriageMinConfidence = "triage_min_confidence"
+	// settingCorpusBrief gates corpus-aware worker context (Phases A/B/C: the launch
+	// brief, the ask_corpus tool and the dispatch-time priors signal). Default = the
+	// ARTEX_CORPUS_BRIEF env gate, so existing env config keeps working until an
+	// operator writes the toggle. Read per agent run and injected onto the
+	// worker/planner, so a change takes effect on the next run. See agent/corpus_brief.go.
+	settingCorpusBrief = "corpus_brief_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -808,6 +814,19 @@ func (m *Manager) NoaCompactionEnabled() bool {
 // the resolver reads it per run, so no rebuild is needed.
 func (m *Manager) SetNoaCompaction(on bool) error {
 	return m.pg.SetBool(settingNoaCompaction, on)
+}
+
+// CorpusBriefEnabled reports whether corpus-aware worker context is on. Defaults to
+// the ARTEX_CORPUS_BRIEF env gate when the setting was never written, so an existing
+// env-based config is preserved. Read per agent run and injected onto worker/planner.
+func (m *Manager) CorpusBriefEnabled() bool {
+	return m.pg.GetBool(settingCorpusBrief, agent.CorpusBriefEnvDefault())
+}
+
+// SetCorpusBrief persists the corpus-aware-context toggle. Effective on the next
+// agent run — the value is read and injected per run, so no rebuild is needed.
+func (m *Manager) SetCorpusBrief(on bool) error {
+	return m.pg.SetBool(settingCorpusBrief, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;

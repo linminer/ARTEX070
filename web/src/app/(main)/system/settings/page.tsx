@@ -32,6 +32,7 @@ import {
   systemSettingsPageReducer,
 } from "./_state/system-settings-page.reducer";
 import { AttackPathInferenceCard } from "./attack-path-inference-card";
+import { CorpusContextCard } from "./corpus-context-card";
 import { NoiseProfileCard } from "./noise-profile-card";
 import { OperatingModeCard } from "./operating-mode-card";
 import { RedactedModeCard } from "./redacted-mode-card";
@@ -439,6 +440,7 @@ export default function SystemSettingsPage() {
         <RedactedModeCard canManage={canManageSecurity} />
         <SsoCard canManage={canManageSecurity} />
         <AttackPathInferenceCard />
+        <CorpusContextCard />
         <DNSLogCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">

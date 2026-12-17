@@ -64,7 +64,11 @@ type Worker struct {
 	findingRecorder FindingRecorder
 	// triage is the advisory decision-model client for closed-list judgements,
 	// handed to the per-run ToolSet (see agent/triage.go). nil = off.
-	triage      TriageClient
+	triage TriageClient
+	// corpusBrief overrides the ARTEX_CORPUS_BRIEF env gate per run (the server
+	// injects the stored corpus_brief_enabled setting); nil = env fallback. Resolved
+	// via corpusBriefOn() and propagated onto the per-run ToolSet. See corpus_brief.go.
+	corpusBrief *bool
 	prov        llm.Provider
 	model       string
 	workDir     string
@@ -633,6 +637,9 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	if adv, ok := w.triage.(CorpusAdvisor); ok && adv != nil {
 		tsx.SetCorpusAdvisor(adv)
 	}
+	// Corpus-aware context gate (Phases B/C on the ToolSet): propagate the worker's
+	// resolved setting so ask_corpus and the dispatch priors signal honor it.
+	tsx.SetCorpusBrief(w.corpusBriefOn())
 	tsx.SetTaskID(taskID)
 	tsx.SetStatefulGuard(intercept.StatefulGuardFromContext(ctx))
 	coverageEnabled := coverageOn(as, taskID)
@@ -708,7 +715,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// on the assets this intent targets, so the worker starts informed instead of
 	// rediscovering known defects. Leads to verify, framed as data. See
 	// docs/corpus-advisor-design.md.
-	if corpusBriefEnabled() {
+	if w.corpusBriefOn() {
 		if cb := renderWorkerCorpusBrief(tsx.corpusBriefData(intent), workerEnv); cb != "" {
 			if strings.TrimSpace(overview) == "" {
 				overview = workerEnv.intro() + cb
