@@ -72,12 +72,19 @@ type corpusBriefItem struct {
 // Returns nil when the feature is off, there is no asset key to retrieve on, or
 // nothing relevant is found — callers render nothing in those cases.
 func (t *ToolSet) corpusBriefData(intent *db.Node) []corpusBriefItem {
-	if t == nil || t.ts == nil || intent == nil {
+	if t == nil || intent == nil {
 		return nil
 	}
-	assetIDs := intentAssetIDs(intent)
-	if len(assetIDs) == 0 {
-		return nil // no deterministic retrieval key; Phase A is asset-anchored
+	return t.corpusFindingsForAssets(intentAssetIDs(intent))
+}
+
+// corpusFindingsForAssets is the shared retrieval: prior findings from other tasks
+// anchored to assetIDs, ranked and capped. Phase A's launch block (corpusBriefData)
+// and Phase B's on-demand ask_corpus tool both call it. Returns nil when there is no
+// asset key or nothing relevant.
+func (t *ToolSet) corpusFindingsForAssets(assetIDs []int64) []corpusBriefItem {
+	if t == nil || t.ts == nil || len(assetIDs) == 0 {
+		return nil // no deterministic retrieval key; retrieval is asset-anchored
 	}
 	intentAssets := make(map[int64]struct{}, len(assetIDs))
 	for _, id := range assetIDs {

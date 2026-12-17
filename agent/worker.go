@@ -626,6 +626,13 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	tsx := NewToolSet(ts, name)
 	tsx.SetFindingRecorder(w.findingRecorder)
 	tsx.SetTriageClient(w.triage)
+	// The triage decision-model client also answers the ask_corpus relevance
+	// question (Phase B), so a server that configured triage gets the corpus advisor
+	// for free. nil, or a client that doesn't implement it, leaves ask_corpus on its
+	// deterministic ranking.
+	if adv, ok := w.triage.(CorpusAdvisor); ok && adv != nil {
+		tsx.SetCorpusAdvisor(adv)
+	}
 	tsx.SetTaskID(taskID)
 	tsx.SetStatefulGuard(intercept.StatefulGuardFromContext(ctx))
 	coverageEnabled := coverageOn(as, taskID)

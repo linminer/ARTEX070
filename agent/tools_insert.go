@@ -714,7 +714,7 @@ func splitLines(s string) []string {
 
 // WorkerTools returns the tool set for a work agent.
 func (t *ToolSet) WorkerTools() []actool.CoreTool {
-	return []actool.CoreTool{
+	tools := []actool.CoreTool{
 		t.networkAccess(), t.getIntentContext(),
 		// list_findings stays: check the task's confirmed findings before reporting, to
 		// avoid reporting the same finding twice.
@@ -760,6 +760,12 @@ func (t *ToolSet) WorkerTools() []actool.CoreTool {
 		// worker only executes and writes back its single intent):
 		// list_facts / list_companies / list_worker_traces.
 	}
+	// ask_corpus (Phase B): on-demand consultation of the findings corpus. Behind
+	// ARTEX_CORPUS_BRIEF (default-off), same switch as the Phase A launch block.
+	if corpusBriefEnabled() {
+		tools = append(tools, t.askCorpus())
+	}
+	return tools
 }
 
 // MainAgentTools returns the human-interface tool set.
