@@ -92,8 +92,9 @@ docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d
 Use the same `-f` pair for later commands (`logs`, `up -d artex`, `down`). Docker Engine inside WSL2
 with the repository under `/mnt/c` has the same problem: use the overlay or move the checkout to the
 WSL2 native filesystem. See the README section
-[Docker Desktop on Windows and macOS](README.md#docker-desktop-on-windows-and-macos) for the
-migration of an existing `keys` and `data` directory.
+[Docker Desktop on Windows and macOS](README.md#docker-desktop-on-windows-and-macos) for migrating
+an existing `keys` and `data` directory, including cleaning up a `data` directory that has already
+run tasks.
 
 ### Access from another machine
 

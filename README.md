@@ -576,6 +576,30 @@ docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./keys/. a
 docker compose -f docker-compose.yml -f docker-compose.desktop.yml cp ./data/. artex:/app/data
 ```
 
+If that `./data` comes from an install that **had already run tasks**, a few files it copies in will
+fail the isolation self-test on the first `up` (a fresh, empty `./data` never hits these). Clear them
+inside the `data` volume **before starting** — each maps to a specific startup error. Replace
+`artex070_data` below with your project's data volume (`docker volume ls` lists it; the name is
+`<compose-project>_data`):
+
+```bash
+# 1. ".exec-permissions-v1 must be a root-owned 0700 directory"
+#    Stale executor-permission cache built for the old exec identity; the server recreates it
+#    root-owned on the next boot, so just remove it.
+docker run --rm -v artex070_data:/d alpine rm -rf /d/.exec-permissions-v1
+
+# 2. "/app/data/transcripts is not owned by the server's uid 0: left as it is" (and the same for noa)
+#    The server will not seize ownership of another uid's private-data tree, so chown the two
+#    private-data dirs to root yourself.
+docker run --rm -v artex070_data:/d alpine chown -R 0:0 /d/transcripts /d/noa
+
+# 3. "refusing to share a file with another hard link"
+#    Extracted-rootfs scratch under tasks/ (e.g. /usr/share/zoneinfo) carries hard-linked files that
+#    the run-directory share walk refuses. Drop the redundant names; one copy of each file's data
+#    remains, so no task output is lost.
+docker run --rm -v artex070_data:/d alpine sh -c 'find /d/tasks -type f -links +1 -delete'
+```
+
 Then start the stack:
 
 ```bash
