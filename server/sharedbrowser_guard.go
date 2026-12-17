@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/Autumn-27/artex/agent"
@@ -168,7 +169,9 @@ func sandboxCheckBrowserInput(ctx context.Context, toolName string, raw json.Raw
 	return nil
 }
 
-func extractBrowserInputURLs(toolName string, raw json.RawMessage) []string {
+// The tool name is no longer needed to decide what counts as a URL (browserNavURL
+// parses every string value), but the parameter is kept so callers need not change.
+func extractBrowserInputURLs(_ string, raw json.RawMessage) []string {
 	var parsed any
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return nil
@@ -182,9 +185,6 @@ func extractBrowserInputURLs(toolName string, raw json.RawMessage) []string {
 			out = append(out, s)
 		}
 	}
-	navTool := strings.Contains(strings.ToLower(toolName), "navigat") ||
-		strings.Contains(strings.ToLower(toolName), "goto") ||
-		strings.Contains(strings.ToLower(toolName), "open")
 	var walk func(key string, v any)
 	walk = func(key string, v any) {
 		switch x := v.(type) {
@@ -205,17 +205,55 @@ func extractBrowserInputURLs(toolName string, raw json.RawMessage) []string {
 				add(s)
 				return
 			}
-			low := strings.ToLower(s)
-			if strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") ||
-				strings.HasPrefix(low, "ws://") || strings.HasPrefix(low, "wss://") ||
-				strings.HasPrefix(low, "file://") || strings.HasPrefix(low, "chrome://") ||
-				strings.HasPrefix(low, "javascript:") || (navTool && strings.Contains(s, "://")) {
-				add(s)
+			// A URL hidden in a non-standard field must still be scope-checked, so a
+			// navigation can't skip the egress check by using an unexpected key or a
+			// scheme outside a fixed allowlist. Parse instead of prefix-matching, and
+			// normalize a scheme-relative //host (which a browser resolves against the
+			// page origin) so its host is scoped. Hostless, schemeless strings return
+			// "" so ordinary tool arguments are not fed to the fail-closed egress
+			// check (which would otherwise deny them).
+			if ref := browserNavURL(s); ref != "" {
+				add(ref)
 			}
 		}
 	}
 	walk("", parsed)
 	return out
+}
+
+// browserNavURL returns the egress-checkable form of a browser tool argument that
+// is a navigation-capable URL, or "" when the argument is not URL-shaped. It
+// parses the value rather than prefix-matching a scheme allowlist — which an
+// unlisted or obfuscated scheme could slip past — and rewrites a scheme-relative
+// "//host" to https, matching how a browser resolves it against the current page
+// origin, so its host reaches the egress scope check. Hostless, schemeless
+// strings return "" so ordinary (non-URL) tool arguments are not handed to the
+// fail-closed egress check, which would otherwise deny them.
+func browserNavURL(s string) string {
+	// Scheme-relative "//host/path" (but not a bare "//" or a "///"-rooted path).
+	if strings.HasPrefix(s, "//") && !strings.HasPrefix(s, "///") {
+		if u, err := url.Parse("https:" + s); err == nil && u.Host != "" {
+			return "https:" + s
+		}
+		return ""
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme == "" {
+		return ""
+	}
+	// A real network URL carries an authority (host); accept it whatever the
+	// scheme, so the egress policy — not this extractor — decides what is allowed.
+	if u.Host != "" {
+		return s
+	}
+	// Hostless but navigation-dangerous schemes (javascript:, data:, vbscript:)
+	// never egress, but surface them so the sandbox's http/https/ws/wss allowlist
+	// rejects them rather than letting them through unchecked.
+	switch strings.ToLower(u.Scheme) {
+	case "javascript", "data", "vbscript":
+		return s
+	}
+	return ""
 }
 
 // AcceptsRawInput forwards the wrapped tool's opt-out of the harness schema check.
