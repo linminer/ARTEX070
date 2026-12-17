@@ -117,19 +117,24 @@ func (d *DB) RetestQueueCounts(ctx context.Context) (pending, running int, err e
 // RetestListItem is one row of the global Retesting page: a retest joined with
 // the finding it verifies, so the page can render and link without a second call.
 type RetestListItem struct {
-	ID             int64      `json:"id"`
-	FindingID      int64      `json:"finding_id"`
-	ConversationID *int64     `json:"conversation_id"`
-	Status         string     `json:"status"`
-	Verdict        string     `json:"verdict"`
-	Kind           string     `json:"kind"`
-	CreatedAt      time.Time  `json:"created_at"`
-	FinishedAt     *time.Time `json:"finished_at"`
-	FindingName    string     `json:"finding_name"`
-	VulnClass      string     `json:"vulnclass"`
-	Severity       string     `json:"severity"`
-	FindingStatus  string     `json:"finding_status"`
-	TaskID         *int64     `json:"task_id"`
+	ID             int64     `json:"id"`
+	FindingID      int64     `json:"finding_id"`
+	ConversationID *int64    `json:"conversation_id"`
+	Status         string    `json:"status"`
+	Verdict        string    `json:"verdict"`
+	Kind           string    `json:"kind"`
+	CreatedAt      time.Time `json:"created_at"`
+	// StartedAt is when the agent (or the replay tier) actually began verifying this
+	// retest — set at the pending→running transition, after the run slot is acquired
+	// (StartFindingRetest), so it staggers across a bulk run instead of sharing the
+	// one enqueue time CreatedAt records. NULL while the retest is still queued.
+	StartedAt     *time.Time `json:"started_at"`
+	FinishedAt    *time.Time `json:"finished_at"`
+	FindingName   string     `json:"finding_name"`
+	VulnClass     string     `json:"vulnclass"`
+	Severity      string     `json:"severity"`
+	FindingStatus string     `json:"finding_status"`
+	TaskID        *int64     `json:"task_id"`
 	// RetestCount is how many times the finding has been retested in all — the
 	// total finding_retests rows for finding_id, independent of the page's scope
 	// and verdict filters, so a heavily re-verified finding reads the same count
@@ -186,7 +191,7 @@ type RetestSort string
 
 const (
 	RetestSortQueue    RetestSort = "queue"   // run-state priority: retesting now, then queued, then the rest (default)
-	RetestSortStarted  RetestSort = "started" // created_at
+	RetestSortStarted  RetestSort = "started" // when the agent began: started_at, falling back to created_at while queued
 	RetestSortFinding  RetestSort = "finding"
 	RetestSortSeverity RetestSort = "severity"
 	RetestSortRetest   RetestSort = "retest" // run state / verdict
@@ -209,7 +214,10 @@ func retestOrderBy(sort RetestSort, asc bool) string {
 	case RetestSortRetest:
 		return "r.status " + dir + ", r.verdict " + dir + ", r.id DESC"
 	case RetestSortStarted:
-		return "r.created_at " + dir + ", r.id " + dir
+		// Sort by when the agent actually began (started_at), not the shared enqueue
+		// time, so a bulk run spreads out instead of collapsing onto one instant.
+		// Queued rows (started_at NULL) fall back to created_at so they still order.
+		return "COALESCE(r.started_at, r.created_at) " + dir + ", r.id " + dir
 	default: // RetestSortQueue — the page default. Surface work in flight first:
 		// running (retesting now), then pending (queued), then everything else,
 		// newest activity first within each group. The run-state priority is fixed
@@ -302,7 +310,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 	// leads on finding_id, so the correlated count is index-only). It ignores the
 	// page's WHERE on purpose — "retested N times" is a property of the finding, not
 	// of the filtered view.
-	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.kind, r.created_at, r.finished_at,
+	rows, err := d.QueryContext(ctx, `SELECT r.id, r.finding_id, r.conversation_id, r.status, r.verdict, r.kind, r.created_at, r.started_at, r.finished_at,
 	COALESCE(f.name,''), COALESCE(f.vulnclass,''), COALESCE(f.severity,''), COALESCE(f.status,''), f.task_id,
 	(SELECT COUNT(*) FROM finding_retests fr WHERE fr.finding_id = r.finding_id)
 	FROM finding_retests r`+joinFindings+where+`
@@ -315,7 +323,7 @@ func (d *DB) ListFindingRetestsPage(ctx context.Context, scope RetestScope, sort
 	for rows.Next() {
 		var it RetestListItem
 		if err := rows.Scan(&it.ID, &it.FindingID, &it.ConversationID, &it.Status, &it.Verdict, &it.Kind,
-			&it.CreatedAt, &it.FinishedAt, &it.FindingName, &it.VulnClass, &it.Severity, &it.FindingStatus, &it.TaskID,
+			&it.CreatedAt, &it.StartedAt, &it.FinishedAt, &it.FindingName, &it.VulnClass, &it.Severity, &it.FindingStatus, &it.TaskID,
 			&it.RetestCount); err != nil {
 			return nil, 0, err
 		}

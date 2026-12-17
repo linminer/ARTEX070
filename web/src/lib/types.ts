@@ -925,6 +925,10 @@ export interface RetestListItem {
   verdict: FindingRetest["verdict"];
   kind: RetestKind;
   created_at: string;
+  // When the agent actually began verifying (run slot acquired); null while queued.
+  // The enqueue time (created_at) is shared across a bulk run, so the "Started"
+  // column uses this instead.
+  started_at: string | null;
   finished_at: string | null;
   finding_name: string;
   vulnclass: string;
