@@ -2684,6 +2684,7 @@
   "Failed to load retests: {error}": "Yeniden testler yüklenemedi: {error}",
   "Finding": "Bulgu",
   "Started": "Başladı",
+  "Finished": "Bitti",
   "Session": "Oturum",
   "Open the finding this retest verifies": "Bu yeniden testin doğruladığı bulguyu aç",
   "No retests yet": "Henüz yeniden test yok",

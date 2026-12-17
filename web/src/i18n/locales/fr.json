@@ -2684,6 +2684,7 @@
   "Failed to load retests: {error}": "Échec du chargement des retests : {error}",
   "Finding": "Constat",
   "Started": "Démarré",
+  "Finished": "Terminé",
   "Session": "Session",
   "Open the finding this retest verifies": "Ouvrir le constat vérifié par ce retest",
   "No retests yet": "Aucun retest pour l'instant",

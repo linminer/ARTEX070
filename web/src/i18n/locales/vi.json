@@ -2684,6 +2684,7 @@
   "Failed to load retests: {error}": "Không tải được danh sách kiểm thử lại: {error}",
   "Finding": "Phát hiện",
   "Started": "Bắt đầu",
+  "Finished": "Hoàn thành",
   "Session": "Phiên",
   "Open the finding this retest verifies": "Mở phát hiện mà lần kiểm thử lại này xác minh",
   "No retests yet": "Chưa có lần kiểm thử lại nào",
