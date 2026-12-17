@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Workers can start informed by what other tasks already found (Phase A, default-off).** When `ARTEX_CORPUS_BRIEF` is set, a worker's launch context gains a small, ranked block of prior findings from *other* tasks anchored to the assets its intent targets, so it extends a known finding or skips re-testing instead of rediscovering it. Retrieval reuses the existing asset-overlap primitive (`FindingsSharingAssets`), so the set is high-precision same-instance same-asset work; items are ranked by asset overlap, then severity, then recency, capped, and framed inside the data envelope as leads to verify — never confirmed facts for this task and never instructions. First slice of the corpus-aware-context design (`docs/corpus-advisor-design.md`); the LLM advisor layers (an on-demand `ask_corpus` tool, a dispatch-time triage pass) remain proposed.
+
 ## [0.13.9] - 2026-12-16 — Multi-user RBAC, Entra SSO & user management; Docker-only; supply-chain hardening
 
 ### Added
