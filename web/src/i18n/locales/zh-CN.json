@@ -2684,6 +2684,7 @@
   "Failed to load retests: {error}": "加载复测失败：{error}",
   "Finding": "发现",
   "Started": "开始时间",
+  "Finished": "完成时间",
   "Session": "会话",
   "Open the finding this retest verifies": "打开此复测所验证的发现",
   "No retests yet": "暂无复测",

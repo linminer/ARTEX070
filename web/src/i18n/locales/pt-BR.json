@@ -2684,6 +2684,7 @@
   "Failed to load retests: {error}": "Falha ao carregar os retestes: {error}",
   "Finding": "Achado",
   "Started": "Iniciado",
+  "Finished": "Concluído",
   "Session": "Sessão",
   "Open the finding this retest verifies": "Abrir o achado que este reteste verifica",
   "No retests yet": "Nenhum reteste ainda",

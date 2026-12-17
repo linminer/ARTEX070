@@ -1014,6 +1014,7 @@ export default function RetestingPage() {
                 <TableHead className="text-right">{t("Retests")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 <SortableHead field="started" label={t("Started")} activeField={sort} direction={dir} onSort={onSort} />
+                <TableHead>{t("Finished")}</TableHead>
                 <TableHead className="text-right">{t("Session")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -1021,7 +1022,7 @@ export default function RetestingPage() {
               {!loaded && !error
                 ? ["r1", "r2", "r3", "r4", "r5"].map((k) => (
                     <TableRow key={k}>
-                      <TableCell colSpan={8}>
+                      <TableCell colSpan={9}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
                     </TableRow>
@@ -1081,6 +1082,9 @@ export default function RetestingPage() {
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                       {new Date(r.created_at).toLocaleString(intlLocale)}
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
+                      {r.finished_at ? new Date(r.finished_at).toLocaleString(intlLocale) : "—"}
+                    </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         {r.status === "completed" &&
@@ -1111,7 +1115,7 @@ export default function RetestingPage() {
               })}
               {loaded && items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8}>
+                  <TableCell colSpan={9}>
                     <Empty>
                       <EmptyHeader>
                         <EmptyTitle>{t("No retests yet")}</EmptyTitle>
