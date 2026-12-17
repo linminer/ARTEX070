@@ -697,6 +697,19 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 			overview += brief
 		}
 	}
+	// Corpus-aware context (Phase A, default-off): prior findings from other tasks
+	// on the assets this intent targets, so the worker starts informed instead of
+	// rediscovering known defects. Leads to verify, framed as data. See
+	// docs/corpus-advisor-design.md.
+	if corpusBriefEnabled() {
+		if cb := renderWorkerCorpusBrief(tsx.corpusBriefData(intent), workerEnv); cb != "" {
+			if strings.TrimSpace(overview) == "" {
+				overview = workerEnv.intro() + cb
+			} else {
+				overview += cb
+			}
+		}
+	}
 	staticPart, dynamicTail := workerSystemParts(w.proxyAddr, w.proxyCACert, w.workDir, runDir)
 	dynamicTail += frameLessonsBlock(w.lessonsBlock)
 	if w.wantConstraints() {
