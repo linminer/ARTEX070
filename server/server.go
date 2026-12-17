@@ -650,6 +650,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
 	s.startTaskRetentionSweeper()
+	s.startLLMRecordRetentionSweeper()
 	s.backups = newBackupRegistry()
 	s.wireInterceptReviewer() // LLM fallback approval: commands that hit no interception rule go to the model for judgment
 	return s
@@ -4794,8 +4795,9 @@ func (s *Server) settingsPayload() map[string]any {
 		"constraints_inject_worker":  s.constraintInjectWorker(),
 		// Experimental: noa model-driven context compaction (default off). When on, noa takes over context
 		// compaction for the platform's four agent kinds, replacing built-in compaction; read once per run, applies to runs started afterwards.
-		"noa_compaction":      s.m.NoaCompactionEnabled(),
-		"task_retention_days": s.m.TaskRetentionDays(),
+		"noa_compaction":            s.m.NoaCompactionEnabled(),
+		"task_retention_days":       s.m.TaskRetentionDays(),
+		"llm_record_retention_days": s.m.LLMRecordRetentionDays(),
 		// Vulnerability IM push global settings. Channels are standalone resources managed via /api/notify/*;
 		// only the three items that "apply to all channels" live here.
 		"notify_enabled":             s.m.pg.GetBool(settingNotifyEnabled, true),
@@ -4909,6 +4911,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		CorpusBriefEnabled *bool `json:"corpus_brief_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
+		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
+		LLMRecordRetentionDays *int `json:"llm_record_retention_days"`
 		// Vulnerability IM push global settings. The delivery engine re-reads all three every round, so changes
 		// take effect immediately with no agent rebuild or restart.
 		NotifyEnabled    *bool   `json:"notify_enabled"`
@@ -4943,7 +4947,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	// rest of this endpoint is operator-accessible. Checked up front — if a
 	// non-manager sends any of these, nothing is written. (redacted_mode and the
 	// retention window today; SSO config joins this list in phase 2.)
-	if req.RedactedMode != nil || req.TaskRetentionDays != nil {
+	if req.RedactedMode != nil || req.TaskRetentionDays != nil || req.LLMRecordRetentionDays != nil {
 		mgr, err := s.isManager(r)
 		if err != nil {
 			writeErr(w, 503, errDataSourceUnavailable)
@@ -5097,6 +5101,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.TaskRetentionDays != nil {
 		// 0 disables auto-archive; the sweeper reads this live on its next pass.
 		if err := s.m.SetTaskRetentionDays(*req.TaskRetentionDays); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
+	if req.LLMRecordRetentionDays != nil {
+		// 0 disables pruning; the prune sweeper reads this live on its next pass.
+		if err := s.m.SetLLMRecordRetentionDays(*req.LLMRecordRetentionDays); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}

@@ -3249,5 +3249,9 @@
   "Last seen": "上次活动",
   "Expires": "到期",
   "Revoked": "已撤销",
-  "Revoke": "撤销"
+  "Revoke": "撤销",
+  "LLM call records · retention window": "LLM 调用记录 · 保留窗口",
+  "LLM-record pruning disabled": "已禁用 LLM 记录清理",
+  "LLM-record pruning on: records older than {count} day(s) will be deleted": "已启用 LLM 记录清理：超过 {count} 天的记录将被删除",
+  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "当存储的 LLM 请求/响应记录超过设定的天数后将其删除，以防止数据库无限增长（这些行占据了数据库的绝大部分大小）。<b>0 表示禁用</b>（默认值）。此操作仅清理已存储的行——不会改变是否记录新的调用（这由 LLM 记录开关控制）。旧行由后台清理程序分小批次删除。"
 }

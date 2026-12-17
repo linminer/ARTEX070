@@ -3249,5 +3249,9 @@
   "Last seen": "Dernière activité",
   "Expires": "Expire",
   "Revoked": "Révoquée",
-  "Revoke": "Révoquer"
+  "Revoke": "Révoquer",
+  "LLM call records · retention window": "Enregistrements d'appels LLM · fenêtre de rétention",
+  "LLM-record pruning disabled": "Purge des enregistrements LLM désactivée",
+  "LLM-record pruning on: records older than {count} day(s) will be deleted": "Purge des enregistrements LLM activée : les enregistrements de plus de {count} jour(s) seront supprimés",
+  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "Supprimer les enregistrements de requêtes/réponses LLM stockés lorsqu'ils dépassent ce nombre de jours, afin d'éviter une croissance illimitée de la base de données (ces lignes en représentent l'essentiel de la taille). <b>0 le désactive</b> (valeur par défaut). Cela n'élague que les lignes déjà stockées — cela ne change pas si les nouveaux appels sont enregistrés (c'est le commutateur d'enregistrement LLM qui le régit). Les anciennes lignes sont supprimées par petits lots par un balayeur en arrière-plan."
 }

@@ -1404,6 +1404,7 @@ export interface Settings {
   workers?: number; // concurrent worker agent count (default 3); applies to tasks started afterwards
   retest_concurrency?: number; // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
   task_retention_days?: number; // auto-archive: terminal tasks idle longer than N days are archived to cold storage; 0 = off (default)
+  llm_record_retention_days?: number; // prune: llm_records rows older than N days are deleted by the background sweeper; 0 = off (default). Trims stored rows only; does not stop new ones being recorded.
   // Task concurrency cap: max simultaneously "running" tasks. Off = unlimited; on, new tasks beyond the limit queue and start automatically when a slot frees up.
   task_concurrency_enabled?: boolean; // false by default
   task_concurrency_limit?: number; // defaults to 5 when enabled

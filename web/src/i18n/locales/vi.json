@@ -3249,5 +3249,9 @@
   "Last seen": "Lần xem gần nhất",
   "Expires": "Hết hạn",
   "Revoked": "Đã thu hồi",
-  "Revoke": "Thu hồi"
+  "Revoke": "Thu hồi",
+  "LLM call records · retention window": "Bản ghi lệnh gọi LLM · khoảng thời gian lưu giữ",
+  "LLM-record pruning disabled": "Đã tắt dọn bớt bản ghi LLM",
+  "LLM-record pruning on: records older than {count} day(s) will be deleted": "Đã bật dọn bớt bản ghi LLM: các bản ghi cũ hơn {count} ngày sẽ bị xóa",
+  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "Xóa các bản ghi yêu cầu/phản hồi LLM đã lưu khi chúng cũ hơn số ngày này, để ngăn cơ sở dữ liệu tăng không giới hạn (các hàng này chiếm phần lớn dung lượng của nó). <b>0 sẽ tắt tính năng này</b> (mặc định). Thao tác này chỉ cắt bớt các hàng đã lưu — nó không thay đổi việc các lệnh gọi mới có được ghi lại hay không (công tắc ghi LLM kiểm soát điều đó). Các hàng cũ được xóa theo từng lô nhỏ bởi một tiến trình quét nền."
 }

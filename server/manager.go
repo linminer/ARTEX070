@@ -379,6 +379,12 @@ const (
 	// completed_at is older than N days to cold storage, through the ordinary
 	// archive path. Read live by the sweeper each pass.
 	settingTaskRetentionDays = "task_retention_days"
+	// LLM-record retention window in days. 0 (the default) disables pruning; a
+	// positive N makes the background sweeper delete llm_records rows whose ts is
+	// older than N days, in bounded batches. Independent of task auto-archive and of
+	// the llm_record capture switch — it only trims already-stored rows, it does not
+	// stop new ones being written. Read live by the prune sweeper each pass.
+	settingLLMRecordRetentionDays = "llm_record_retention_days"
 	// Target noise profile (off|quiet|balanced|aggressive). When stored it wins over
 	// ARTEX_NOISE_PROFILE, which stays the fallback; applied at startup and on PUT.
 	settingNoiseProfile = "noise_profile"
@@ -510,6 +516,31 @@ func (m *Manager) SetTaskRetentionDays(n int) error {
 		return fmt.Errorf("task_retention_days must be >= 0")
 	}
 	return m.pg.SetSetting(settingTaskRetentionDays, strconv.Itoa(n))
+}
+
+// LLMRecordRetentionDays returns the llm_records prune threshold in days. 0 (the
+// default, and the value for any unset/invalid/negative stored setting) disables
+// pruning; a positive N means llm_records rows whose ts is older than N days are
+// deleted by the background prune sweeper. Read live each pass, so a change applies
+// on the next sweep with no restart.
+func (m *Manager) LLMRecordRetentionDays() int {
+	if v, ok, err := m.pg.GetSetting(settingLLMRecordRetentionDays); err == nil && ok {
+		if n, perr := strconv.Atoi(strings.TrimSpace(v)); perr == nil && n >= 0 {
+			return n
+		}
+	}
+	return 0
+}
+
+// SetLLMRecordRetentionDays persists the llm_records prune window (days). 0
+// disables pruning; negative values are rejected. A large value simply means rows
+// are kept longer. Trimming already-stored rows is all this does; it never affects
+// whether new calls are recorded (settingLLMRecord governs that).
+func (m *Manager) SetLLMRecordRetentionDays(n int) error {
+	if n < 0 {
+		return fmt.Errorf("llm_record_retention_days must be >= 0")
+	}
+	return m.pg.SetSetting(settingLLMRecordRetentionDays, strconv.Itoa(n))
 }
 
 // SetWorkers persists the concurrent work-agent count. Values <=0 are rejected.

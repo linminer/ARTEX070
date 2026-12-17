@@ -5,6 +5,7 @@ import * as React from "react";
 import {
   ArchiveIcon,
   CpuIcon,
+  DatabaseIcon,
   FlaskConicalIcon,
   KeyboardIcon,
   RadioTowerIcon,
@@ -67,7 +68,13 @@ export default function SystemSettingsPage() {
   const { set: braveKeySet, input: braveKeyInput } = apiKeys.brave;
   const { set: tavilyKeySet, input: tavilyKeyInput } = apiKeys.tavily;
   const { set: keenableKeySet, input: keenableKeyInput } = apiKeys.keenable;
-  const { pythonInterpreter: pyInterp, workers, retestConcurrency, taskRetentionDays } = runtime;
+  const {
+    pythonInterpreter: pyInterp,
+    workers,
+    retestConcurrency,
+    taskRetentionDays,
+    llmRecordRetentionDays,
+  } = runtime;
   // Manager-only: the privacy / retention surface. Operators see the current
   // value read-only; the real boundary is the server check in PUT /api/settings.
   const canManageSecurity = canManageSecuritySettings(useCurrentUser());
@@ -80,6 +87,7 @@ export default function SystemSettingsPage() {
   const savingWorkers = requests.workers.pending;
   const savingRetest = requests.retestConcurrency.pending;
   const savingRetention = requests.taskRetentionDays.pending;
+  const savingLLMRetention = requests.llmRecordRetentionDays.pending;
   const testing = requests.test.pending;
   const testingGlobalProxy = requests.globalProxyTest.pending;
   // Pure frontend preference: bypasses /api/settings, reads and writes localStorage directly.
@@ -142,6 +150,28 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => toast.error(t("Save failed: {error}", { error: (e as Error).message })))
       .finally(() => dispatch({ type: "request/finished", key: "taskRetentionDays" }));
+  };
+
+  const saveLLMRetention = () => {
+    if (!canManageSecurity) return; // manager-only; server enforces too
+    const n = Number(llmRecordRetentionDays);
+    if (!Number.isInteger(n) || n < 0) {
+      toast.error(t("Retention must be a whole number of days (0 to disable)"));
+      return;
+    }
+    dispatch({ type: "request/started", key: "llmRecordRetentionDays" });
+    api
+      .setSettings({ llm_record_retention_days: n })
+      .then((s) => {
+        apply(s);
+        toast.success(
+          n === 0
+            ? t("LLM-record pruning disabled")
+            : t("LLM-record pruning on: records older than {count} day(s) will be deleted", { count: n }),
+        );
+      })
+      .catch((e) => toast.error(t("Save failed: {error}", { error: (e as Error).message })))
+      .finally(() => dispatch({ type: "request/finished", key: "llmRecordRetentionDays" }));
   };
 
   const savePython = () => {
@@ -1024,6 +1054,43 @@ export default function SystemSettingsPage() {
                 onChange={(e) => dispatch({ type: "runtimeChanged", patch: { taskRetentionDays: e.target.value } })}
               />
               <Button onClick={saveTaskRetention} disabled={!loaded || savingRetention || !canManageSecurity}>
+                {t("Save")}
+              </Button>
+            </div>
+            {!canManageSecurity && (
+              <p className="text-muted-foreground text-xs">{t("Only a manager can change this setting.")}</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <DatabaseIcon className="size-4" />
+              {t("LLM call records · retention window")}
+            </CardTitle>
+            <CardDescription>
+              {rich(
+                t(
+                  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.",
+                ),
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={0}
+                className="w-32 font-mono text-sm"
+                placeholder="0"
+                value={llmRecordRetentionDays}
+                disabled={!loaded || savingLLMRetention || !canManageSecurity}
+                onChange={(e) =>
+                  dispatch({ type: "runtimeChanged", patch: { llmRecordRetentionDays: e.target.value } })
+                }
+              />
+              <Button onClick={saveLLMRetention} disabled={!loaded || savingLLMRetention || !canManageSecurity}>
                 {t("Save")}
               </Button>
             </div>

@@ -3249,5 +3249,9 @@
   "Last seen": "Visto por último",
   "Expires": "Expira",
   "Revoked": "Revogada",
-  "Revoke": "Revogar"
+  "Revoke": "Revogar",
+  "LLM call records · retention window": "Registros de chamadas LLM · janela de retenção",
+  "LLM-record pruning disabled": "Remoção de registros LLM desativada",
+  "LLM-record pruning on: records older than {count} day(s) will be deleted": "Remoção de registros LLM ativada: registros com mais de {count} dia(s) serão excluídos",
+  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "Excluir os registros de solicitação/resposta LLM armazenados quando ficarem mais antigos que esta quantidade de dias, para impedir que o banco de dados cresça sem limite (essas linhas dominam seu tamanho). <b>0 desativa</b> (o padrão). Isso apenas remove as linhas já armazenadas — não altera se novas chamadas são registradas (o seletor de gravação de LLM controla isso). As linhas antigas são removidas em pequenos lotes por um varredor em segundo plano."
 }
