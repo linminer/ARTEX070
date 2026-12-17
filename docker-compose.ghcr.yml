@@ -8,9 +8,9 @@
 # runner starts per task. A plain pull skips them, and the first task then fails
 # with "No such image".
 #
-# Set POSTGRES_PASSWORD in .env. The images default to 0.7.1: an upgrade is an
-# explicit ARTEX_IMAGE_TAG edit, not an implicit `pull` of a moving tag (set
-# ARTEX_IMAGE_TAG=latest to opt back into floating images). The image carries the
+# Set POSTGRES_PASSWORD in .env. The images default to :latest; pin a release with
+# ARTEX_IMAGE_TAG (e.g. ARTEX_IMAGE_TAG=v0.13.10) for a reproducible deployment, which
+# also makes an upgrade an explicit tag edit instead of a moving `pull`. The image carries the
 # built-in /app/skills; this file does not mount a host skills/ directory. To use
 # custom skills, copy them into a host directory and add
 # `- ./skills:/app/skills` to the artex volumes.
@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
 
   artex:
-    image: ghcr.io/baarai/artex:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/linminer/artex-panel:${ARTEX_IMAGE_TAG:-latest}
     # Panel listen port: single source of truth ARTEX_HTTP_PORT (.env, default 7878).
     # Both the published host port and the in-container -addr below derive from it.
     command: ["-addr", ":${ARTEX_HTTP_PORT:-7878}", "-proxy", ":8788"]
@@ -115,7 +115,7 @@ services:
     restart: unless-stopped
 
   artex-runner:
-    image: ghcr.io/baarai/artex-runner:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/linminer/artex-runner:${ARTEX_IMAGE_TAG:-latest}
     # The runner dials the engine socket (it is the one service that holds it)
     # and chowns each task's workspace and audit directories to the worker
     # (sandbox/docker.go), so it keeps CHOWN only, as the Helm runner does,
@@ -146,8 +146,8 @@ services:
     environment:
       DOCKER_SOCK: /var/run/docker.sock
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-ghcr.io/baarai/artex-worker:${ARTEX_IMAGE_TAG:-0.7.1}}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-ghcr.io/baarai/artex-egress-proxy:${ARTEX_IMAGE_TAG:-0.7.1}}
+      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-ghcr.io/linminer/artex-worker:${ARTEX_IMAGE_TAG:-latest}}
+      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-ghcr.io/linminer/artex-egress-proxy:${ARTEX_IMAGE_TAG:-latest}}
       # Extra operator bind mounts added to every worker (HOST:/mnt/extra/<subpath>[:ro], read-only, strictly under /mnt/extra outside /workspace); see .env.example.
       ARTEX_WORKER_EXTRA_BINDS: ${ARTEX_WORKER_EXTRA_BINDS:-}
       # Allowlist of host roots (comma-separated absolute paths) extra-bind sources
@@ -183,11 +183,11 @@ services:
   # Images the runner instantiates per task. They are pulled with
   # `docker compose -f docker-compose.ghcr.yml --profile build-only pull`.
   artex-worker:
-    image: ghcr.io/baarai/artex-worker:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/linminer/artex-worker:${ARTEX_IMAGE_TAG:-latest}
     profiles: ["build-only"]
 
   artex-egress-proxy:
-    image: ghcr.io/baarai/artex-egress-proxy:${ARTEX_IMAGE_TAG:-0.7.1}
+    image: ghcr.io/linminer/artex-egress-proxy:${ARTEX_IMAGE_TAG:-latest}
     profiles: ["build-only"]
 
 networks:

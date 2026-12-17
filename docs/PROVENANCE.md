@@ -103,7 +103,7 @@ gh attestation verify oci://ghcr.io/linminer/artex-runner:v0.13.8 --repo linmine
 
 A pass proves the image was produced by `linminer/ARTEX070`'s release workflow from a specific commit
 — a locally-built or tampered image will not verify. Repeat for each image you run
-(`artex-panel`, `artex-runner`, `artex-worker`, `artex-egress`).
+(`artex-panel`, `artex-runner`, `artex-worker`, `artex-egress-proxy`).
 
 **2. SBOM (what's inside).** Each image embeds a CycloneDX bill of materials of its Go modules and
 npm packages; pull it straight from the registry and inspect or scan it:

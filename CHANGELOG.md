@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Changed
+
+- **The panel container image is now published as `ghcr.io/linminer/artex-panel`.** The release workflow published the panel under the repository path (`ghcr.io/linminer/artex070`), so it matched neither the `artex-{runner,worker,egress-proxy}` sandbox images nor the name `docs/PROVENANCE.md` documents. It now publishes as `ghcr.io/linminer/artex-panel`, making the published set a consistent `artex-{panel,runner,worker,egress-proxy}` family, and the release workflow's anonymous-pull verification step was updated to match. This takes effect on the next release tag — images already published keep the `artex070` name. Alongside it, the README, `INSTALL.md`, the Helm chart (`deploy/helm/artex`), `docker-compose.ghcr.yml` and `docs/PROVENANCE.md` were realigned to the Docker-only direction: run commands and clone/image/metadata references point at `linminer/ARTEX070` instead of upstream `BaaRai`/`baarai`, the GHCR image references and default tag are corrected (`0.7.1` → `latest`, pin via `ARTEX_IMAGE_TAG`), the stale `install.sh` "local build and run / embedded binary" option and the obsolete single-container `docker run` instructions are removed in favour of the GHCR Compose stack, and the egress image name is fixed to `artex-egress-proxy`. Documentation and release-metadata only — no runtime behaviour change.
+
 ## [0.13.10] - 2026-12-17 — Corpus-aware worker context (opt-in)
 
 ### Added

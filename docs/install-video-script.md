@@ -31,8 +31,8 @@ script in the same pull request.
 ## Commands to record
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/linminer/ARTEX070.git
+cd ARTEX070
 cp .env.example .env
 # edit .env: POSTGRES_PASSWORD=change-me-please, ARTEX_RUNNER_TOKEN=$(openssl rand -hex 32)
 docker compose build artex artex-runner

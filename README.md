@@ -66,8 +66,8 @@ justify it, and every autonomous action passes through scope rules, approval gat
 ## Quick start
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/linminer/ARTEX070.git
+cd ARTEX070
 cp .env.example .env            # set POSTGRES_PASSWORD, ARTEX_RUNNER_TOKEN (and optionally an LLM key)
 docker compose build artex artex-runner
 docker compose --profile build-only build artex-worker artex-egress-proxy
@@ -111,7 +111,8 @@ reverse proxy also set `ARTEX_TRUSTED_PROXIES` (see [Configuration](#configurati
 > [Docker Desktop on Windows and macOS](#docker-desktop-on-windows-and-macos).
 
 > Multi-arch release images (`linux/amd64`, `linux/arm64`) are published to GitHub Container
-> Registry at `ghcr.io/baarai/artex`; `0.7.1` and later pull anonymously. ARTEX is Docker only;
+> Registry under `ghcr.io/linminer/` (`artex-panel`, `artex-runner`, `artex-worker`,
+> `artex-egress-proxy`); the released images pull anonymously. ARTEX is Docker only;
 > for pulling and running the images, see [Installation](#installation).
 
 ---
@@ -419,9 +420,8 @@ cd ARTEX070
 ./install.sh
 ```
 
-The script detects or installs Docker, then offers **① all-Docker** (writes `.env`, builds the
-panel, runner and sandbox images, starts the stack) or **② local build and run** (generates
-`config.json`, builds the embedded binary, starts it).
+The script detects or installs Docker, writes `.env`, builds the panel, runner and sandbox images,
+and starts the stack. ARTEX runs only as containers — there is no bare-binary or local-build mode.
 
 Open **http://localhost:7878**; `/setup` asks for the one-time setup token printed at startup
 (`docker compose logs artex | grep "Setup token"`).
@@ -442,8 +442,8 @@ never edit it in more than one file. (The recording proxy stays on 8788.)
 Build from a checkout with Docker Compose:
 
 ```bash
-git clone https://github.com/BaaRai/ARTEX.git
-cd ARTEX
+git clone https://github.com/linminer/ARTEX070.git
+cd ARTEX070
 cp .env.example .env            # set POSTGRES_PASSWORD, optionally ANTHROPIC_API_KEY
 docker compose build artex artex-runner
 docker compose --profile build-only build artex-worker artex-egress-proxy
@@ -471,37 +471,19 @@ get.docker.com include it; distro packages and Homebrew's docker CLI (Colima) ma
 `brew install docker-buildx`. Without it the build stops at the first stage with
 `failed to parse platform`.
 
-The release workflow publishes a multi-arch image (`linux/amd64`, `linux/arm64`) to GitHub
-Container Registry on each `v*` tag, with tags `:latest`, `:v<version>`, and `:<version>`.
-`0.7.1` is published and the `docker pull` below works without GHCR credentials; the release
-workflow verifies that every published image pulls anonymously and fails the job otherwise.
+The release workflow publishes multi-arch images (`linux/amd64`, `linux/arm64`) to GitHub
+Container Registry on each `v*` tag, with tags `:latest`, `:v<version>`, and `:<version>`. The
+four images — `ghcr.io/linminer/artex-panel`, `artex-runner`, `artex-worker` and
+`artex-egress-proxy` — pull without GHCR credentials; the release workflow verifies that every
+published image pulls anonymously and fails the job otherwise. See
+[docs/PROVENANCE.md](docs/PROVENANCE.md) for the full image list and verification steps.
 
-The standalone container requires an existing PostgreSQL database reachable from the container.
-Set the `ARTEX_PG_*` variables below. The example uses Docker Desktop's
-`host.docker.internal` to reach PostgreSQL on the host. On native Linux Docker Engine, add
-`--add-host=host.docker.internal:host-gateway` to `docker run` for a host database, or use
-the reachable hostname of your database server.
-
-```bash
-docker pull ghcr.io/baarai/artex:latest
-
-mkdir -p data keys
-docker run -d --name artex \
-  --security-opt no-new-privileges:true \
-  -p 127.0.0.1:7878:7878 \
-  -p 127.0.0.1:8788:8788 \
-  -e ARTEX_PG_HOST=host.docker.internal \
-  -e ARTEX_PG_PORT=5432 \
-  -e ARTEX_PG_USER=artex \
-  -e ARTEX_PG_PASSWORD='yourpass' \
-  -e ARTEX_PG_DBNAME=artex \
-  -e ARTEX_PG_SSLMODE=disable \
-  -e ARTEX_JWT_KEY_DIR=/app/keys \
-  -v "$PWD/data:/app/data" \
-  -v "$PWD/keys:/app/keys" \
-  ghcr.io/baarai/artex:latest
-# → http://localhost:7878  (docker logs artex | grep "Setup token")
-```
+To run the released images without a checkout, use the **Compose stack from the prebuilt image**
+below: it starts the panel, runner, worker and egress-proxy together, which a bare `docker run` of
+the panel alone cannot (the runner instantiates the sandbox images per task). To point the stack at
+an existing PostgreSQL instead of the bundled one, set the `ARTEX_PG_*` variables (see
+[External PostgreSQL](#external-postgresql)); on native Linux Docker Engine a host database also
+needs `--add-host=host.docker.internal:host-gateway`.
 
 In `docker-compose.yml` and `docker-compose.ghcr.yml`, `POSTGRES_PASSWORD` is passed to ARTEX as
 its own variable. The server percent-encodes it into the connection URL, so a password may contain
@@ -519,13 +501,13 @@ built-in skills are used.
 
 #### Compose stack from the prebuilt image
 
-`docker-compose.ghcr.yml` runs the same ARTEX + PostgreSQL stack from the released image, with no
-checkout build. It pins `0.7.1` unless `ARTEX_IMAGE_TAG` overrides it. Download the file and
+`docker-compose.ghcr.yml` runs the same ARTEX + PostgreSQL stack from the released images, with no
+checkout build. It floats on `:latest` unless `ARTEX_IMAGE_TAG` pins a version. Download the file and
 `.env.example` once:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/BaaRai/ARTEX/main/docker-compose.ghcr.yml
-curl -fsSLO https://raw.githubusercontent.com/BaaRai/ARTEX/main/.env.example
+curl -fsSLO https://raw.githubusercontent.com/linminer/ARTEX070/main/docker-compose.ghcr.yml
+curl -fsSLO https://raw.githubusercontent.com/linminer/ARTEX070/main/.env.example
 cp .env.example .env            # set POSTGRES_PASSWORD, ARTEX_RUNNER_TOKEN (openssl rand -hex 32)
 docker compose -f docker-compose.ghcr.yml --profile build-only pull
 # --profile build-only also pulls artex-worker and artex-egress-proxy. The runner
@@ -543,8 +525,8 @@ docker compose -f docker-compose.ghcr.yml --profile build-only pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-`ARTEX_IMAGE_TAG` defaults to `0.7.1` in `docker-compose.ghcr.yml`; set it to a newer tag (for
-example `ARTEX_IMAGE_TAG=v0.7.2`) to pin explicitly, or to `latest` to float. To use
+`ARTEX_IMAGE_TAG` defaults to `latest` in `docker-compose.ghcr.yml`; set it to a pinned tag (for
+example `ARTEX_IMAGE_TAG=v0.13.10`) for a reproducible deployment. To use
 custom skills, copy them into a host directory and add `- ./skills:/app/skills` to the `artex`
 volumes, which overrides the built-in `/app/skills`.
 
@@ -818,7 +800,7 @@ service, the `depends_on` block, and the `pgdata` volume from `docker-compose.ym
 ```yaml
 services:
   artex:
-    image: ghcr.io/baarai/artex:latest
+    image: ghcr.io/linminer/artex-panel:latest
     security_opt:
       - "no-new-privileges:true"
     environment:
@@ -1061,9 +1043,7 @@ The `--profile build-only` build keeps the per-task sandbox images current with 
 same as `./update.sh` does; without it a pull that changed `Dockerfile.worker` or
 `Dockerfile.egress-proxy` would leave the running stack on the old images (#900).
 
-If running the prebuilt `ghcr.io/baarai/artex` container directly, pull the new tag (`docker pull
-ghcr.io/baarai/artex:latest` or a pinned `:v<version>`) and recreate the container with the same
-`/app/data` and `/app/keys` mounts. If you run the prebuilt Compose stack, the update is:
+If you run the prebuilt Compose stack from the released images, the update is:
 
 ```bash
 docker compose -f docker-compose.ghcr.yml --profile build-only pull
