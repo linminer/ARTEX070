@@ -1080,7 +1080,7 @@ export default function RetestingPage() {
                       <StatusBadge domain="finding" value={r.finding_status} dot />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
-                      {new Date(r.created_at).toLocaleString(intlLocale)}
+                      {r.started_at ? new Date(r.started_at).toLocaleString(intlLocale) : "—"}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground text-xs">
                       {r.finished_at ? new Date(r.finished_at).toLocaleString(intlLocale) : "—"}
