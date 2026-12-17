@@ -1237,6 +1237,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/exploration/findings/asset-tree", perm.Authenticated, s.findingAssetTree)
 	s.handle(mux, "GET /api/exploration/findings/stats", perm.Authenticated, s.findingStats)
 	s.handle(mux, "GET /api/exploration/findings/export", perm.Authenticated, s.findingsExport)
+	s.handle(mux, "POST /api/exploration/findings/import", perm.Authenticated, s.importFindings)
 	s.handle(mux, "GET /api/exploration/findings/remediation", perm.Authenticated, s.remediationWorklist)
 	s.registerFindingTraffic(mux)
 	s.registerReporting(mux)

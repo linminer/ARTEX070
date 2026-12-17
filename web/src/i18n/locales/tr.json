@@ -3264,5 +3264,14 @@
   "Reclaim started — this can take a while.": "Geri kazanım başladı — bu biraz zaman alabilir.",
   "Could not start the reclaim: {error}": "Geri kazanım başlatılamadı: {error}",
   "Reclaim disk space now?": "Disk alanı şimdi geri kazanılsın mı?",
-  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Bu, llm_records tablosunu yeniden yazar ve üzerinde özel bir kilit alır. Çalışırken yeni LLM çağrıları kaydedilmez ve LLM kayıtları sayfası durur. Büyük bir tabloda birkaç dakika sürebilir ve başladıktan sonra iptal edilemez."
+  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Bu, llm_records tablosunu yeniden yazar ve üzerinde özel bir kilit alır. Çalışırken yeni LLM çağrıları kaydedilmez ve LLM kayıtları sayfası durur. Büyük bir tabloda birkaç dakika sürebilir ve başladıktan sonra iptal edilemez.",
+  "Import failed ({status})": "İçe aktarma başarısız ({status})",
+  "Import": "İçe aktar",
+  "Import findings": "Bulguları içe aktar",
+  "Import exported Vulnerability Findings Summary Report files. Each import creates a new task holding the findings.": "Dışa aktarılmış Güvenlik Açığı Bulguları Özet Raporu dosyalarını içe aktarın. Her içe aktarma, bulguları tutan yeni bir görev oluşturur.",
+  "Files": "Dosyalar",
+  "{count} file(s) selected: {files}": "{count} dosya seçildi: {files}",
+  "Imported {imported} findings into {task} ({skipped} skipped)": "{imported} bulgu {task} görevine içe aktarıldı ({skipped} atlandı)",
+  "Some files were not findings exports and were skipped: {files}": "Bazı dosyalar bulgu dışa aktarımı değildi ve atlandı: {files}",
+  "Importing…": "İçe aktarılıyor…"
 }

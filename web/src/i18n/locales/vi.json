@@ -3264,5 +3264,14 @@
   "Reclaim started — this can take a while.": "Đã bắt đầu thu hồi — việc này có thể mất một lúc.",
   "Could not start the reclaim: {error}": "Không thể bắt đầu thu hồi: {error}",
   "Reclaim disk space now?": "Thu hồi dung lượng đĩa ngay bây giờ?",
-  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Thao tác này ghi lại bảng llm_records và giữ một khóa độc quyền trên đó. Trong khi chạy, các lệnh gọi LLM mới không được ghi lại và trang bản ghi LLM sẽ bị treo. Có thể mất vài phút trên một bảng lớn và không thể hủy sau khi đã bắt đầu."
+  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Thao tác này ghi lại bảng llm_records và giữ một khóa độc quyền trên đó. Trong khi chạy, các lệnh gọi LLM mới không được ghi lại và trang bản ghi LLM sẽ bị treo. Có thể mất vài phút trên một bảng lớn và không thể hủy sau khi đã bắt đầu.",
+  "Import failed ({status})": "Nhập thất bại ({status})",
+  "Import": "Nhập",
+  "Import findings": "Nhập phát hiện",
+  "Import exported Vulnerability Findings Summary Report files. Each import creates a new task holding the findings.": "Nhập các tệp Báo cáo Tóm tắt Phát hiện Lỗ hổng đã xuất. Mỗi lần nhập tạo một tác vụ mới chứa các phát hiện.",
+  "Files": "Tệp",
+  "{count} file(s) selected: {files}": "Đã chọn {count} tệp: {files}",
+  "Imported {imported} findings into {task} ({skipped} skipped)": "Đã nhập {imported} phát hiện vào {task} ({skipped} đã bỏ qua)",
+  "Some files were not findings exports and were skipped: {files}": "Một số tệp không phải là bản xuất phát hiện và đã bị bỏ qua: {files}",
+  "Importing…": "Đang nhập…"
 }

@@ -91,6 +91,7 @@ import {
   VERIFICATION_META,
   VERIFICATION_STATUSES,
 } from "./_components/findings-table";
+import { ImportFindingsDialog } from "./_components/import-findings-dialog";
 import {
   createInitialFindingsPageState,
   type ExportFormat,
@@ -1627,6 +1628,20 @@ export default function FindingsPage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+            <ImportFindingsDialog
+              onImported={() => {
+                // An import creates a new task of findings; reload the current view and refresh aggregates.
+                void loadFlat();
+                if (view === "asset") void loadAssetTree();
+                if (view === "grouped") void refreshGroups();
+                api
+                  .findingStats(company)
+                  .then((s) => dispatch({ type: "statsRefreshed", stats: s }))
+                  .catch(() => {
+                    // The list reload remains valid even if the aggregate refresh fails.
+                  });
+              }}
+            />
             <Button size="sm" variant="outline" onClick={() => dispatch({ type: "exportOpened" })}>
               <DownloadIcon /> {t("Export")}
             </Button>

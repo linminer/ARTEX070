@@ -609,6 +609,19 @@ export interface FindingDedupeResult {
   marked: number; // findings newly marked status="duplicate"
 }
 
+// ImportFindingsResult is the response of importing exported "Vulnerability
+// Findings Summary Report" markdown files from other ARTEX instances. The import
+// creates a new task that holds the imported findings.
+export interface ImportFindingsResult {
+  task_id: number;
+  task_name: string;
+  files: number; // uploaded files that were valid findings-summary exports and parsed
+  imported: number; // findings created
+  skipped: number; // findings skipped as already-imported duplicates
+  rejected?: string[]; // filenames that were not findings-summary exports (informational)
+  warnings?: string[]; // non-fatal per-finding parse warnings (informational)
+}
+
 // FindingsPage is the server-side paginated response of the findings list.
 export interface FindingsPage {
   items: Finding[];

@@ -1,0 +1,99 @@
+package db
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// ImportedFinding carries the fields of a finding reconstructed from another
+// ARTEX instance's exported summary report. report.ParsedFinding maps onto it;
+// the db package does not import report, so the server translates between them.
+type ImportedFinding struct {
+	SourceRef           string // the source instance's reference, e.g. "ARTEX-F-000355"; "" = none
+	VulnClass           string
+	Name                string
+	Severity            string
+	Summary             string
+	Evidence            string
+	Status              string
+	ReportState         string
+	PoELevel            int
+	VerificationStatus  string
+	VerificationNote    string
+	ConfidenceRationale string
+	Counterevidence     string
+	Report              string
+	FoundAt             time.Time // zero = use now()
+}
+
+// ImportResult reports what ImportFindings did.
+type ImportResult struct {
+	Imported int     // rows created
+	Skipped  int     // items whose SourceRef was already imported
+	IDs      []int64 // ids of the created findings, in input order
+}
+
+// ImportFindings creates one finding row per item under taskID, in a single
+// transaction, and returns how many were created versus skipped. Imported
+// findings carry no exploration node (node_id NULL) and worker='import'. An
+// item whose SourceRef is already present on any finding (imported_from) is
+// skipped — so re-importing the same file, or a file overlapping an earlier
+// import, does not duplicate findings; items with no SourceRef always import.
+// Each insert also writes the creation finding_status_events row, exactly like
+// AddFinding, so the Reporting page's event log stays complete.
+func (d *DB) ImportFindings(ctx context.Context, taskID int64, items []ImportedFinding) (ImportResult, error) {
+	var res ImportResult
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return res, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, it := range items {
+		if ref := strings.TrimSpace(it.SourceRef); ref != "" {
+			var exists bool
+			if err := tx.QueryRowContext(ctx,
+				`SELECT EXISTS(SELECT 1 FROM findings WHERE imported_from = $1)`, ref).Scan(&exists); err != nil {
+				return res, fmt.Errorf("dedup check: %w", err)
+			}
+			if exists {
+				res.Skipped++
+				continue
+			}
+		}
+		created := it.FoundAt
+		if created.IsZero() {
+			created = time.Now()
+		}
+		var id int64
+		err := tx.QueryRowContext(ctx,
+			`WITH f AS (
+				INSERT INTO findings
+				  (task_id, node_id, vulnclass, name, severity, summary, evidence, worker,
+				   status, report_state, poe_level, verification_status, verification_note,
+				   confidence_rationale, counterevidence, report, imported_from, created_at, asset_ids)
+				VALUES ($1, NULL, $2, $3, $4, $5, $6, 'import',
+				        $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, '[]')
+				RETURNING id, status
+			), e AS (
+				INSERT INTO finding_status_events (finding_id, from_status, to_status)
+				SELECT id, NULL, status FROM f
+			)
+			SELECT id FROM f`,
+			taskID, it.VulnClass, it.Name, it.Severity, it.Summary, it.Evidence,
+			it.Status, it.ReportState, it.PoELevel, it.VerificationStatus, it.VerificationNote,
+			it.ConfidenceRationale, it.Counterevidence, it.Report, strings.TrimSpace(it.SourceRef), created,
+		).Scan(&id)
+		if err != nil {
+			return res, fmt.Errorf("insert imported finding: %w", err)
+		}
+		res.Imported++
+		res.IDs = append(res.IDs, id)
+	}
+	if err := tx.Commit(); err != nil {
+		return res, err
+	}
+	return res, nil
+}
