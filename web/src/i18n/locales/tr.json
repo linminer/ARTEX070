@@ -3249,5 +3249,9 @@
   "Last seen": "Son görülme",
   "Expires": "Sona eriyor",
   "Revoked": "İptal edildi",
-  "Revoke": "İptal et"
+  "Revoke": "İptal et",
+  "LLM call records · retention window": "LLM çağrı kayıtları · saklama penceresi",
+  "LLM-record pruning disabled": "LLM kaydı budama devre dışı",
+  "LLM-record pruning on: records older than {count} day(s) will be deleted": "LLM kaydı budama açık: {count} günden eski kayıtlar silinecek",
+  "Delete stored LLM request/response records once they are older than this many days, to keep the database from growing without bound (these rows dominate its size). <b>0 disables it</b> (the default). This trims already-stored rows only — it does not change whether new calls are recorded (the LLM recording switch governs that). Old rows are removed in small batches by a background sweeper.": "Depolanan LLM istek/yanıt kayıtlarını bu kadar günden daha eski olduklarında silerek veritabanının sınırsız büyümesini önleyin (bu satırlar boyutunun çoğunu oluşturur). <b>0 bunu devre dışı bırakır</b> (varsayılan). Bu yalnızca önceden depolanmış satırları budar — yeni çağrıların kaydedilip kaydedilmeyeceğini değiştirmez (bunu LLM kayıt anahtarı yönetir). Eski satırlar arka plandaki bir süpürücü tarafından küçük gruplar hâlinde kaldırılır."
 }

@@ -39,6 +39,7 @@ export type RuntimeSettings = {
   workers: string;
   retestConcurrency: string;
   taskRetentionDays: string;
+  llmRecordRetentionDays: string;
 };
 
 /**
@@ -56,6 +57,7 @@ export type SettingsRequest =
   | "workers"
   | "retestConcurrency"
   | "taskRetentionDays"
+  | "llmRecordRetentionDays"
   | "test";
 
 export type SystemSettingsPageState = {
@@ -97,7 +99,13 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     keenable: { set: false, input: "" },
   },
   globalProxy: "",
-  runtime: { pythonInterpreter: "", workers: "3", retestConcurrency: "3", taskRetentionDays: "0" },
+  runtime: {
+    pythonInterpreter: "",
+    workers: "3",
+    retestConcurrency: "3",
+    taskRetentionDays: "0",
+    llmRecordRetentionDays: "0",
+  },
   requests: createRequests<SettingsRequest>([
     "save",
     "braveKey",
@@ -109,6 +117,7 @@ export const initialSystemSettingsPageState: SystemSettingsPageState = {
     "workers",
     "retestConcurrency",
     "taskRetentionDays",
+    "llmRecordRetentionDays",
     "test",
   ]),
 };
@@ -153,6 +162,7 @@ function applySettings(state: SystemSettingsPageState, s: Settings): SystemSetti
       workers: String(s.workers ?? 3),
       retestConcurrency: String(s.retest_concurrency ?? 3),
       taskRetentionDays: String(s.task_retention_days ?? 0),
+      llmRecordRetentionDays: String(s.llm_record_retention_days ?? 0),
     }),
   );
 }

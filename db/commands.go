@@ -280,6 +280,32 @@ func (d *DB) DeleteLLMRecords(task string) (int64, error) {
 	return res.RowsAffected()
 }
 
+// PruneLLMRecords deletes up to batchSize of the oldest llm_records rows whose ts
+// is older than olderThanDays, in one statement, and returns how many it removed.
+// Returns 0 immediately when olderThanDays < 1 (pruning disabled) or batchSize < 1.
+// The retention sweeper loops this to drain a backlog in bounded chunks: each call
+// is its own autocommit transaction, so the large TOAST deletes land as many small
+// commits instead of one giant lock-and-WAL spike over an 80 GB+ table. The inner
+// ORDER BY ts picks the oldest rows (idx_llm_records_ts), so the window advances
+// steadily and an interrupted drain simply resumes next pass.
+func (d *DB) PruneLLMRecords(olderThanDays, batchSize int) (int64, error) {
+	if olderThanDays < 1 || batchSize < 1 {
+		return 0, nil
+	}
+	res, err := d.Exec(`
+DELETE FROM llm_records
+ WHERE id IN (
+   SELECT id FROM llm_records
+    WHERE ts < now() - make_interval(days => $1)
+    ORDER BY ts
+    LIMIT $2
+ )`, olderThanDays, batchSize)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 // GetLLMRecord returns a single LLM record with full request/response bodies.
 func (d *DB) GetLLMRecord(id int64) (*LLMRecord, error) {
 	var r LLMRecord
