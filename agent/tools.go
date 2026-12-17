@@ -147,6 +147,10 @@ type ToolSet struct {
 	// judgements (currently the duplicate check in report_finding). nil = the
 	// judgement is left to the main model, exactly as before. See agent/triage.go.
 	triage TriageClient
+	// corpusAdvisor, if set, ranks retrieved prior findings against a worker's free-text
+	// focus for the ask_corpus tool (Phase B). Advisory: nil, or any error, falls back
+	// to deterministic ranking. See agent/corpus_advisor.go.
+	corpusAdvisor CorpusAdvisor
 	// trafficProofChecker verifies that a bound snapshot's source_traffic_id
 	// exists in the live capture store during prove_goal. Planner.Plan wires it
 	// from the finding recorder; nil or any error fails closed.
@@ -1468,6 +1472,15 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 	}
 	if gateWarn != "" {
 		payload["gate_constant_shadow_warning"] = gateWarn
+	}
+	// Dispatch-time corpus pass (Phase C, default-off): if the corpus already has
+	// findings on these assets, annotate the intent so the planner can anchor it to
+	// the existing finding or lower its priority. Deterministic + injection-safe
+	// (ids + class tokens only). See docs/corpus-advisor-design.md.
+	if len(anchors) > 0 {
+		if cp := t.corpusPriorsSignal(anchors); cp != "" {
+			payload["corpus_priors"] = cp
+		}
 	}
 	id, err := t.ts.AddIntent(payload, priority, anchors, "planner")
 	if err != nil {
