@@ -544,3 +544,73 @@ func TestPrepareSharedBrowserProfileDirRefusesSymlink(t *testing.T) {
 		t.Fatalf("sensitive target was modified through child symlink: data=%q err=%v", data, err)
 	}
 }
+
+func TestBrowserNavURL(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		// scheme-relative //host: a browser resolves it against the page origin, so
+		// normalize to https and scope-check the host (previously missed entirely).
+		{"//evil.example.com/x", "https://evil.example.com/x"},
+		{"//evil.example.com", "https://evil.example.com"},
+		// explicit network schemes are accepted whatever the scheme — the egress
+		// policy (http/https/ws/wss allowlist) is the gate, not this extractor.
+		{"http://a.example.com", "http://a.example.com"},
+		{"https://a.example.com/p?q=1", "https://a.example.com/p?q=1"},
+		{"ws://a.example.com", "ws://a.example.com"},
+		{"ftp://a.example.com/f", "ftp://a.example.com/f"},
+		// hostless but navigation-dangerous schemes are surfaced so the allowlist
+		// rejects them; case-insensitive.
+		{"javascript:alert(1)", "javascript:alert(1)"},
+		{"JavaScript:alert(1)", "JavaScript:alert(1)"},
+		{"data:text/plain,hi", "data:text/plain,hi"},
+		// plain, non-URL strings must NOT be fed to the fail-closed egress check.
+		{"hello", ""},
+		{"some plain text", ""},
+		{"/relative/path", ""},
+		{"./a/b", ""},
+		{"", ""},
+		{"//", ""},
+		{"///etc/passwd", ""},
+	}
+	for _, c := range cases {
+		if got := browserNavURL(c.in); got != c.want {
+			t.Errorf("browserNavURL(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// Regression for the CodeQL go/incomplete-url-scheme-check finding: a URL must
+// reach the egress scope check even when it hides in a non-standard field or uses
+// a scheme-relative //host, while ordinary prose/plain arguments stay untouched.
+func TestExtractBrowserInputURLsCoversHiddenAndSchemeRelative(t *testing.T) {
+	raw := json.RawMessage(`{
+		"url": "https://in-scope.example.com/a",
+		"weird": "//evil.example.com/pwn",
+		"deep": {"target_url": "http://nested.example.com"},
+		"list": ["ftp://listed.example.com", "just some text"],
+		"note": "please open the page for me"
+	}`)
+	got := extractBrowserInputURLs("some_tool", raw)
+	set := map[string]bool{}
+	for _, u := range got {
+		set[u] = true
+	}
+	want := []string{
+		"https://in-scope.example.com/a",
+		"https://evil.example.com/pwn", // scheme-relative, non-standard key -> normalized + checked
+		"http://nested.example.com",
+		"ftp://listed.example.com",
+	}
+	for _, w := range want {
+		if !set[w] {
+			t.Errorf("expected %q to be extracted for scope-checking; got %v", w, got)
+		}
+	}
+	for _, bad := range []string{"just some text", "please open the page for me"} {
+		if set[bad] {
+			t.Errorf("plain non-URL argument %q was fed to the egress check", bad)
+		}
+	}
+}
