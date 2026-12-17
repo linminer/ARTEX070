@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **The Retesting page shows when each retest finished, not just when it started.** The global Retesting table listed a Started time per retest but no finish time, so from the list you could not tell a still-running retest from one that completed long ago. A new **Finished** column renders each retest's `finished_at` (an em dash while it is still pending or running). Display-only — `finished_at` was already carried on every retest list row — so there is no API, database or data-model change.
+
 ## [0.13.11] - 2026-12-17 — Panel image renamed to artex-panel; install & deploy docs realigned
 
 ### Changed
