@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Import findings exported from another ARTEX instance.** ARTEX could export findings as a "Vulnerability Findings Summary Report" (`.md`), but there was no way back in — moving findings between instances meant re-running assessments or editing the database by hand. The **Findings** page now has an **Import** control next to Export: upload one or more exported summary reports and each import creates a new **task** to hold the reconstructed findings. The parser is the inverse of the exporter — it anchors on the `### N. [SEV]` finding blocks (masking fenced evidence/detailed-report bodies first, so a backtick fence of any length, or a `#`/`##`/`###` heading or `---` rule inside a detailed report, never fools the splitter) and recovers class, severity, status, report stage, PoE level, verification state and note, summary, evidence, confidence rationale, counterevidence and the full detailed report. The source instance's reference (e.g. `ARTEX-F-000355`) is kept as **provenance** (`imported_from`, migration 0042) — never reused as a local id, since that is a generated column — and a finding whose source reference was already imported is **skipped** so re-importing a file, or files that overlap, does not duplicate findings (findings from older exports that carry no reference always import). Non-findings exports (attack-paths, remediation, unrelated documents) are rejected per file and listed back, and bound HTTP traffic — which the export does not carry — is simply not reconstructed. Backed by `POST /api/exploration/findings/import` (multipart, authenticated), validated against a corpus of 2,083 real findings across 162 files. This is an import path only; nothing about existing findings or the export changes.
+
 ## [0.13.12] - 2026-12-17 — Corpus-aware context Settings card; retest & dashboard fixes
 
 ### Added

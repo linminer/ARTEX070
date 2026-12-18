@@ -3264,5 +3264,14 @@
   "Reclaim started — this can take a while.": "回收已开始——这可能需要一段时间。",
   "Could not start the reclaim: {error}": "无法开始回收：{error}",
   "Reclaim disk space now?": "现在回收磁盘空间吗？",
-  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "这会重写 llm_records 表并对其加排他锁。运行期间，新的 LLM 调用不会被记录，LLM 记录页面会停滞。在大表上可能需要几分钟，且一旦开始便无法取消。"
+  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "这会重写 llm_records 表并对其加排他锁。运行期间，新的 LLM 调用不会被记录，LLM 记录页面会停滞。在大表上可能需要几分钟，且一旦开始便无法取消。",
+  "Import failed ({status})": "导入失败 ({status})",
+  "Import": "导入",
+  "Import findings": "导入发现项",
+  "Import exported Vulnerability Findings Summary Report files. Each import creates a new task holding the findings.": "导入已导出的漏洞发现摘要报告文件。每次导入都会创建一个包含这些发现项的新任务。",
+  "Files": "文件",
+  "{count} file(s) selected: {files}": "已选择 {count} 个文件：{files}",
+  "Imported {imported} findings into {task} ({skipped} skipped)": "已将 {imported} 个发现项导入到 {task}（跳过 {skipped} 个）",
+  "Some files were not findings exports and were skipped: {files}": "部分文件不是发现项导出文件，已被跳过：{files}",
+  "Importing…": "正在导入…"
 }

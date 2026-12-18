@@ -62,6 +62,7 @@ import type {
   FindingTraffic,
   FindingTrafficDetail,
   FrontierKey,
+  ImportFindingsResult,
   IntentAsset,
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -827,6 +828,27 @@ export const api = {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  },
+  // importFindings uploads one or more exported "Vulnerability Findings Summary
+  // Report" markdown files (multipart, repeatable `file` field) from other ARTEX
+  // instances. The backend creates a NEW task holding the imported findings and
+  // reports how many were imported/skipped, plus any rejected files or warnings.
+  importFindings: async (files: File[]): Promise<ImportFindingsResult> => {
+    if (MOCK) {
+      return {
+        task_id: 1,
+        task_name: "Imported findings",
+        files: files.length,
+        imported: files.length,
+        skipped: 0,
+      };
+    }
+    const fd = new FormData();
+    for (const f of files) fd.append("file", f);
+    const r = await apiFetch(`/exploration/findings/import`, { method: "POST", body: fd });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body?.error || t("Import failed ({status})", { status: r.status }));
+    return body as ImportFindingsResult;
   },
   // --- Database backup / restore (system/backup page) ---
   // startBackup enqueues a pg_dump of the whole database; poll backupStatus until ready.

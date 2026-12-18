@@ -1335,6 +1335,12 @@ ALTER TABLE findings ADD COLUMN IF NOT EXISTS remediation TEXT
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS ref_code TEXT GENERATED ALWAYS AS ('ARTEX-F-' || lpad(id::text, 6, '0')) STORED;
 CREATE INDEX IF NOT EXISTS idx_findings_ref_code ON findings (ref_code);
 
+-- Provenance for findings imported from another instance's exported summary
+-- report; keeps the source instance's reference so a re-import can be deduped.
+-- Empty for findings created on this instance. See migration 0042.
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS imported_from TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_findings_imported_from ON findings (imported_from) WHERE imported_from <> '';
+
 CREATE TABLE IF NOT EXISTS traffic_evidence_snapshots (
     id TEXT PRIMARY KEY,
     source_traffic_id TEXT NOT NULL,

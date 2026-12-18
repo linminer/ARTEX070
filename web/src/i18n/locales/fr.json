@@ -3264,5 +3264,14 @@
   "Reclaim started — this can take a while.": "Récupération démarrée — cela peut prendre un moment.",
   "Could not start the reclaim: {error}": "Impossible de démarrer la récupération : {error}",
   "Reclaim disk space now?": "Récupérer de l'espace disque maintenant ?",
-  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Cela réécrit la table llm_records et pose un verrou exclusif dessus. Pendant son exécution, les nouveaux appels LLM ne sont pas enregistrés et la page des enregistrements LLM se bloque. Cela peut prendre plusieurs minutes sur une grande table et ne peut pas être annulé une fois démarré."
+  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Cela réécrit la table llm_records et pose un verrou exclusif dessus. Pendant son exécution, les nouveaux appels LLM ne sont pas enregistrés et la page des enregistrements LLM se bloque. Cela peut prendre plusieurs minutes sur une grande table et ne peut pas être annulé une fois démarré.",
+  "Import failed ({status})": "Échec de l'import ({status})",
+  "Import": "Importer",
+  "Import findings": "Importer des découvertes",
+  "Import exported Vulnerability Findings Summary Report files. Each import creates a new task holding the findings.": "Importez des fichiers de rapport de synthèse des découvertes de vulnérabilités exportés. Chaque import crée une nouvelle tâche contenant les découvertes.",
+  "Files": "Fichiers",
+  "{count} file(s) selected: {files}": "{count} fichier(s) sélectionné(s) : {files}",
+  "Imported {imported} findings into {task} ({skipped} skipped)": "{imported} découvertes importées dans {task} ({skipped} ignorées)",
+  "Some files were not findings exports and were skipped: {files}": "Certains fichiers n'étaient pas des exports de découvertes et ont été ignorés : {files}",
+  "Importing…": "Import en cours…"
 }

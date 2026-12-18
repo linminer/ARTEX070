@@ -3264,5 +3264,14 @@
   "Reclaim started — this can take a while.": "Recuperação iniciada — isso pode levar um tempo.",
   "Could not start the reclaim: {error}": "Não foi possível iniciar a recuperação: {error}",
   "Reclaim disk space now?": "Recuperar espaço em disco agora?",
-  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Isso reescreve a tabela llm_records e aplica um bloqueio exclusivo nela. Enquanto é executado, novas chamadas de LLM não são registradas e a página de registros de LLM fica travada. Pode levar vários minutos em uma tabela grande e não pode ser cancelado depois de iniciado."
+  "This rewrites the llm_records table and takes an exclusive lock on it. While it runs, new LLM calls are not recorded and the LLM-records page will stall. It can take several minutes on a large table and cannot be cancelled once started.": "Isso reescreve a tabela llm_records e aplica um bloqueio exclusivo nela. Enquanto é executado, novas chamadas de LLM não são registradas e a página de registros de LLM fica travada. Pode levar vários minutos em uma tabela grande e não pode ser cancelado depois de iniciado.",
+  "Import failed ({status})": "Falha na importação ({status})",
+  "Import": "Importar",
+  "Import findings": "Importar descobertas",
+  "Import exported Vulnerability Findings Summary Report files. Each import creates a new task holding the findings.": "Importe arquivos de Relatório de Resumo de Descobertas de Vulnerabilidades exportados. Cada importação cria uma nova tarefa contendo as descobertas.",
+  "Files": "Arquivos",
+  "{count} file(s) selected: {files}": "{count} arquivo(s) selecionado(s): {files}",
+  "Imported {imported} findings into {task} ({skipped} skipped)": "{imported} descobertas importadas em {task} ({skipped} ignoradas)",
+  "Some files were not findings exports and were skipped: {files}": "Alguns arquivos não eram exportações de descobertas e foram ignorados: {files}",
+  "Importing…": "Importando…"
 }
