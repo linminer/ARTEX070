@@ -3273,5 +3273,7 @@
   "{count} file(s) selected: {files}": "已选择 {count} 个文件：{files}",
   "Imported {imported} findings into {task} ({skipped} skipped)": "已将 {imported} 个发现项导入到 {task}（跳过 {skipped} 个）",
   "Some files were not findings exports and were skipped: {files}": "部分文件不是发现项导出文件，已被跳过：{files}",
-  "Importing…": "正在导入…"
+  "Importing…": "正在导入…",
+  "No company": "无企业",
+  "Scope the imported findings to a company so they appear in its Findings view.": "将导入的发现归属到某个企业，使其显示在该企业的发现视图中。"
 }

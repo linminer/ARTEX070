@@ -833,7 +833,7 @@ export const api = {
   // Report" markdown files (multipart, repeatable `file` field) from other ARTEX
   // instances. The backend creates a NEW task holding the imported findings and
   // reports how many were imported/skipped, plus any rejected files or warnings.
-  importFindings: async (files: File[]): Promise<ImportFindingsResult> => {
+  importFindings: async (files: File[], companyId?: number): Promise<ImportFindingsResult> => {
     if (MOCK) {
       return {
         task_id: 1,
@@ -845,6 +845,9 @@ export const api = {
     }
     const fd = new FormData();
     for (const f of files) fd.append("file", f);
+    // Optional target company: scopes the holder task so the imports show up in
+    // that company's Findings view. Omitted when none is chosen (unassigned).
+    if (companyId && companyId > 0) fd.append("company_id", String(companyId));
     const r = await apiFetch(`/exploration/findings/import`, { method: "POST", body: fd });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body?.error || t("Import failed ({status})", { status: r.status }));

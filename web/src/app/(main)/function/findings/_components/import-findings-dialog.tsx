@@ -18,6 +18,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
 import { api } from "@/lib/api";
+import type { Company } from "@/lib/types";
 
 interface Props {
   readonly onImported?: () => void;
@@ -31,13 +32,21 @@ export function ImportFindingsDialog({ onImported }: Props) {
   const [open, setOpen] = React.useState(false);
   const [files, setFiles] = React.useState<File[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [companies, setCompanies] = React.useState<Company[]>([]);
+  const [companyId, setCompanyId] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
-  // Reset the selection whenever the dialog opens, so a reopen never shows stale files.
+  // Reset the selection whenever the dialog opens, so a reopen never shows stale
+  // files, and load the companies the imports can be scoped to.
   React.useEffect(() => {
     if (open) {
       setFiles([]);
+      setCompanyId(0);
       if (inputRef.current) inputRef.current.value = "";
+      api
+        .companies()
+        .then(setCompanies)
+        .catch(() => setCompanies([]));
     }
   }, [open]);
 
@@ -49,7 +58,7 @@ export function ImportFindingsDialog({ onImported }: Props) {
     if (files.length === 0 || busy) return;
     setBusy(true);
     api
-      .importFindings(files)
+      .importFindings(files, companyId || undefined)
       .then((res) => {
         toast.success(
           t("Imported {imported} findings into {task} ({skipped} skipped)", {
@@ -112,6 +121,28 @@ export function ImportFindingsDialog({ onImported }: Props) {
                 files: files.map((f) => f.name).join(", "),
               })}
             </p>
+          )}
+          {companies.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="import-findings-company">{t("Company")}</Label>
+              <select
+                id="import-findings-company"
+                value={companyId}
+                onChange={(e) => setCompanyId(Number(e.target.value))}
+                disabled={busy}
+                className="block w-full rounded-md border border-input bg-background px-3 py-1.5 text-foreground text-sm"
+              >
+                <option value={0}>{t("No company")}</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <p className="text-muted-foreground text-xs">
+                {t("Scope the imported findings to a company so they appear in its Findings view.")}
+              </p>
+            </div>
           )}
         </div>
         <DialogFooter>

@@ -21,13 +21,14 @@ const (
 )
 
 type importFindingsResponse struct {
-	TaskID   int64    `json:"task_id"`
-	TaskName string   `json:"task_name"`
-	Files    int      `json:"files"`              // summary reports parsed
-	Imported int      `json:"imported"`           // findings created
-	Skipped  int      `json:"skipped"`            // findings skipped as already-imported duplicates
-	Rejected []string `json:"rejected,omitempty"` // filenames that were not findings-summary exports
-	Warnings []string `json:"warnings,omitempty"` // non-fatal per-block parse warnings
+	TaskID    int64    `json:"task_id"`
+	TaskName  string   `json:"task_name"`
+	CompanyID int64    `json:"company_id,omitempty"` // the company the holder task was scoped to, 0 = unassigned
+	Files     int      `json:"files"`                // summary reports parsed
+	Imported  int      `json:"imported"`             // findings created
+	Skipped   int      `json:"skipped"`              // findings skipped as already-imported duplicates
+	Rejected  []string `json:"rejected,omitempty"`   // filenames that were not findings-summary exports
+	Warnings  []string `json:"warnings,omitempty"`   // non-fatal per-block parse warnings
 }
 
 // importFindings ingests one or more exported "Vulnerability Findings Summary
@@ -107,13 +108,36 @@ func (s *Server) importFindings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Optional target company: attribute the holder task — and so its imported
+	// findings — to a company, so they appear in that company's scoped Findings
+	// view rather than only the unassigned/all view. Absent or empty = unassigned,
+	// exactly as before.
+	var companyIDs []int64
+	if v := strings.TrimSpace(r.FormValue("company_id")); v != "" {
+		cid, perr := strconv.ParseInt(v, 10, 64)
+		if perr != nil || cid <= 0 {
+			writeErr(w, 400, "invalid company_id")
+			return
+		}
+		companyIDs = []int64{cid}
+	}
+
 	desc := importTaskName(names)
 	coverageOff := false
+	// The holder task never runs an agent, so its company scope must not raise a
+	// target-approval gate (the default is ON for a scoped task); force it off.
+	gateOff := false
 	task, err := s.m.CreateTaskWithOptions(desc, "", db.TaskCreateOptions{
 		Name:            desc,
 		CoverageEnabled: &coverageOff,
+		CompanyIDs:      companyIDs,
+		TargetGate:      &gateOff,
 	})
 	if err != nil {
+		if errors.Is(err, db.ErrTaskCompanyNotFound) {
+			writeErr(w, 400, "the selected company does not exist")
+			return
+		}
 		writeErr(w, 500, "failed to create the import task: "+err.Error())
 		return
 	}
@@ -130,14 +154,19 @@ func (s *Server) importFindings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var companyID int64
+	if len(companyIDs) > 0 {
+		companyID = companyIDs[0]
+	}
 	writeJSON(w, 200, importFindingsResponse{
-		TaskID:   taskID,
-		TaskName: desc,
-		Files:    len(names),
-		Imported: res.Imported,
-		Skipped:  res.Skipped,
-		Rejected: rejected,
-		Warnings: warnings,
+		TaskID:    taskID,
+		TaskName:  desc,
+		CompanyID: companyID,
+		Files:     len(names),
+		Imported:  res.Imported,
+		Skipped:   res.Skipped,
+		Rejected:  rejected,
+		Warnings:  warnings,
 	})
 }
 
@@ -158,7 +187,6 @@ func toImportedFinding(pf report.ParsedFinding) db.ImportedFinding {
 		ConfidenceRationale: pf.ConfidenceRationale,
 		Counterevidence:     pf.Counterevidence,
 		Report:              pf.Report,
-		FoundAt:             pf.FoundAt,
 	}
 }
 
