@@ -3273,5 +3273,7 @@
   "{count} file(s) selected: {files}": "{count} dosya seçildi: {files}",
   "Imported {imported} findings into {task} ({skipped} skipped)": "{imported} bulgu {task} görevine içe aktarıldı ({skipped} atlandı)",
   "Some files were not findings exports and were skipped: {files}": "Bazı dosyalar bulgu dışa aktarımı değildi ve atlandı: {files}",
-  "Importing…": "İçe aktarılıyor…"
+  "Importing…": "İçe aktarılıyor…",
+  "No company": "Şirket yok",
+  "Scope the imported findings to a company so they appear in its Findings view.": "İçe aktarılan bulguları bir şirkete göre kapsamlandırın, böylece şirketin Bulgular görünümünde görünürler."
 }

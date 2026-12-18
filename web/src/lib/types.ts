@@ -615,6 +615,7 @@ export interface FindingDedupeResult {
 export interface ImportFindingsResult {
   task_id: number;
   task_name: string;
+  company_id?: number; // the company the holder task was scoped to; absent/0 = unassigned
   files: number; // uploaded files that were valid findings-summary exports and parsed
   imported: number; // findings created
   skipped: number; // findings skipped as already-imported duplicates

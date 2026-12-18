@@ -25,7 +25,6 @@ type ImportedFinding struct {
 	ConfidenceRationale string
 	Counterevidence     string
 	Report              string
-	FoundAt             time.Time // zero = use now()
 }
 
 // ImportResult reports what ImportFindings did.
@@ -63,10 +62,12 @@ func (d *DB) ImportFindings(ctx context.Context, taskID int64, items []ImportedF
 				continue
 			}
 		}
-		created := it.FoundAt
-		if created.IsZero() {
-			created = time.Now()
-		}
+		// Imported findings are created on THIS instance now: created_at is the
+		// local newest-first sort key, so a fresh import surfaces at the top of
+		// the Findings list instead of inheriting a stale original timestamp. The
+		// original discovery date remains in the report body and the source
+		// reference (imported_from) as provenance.
+		created := time.Now()
 		var id int64
 		err := tx.QueryRowContext(ctx,
 			`WITH f AS (

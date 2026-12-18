@@ -3273,5 +3273,7 @@
   "{count} file(s) selected: {files}": "{count} fichier(s) sélectionné(s) : {files}",
   "Imported {imported} findings into {task} ({skipped} skipped)": "{imported} découvertes importées dans {task} ({skipped} ignorées)",
   "Some files were not findings exports and were skipped: {files}": "Certains fichiers n'étaient pas des exports de découvertes et ont été ignorés : {files}",
-  "Importing…": "Import en cours…"
+  "Importing…": "Import en cours…",
+  "No company": "Aucune entreprise",
+  "Scope the imported findings to a company so they appear in its Findings view.": "Associez les constats importés à une entreprise pour qu'ils apparaissent dans sa vue Constats."
 }

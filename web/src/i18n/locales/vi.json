@@ -3273,5 +3273,7 @@
   "{count} file(s) selected: {files}": "Đã chọn {count} tệp: {files}",
   "Imported {imported} findings into {task} ({skipped} skipped)": "Đã nhập {imported} phát hiện vào {task} ({skipped} đã bỏ qua)",
   "Some files were not findings exports and were skipped: {files}": "Một số tệp không phải là bản xuất phát hiện và đã bị bỏ qua: {files}",
-  "Importing…": "Đang nhập…"
+  "Importing…": "Đang nhập…",
+  "No company": "Không có công ty",
+  "Scope the imported findings to a company so they appear in its Findings view.": "Gán các phát hiện đã nhập cho một công ty để chúng xuất hiện trong chế độ xem Phát hiện của công ty đó."
 }

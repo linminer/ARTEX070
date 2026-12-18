@@ -67,6 +67,13 @@ type namedFile struct{ name, content string }
 
 func importRequest(t *testing.T, files ...namedFile) *http.Request {
 	t.Helper()
+	return importRequestScoped(t, 0, files...)
+}
+
+// importRequestScoped is importRequest with an optional company_id form field
+// (0 = omit it, i.e. an unassigned import).
+func importRequestScoped(t *testing.T, companyID int64, files ...namedFile) *http.Request {
+	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	for _, f := range files {
@@ -75,6 +82,11 @@ func importRequest(t *testing.T, files ...namedFile) *http.Request {
 			t.Fatal(err)
 		}
 		if _, err := io.WriteString(fw, f.content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if companyID > 0 {
+		if err := mw.WriteField("company_id", fmt.Sprintf("%d", companyID)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -207,5 +219,50 @@ func TestImportFindingsNoFiles(t *testing.T) {
 	s.importFindings(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+// TestImportFindingsScopesToCompany verifies an import with a company_id attributes
+// the holder task to that company (a task_scope company row), which is what makes the
+// assetless imported findings appear in that company's scoped Findings view.
+func TestImportFindingsScopesToCompany(t *testing.T) {
+	s, pg := newImportServer(t)
+	companyID, _, err := pg.Companies().UpsertCompany(fmt.Sprintf("Import Co %d", time.Now().UnixNano()), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pg.Companies().DeleteCompany(companyID) })
+
+	rec := httptest.NewRecorder()
+	s.importFindings(rec, importRequestScoped(t, companyID, namedFile{"export.md", summaryDoc(uniqueRef())}))
+	var resp importFindingsResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%+v", rec.Code, resp)
+	}
+	cleanupTask(t, pg, resp.TaskID)
+
+	if resp.CompanyID != companyID {
+		t.Errorf("response company_id = %d, want %d", resp.CompanyID, companyID)
+	}
+	var scoped bool
+	if err := pg.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM task_scope WHERE task_id=$1 AND kind='company' AND company_id=$2)`,
+		resp.TaskID, companyID).Scan(&scoped); err != nil {
+		t.Fatal(err)
+	}
+	if !scoped {
+		t.Errorf("no task_scope company row for task %d company %d", resp.TaskID, companyID)
+	}
+}
+
+// TestImportFindingsUnknownCompany rejects an import scoped to a non-existent company
+// (and, because task creation is one transaction, leaves no orphan holder task).
+func TestImportFindingsUnknownCompany(t *testing.T) {
+	s, _ := newImportServer(t)
+	rec := httptest.NewRecorder()
+	s.importFindings(rec, importRequestScoped(t, 999999999, namedFile{"export.md", summaryDoc(uniqueRef())}))
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400 for an unknown company", rec.Code)
 	}
 }
