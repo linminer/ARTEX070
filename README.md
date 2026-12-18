@@ -63,6 +63,44 @@ justify it, and every autonomous action passes through scope rules, approval gat
 > **Installing ARTEX for the first time?** [INSTALL.md](INSTALL.md) has the three-command Docker
 > setup, the first login with the setup token, and fixes for the most common installation errors.
 
+## Built for defenders
+
+ARTEX070 is tuned for blue teams and internal security engineers running agentic pentests against
+their **own** estate — where the questions aren't only "can it be exploited?" but "is it *actually*
+fixed, who owns it, and can I trust this tool inside my environment?" The core planner/worker loop
+and evidence model come from upstream ARTEX; what this fork adds leans toward verification,
+attribution and safe long-term operation.
+
+- **Verification-grade retests — the headline feature.** The dedicated `retester` agent does more
+  than re-ask the model. It **replays the original proof-of-concept as its decisive first step**,
+  then reasons about whether the exploit mechanism is *durably* gone — using a liveness baseline to
+  prove the target is still reachable before it will call anything `Fixed`. Verdicts (`Still
+  reproducible / Fixed / Cannot confirm`) stay anchored to the original finding and its bound
+  traffic: no new findings are minted and the original evidence is preserved. The retester's prompt
+  is operator-tunable, so you can encode your own environment's rules (for example, what counts as
+  an acceptable internal pivot). That is the difference between "we think the ticket is closed" and
+  "the exploit path is demonstrably dead."
+- **Evidence you can route to the right owner.** Findings are classified by exposure category and by
+  **affected party** — self / external / unknown — so you can tell at a glance what is yours versus a
+  third party's. A finding reaches `verified` only when bound proof traffic and verbatim evidence
+  quotes support it, so the report you hand an owner does not need re-proving.
+- **Portable findings.** Export a findings summary and re-import it into a fresh task, so a prior
+  engagement's results can seed the next one.
+- **Run it as a standing capability, not a one-off.** Company/asset attribution with per-company
+  scoped dashboards; a redacted display mode for sensitive readouts; and operator controls for the
+  LLM-call recorder — a retention window and one-click disk **reclaim** — so a long-lived internal
+  deployment does not grow without bound.
+- **Optional corpus-aware context.** Give workers a brief drawn from your own environment knowledge
+  (off by default) to ground their reasoning in your estate.
+- **Trust the tool itself.** ARTEX070 ships security-reviewed and containment-hardened: a published
+  backdoor / data-exfiltration audit, verifiable build provenance (zero new dependencies vs
+  upstream), and a default-required container sandbox behind a default-deny egress proxy — because a
+  tool that takes autonomous offensive actions in *your* network has to be auditable itself.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list of what this fork changes, and
+[Running it against your own estate](#running-it-against-your-own-estate) for the responsibilities
+that come with it.
+
 ## Quick start
 
 ```bash
@@ -317,9 +355,12 @@ worker remains confined to the intent it claimed.
 - **Traffic replay**: open a captured exchange and replay the recorded request (method, URL,
   headers and stored body) from the traffic detail; replay stays disabled while only the body
   preview is loaded.
-- **Vulnerability retest loop**: a dedicated `retester` agent re-runs a finding with optional fixed
-  version/conditions, records `Still reproducible / Fixed / Cannot confirm`, and can move the
-  finding to `Fixed` automatically. Original evidence and reports are preserved.
+- **Vulnerability retest loop**: a dedicated `retester` agent re-runs a finding, **replaying the
+  original proof-of-concept as its first step**, and checks a liveness baseline before it will call
+  a finding `Fixed`. It records `Still reproducible / Fixed / Cannot confirm` anchored to the
+  original finding (no new findings are minted) and can move the finding to `Fixed` automatically;
+  original evidence and reports are preserved. The retester's prompt is operator-tunable. See
+  [Built for defenders](#built-for-defenders).
 - **Reports and exports**: findings, evidence and task archives, with traffic snapshots kept
   encrypted at rest.
 
@@ -1219,6 +1260,26 @@ Any use without authorization violates these terms.**
 Users must comply with all laws and regulations of their country or region regarding cybersecurity,
 data protection and computer crime. **All legal liability and consequences arising from the use of
 this tool are borne by the user.**
+
+### Running it against your own estate
+
+Internal authorization still matters. "Your own assets" is not a blanket license: get documented
+sign-off and a defined rules-of-engagement scope before pointing ARTEX070 at production systems, and
+treat that authorization the way you would an external engagement.
+
+- **Autonomous offensive actions.** ARTEX070 runs real tools against live targets and can act
+  without a human in the loop when you enable Turbo or auto-approval. You are responsible for what
+  it does in your environment — set scope rows, target gates, deny rules and budgets before you let
+  it run unattended, and expect that exploitation attempts can disrupt or destabilize the systems
+  under test.
+- **Sensitive data in findings.** Captured traffic, evidence snapshots and findings routinely
+  contain real secrets and personal data from the systems you test. Protecting that data is your
+  responsibility: control who can reach the panel, keep secrets encrypted at rest (ARTEX does this
+  by default), use the redacted display mode and the recorder-retention controls, and apply your own
+  retention and access policies to the database and its backups.
+- **No warranty, operator-borne risk.** As stated below, ARTEX070 is provided "as is" with no
+  warranty and the operator bears all operational and legal risk of running it — reinforced by the
+  AGPL-3.0 license, which likewise disclaims warranty and liability.
 
 ### Disclaimer
 
