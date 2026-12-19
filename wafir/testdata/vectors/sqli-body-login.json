@@ -1,0 +1,118 @@
+{
+  "name": "sqli-body-login",
+  "note": "Auth-bypass SQLi on username; blocks the proof, passes a normal login.",
+  "public_key_b64": "NVXALYjiPMrOY8B+Cp1dWk0PSENSHfx70bEwTyK4mds=",
+  "rule": {
+    "$schema": "https://linminer.github.io/ARTEX070/waf-rule-format/wafir-0.1.schema.json",
+    "format_version": "0.1",
+    "id": "wafir-454d8a3170a9",
+    "detection": {
+      "class": "sqli",
+      "match_location": "body",
+      "parameter": "username",
+      "operator": "detect_sqli",
+      "pattern": "libinjection:sqli",
+      "transformations": [
+        "url_decode",
+        "lowercase"
+      ],
+      "scope": {
+        "path": "/login",
+        "path_match": "exact",
+        "method": "POST"
+      },
+      "action": "block"
+    },
+    "source": {
+      "finding_ref": "finding-sqli-002",
+      "producer_instance": "artex-instance-a",
+      "exploit": {
+        "request": {
+          "method": "POST",
+          "url": "https://app.example.com/login",
+          "headers": {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Host": "app.example.com"
+          },
+          "body_b64": "dXNlcm5hbWU9YWRtaW4nLS0mcGFzc3dvcmQ9eA=="
+        },
+        "response_signal": {
+          "status": 200,
+          "evidence": "authentication bypassed; admin session issued"
+        },
+        "traffic_hash": "sha256:519ed53b831bbbaf199f3142464848507340e54ae87c45e192a6370a24952528"
+      }
+    },
+    "validation": {
+      "engine": "coraza",
+      "engine_version": "v3.8.2",
+      "true_positive": {
+        "blocked": true,
+        "proof_hash": "sha256:519ed53b831bbbaf199f3142464848507340e54ae87c45e192a6370a24952528"
+      },
+      "false_positive": {
+        "benign_samples": 0,
+        "blocked": 0,
+        "rate": 0
+      },
+      "validated_at": "2026-12-19T00:00:00Z"
+    },
+    "lifecycle": {
+      "kind": "virtual_patch",
+      "severity": "critical",
+      "confidence": "confirmed",
+      "created_at": "2026-12-19T00:00:00Z",
+      "status": "validated"
+    },
+    "provenance": {
+      "generator": "artex",
+      "generator_version": "0.1.0",
+      "signature": {
+        "algorithm": "ed25519",
+        "public_key_id": "wafir-test-key-1",
+        "value": "crcW6Woetj/zxd5MXlYPVRT4gTJ8NrNVcjyNYi7/iyxRo/LC9lFc4OnwFiHvRu63VT4K1yT8RqfxUXydz03DCg=="
+      }
+    }
+  },
+  "probes": [
+    {
+      "desc": "proof exploit blocks",
+      "request": {
+        "method": "POST",
+        "url": "https://app.example.com/login",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Host": "app.example.com"
+        },
+        "body_b64": "dXNlcm5hbWU9YWRtaW4nLS0mcGFzc3dvcmQ9eA=="
+      },
+      "expect_blocked": true
+    },
+    {
+      "desc": "union-select variant blocks",
+      "request": {
+        "method": "POST",
+        "url": "https://app.example.com/login",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Host": "app.example.com"
+        },
+        "body_b64": "dXNlcm5hbWU9eCcgVU5JT04gU0VMRUNUIDEsMiwzLS0gLSZwYXNzd29yZD14"
+      },
+      "expect_blocked": true
+    },
+    {
+      "desc": "benign login passes",
+      "request": {
+        "method": "POST",
+        "url": "https://app.example.com/login",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Host": "app.example.com"
+        },
+        "body_b64": "dXNlcm5hbWU9YWxpY2UmcGFzc3dvcmQ9Y29ycmVjdC1ob3JzZQ=="
+      },
+      "expect_blocked": false
+    }
+  ]
+}

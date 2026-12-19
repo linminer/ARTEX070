@@ -1,0 +1,145 @@
+{
+  "name": "reflected-xss-query",
+  "note": "Reflected XSS on q; blocks the proof and XSS variants, passes benign input and off-scope requests.",
+  "public_key_b64": "NVXALYjiPMrOY8B+Cp1dWk0PSENSHfx70bEwTyK4mds=",
+  "rule": {
+    "$schema": "https://linminer.github.io/ARTEX070/waf-rule-format/wafir-0.1.schema.json",
+    "format_version": "0.1",
+    "id": "wafir-2c72b22bb625",
+    "detection": {
+      "class": "xss",
+      "match_location": "query",
+      "parameter": "q",
+      "operator": "detect_xss",
+      "pattern": "libinjection:xss",
+      "transformations": [
+        "url_decode_uni",
+        "html_entity_decode"
+      ],
+      "scope": {
+        "host": "shop.example.com",
+        "path": "/search",
+        "path_match": "exact",
+        "method": "GET"
+      },
+      "action": "block"
+    },
+    "source": {
+      "finding_ref": "finding-xss-001",
+      "producer_instance": "artex-instance-a",
+      "exploit": {
+        "request": {
+          "method": "GET",
+          "url": "https://shop.example.com/search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+          "headers": {
+            "Host": "shop.example.com"
+          }
+        },
+        "response_signal": {
+          "status": 200,
+          "evidence": "payload reflected unencoded in response body"
+        },
+        "traffic_hash": "sha256:180b6757955500654fd2cf386a90dc504e33b80a4bc41160b3dfdfae3ca57e8a"
+      }
+    },
+    "validation": {
+      "engine": "coraza",
+      "engine_version": "v3.8.2",
+      "true_positive": {
+        "blocked": true,
+        "proof_hash": "sha256:180b6757955500654fd2cf386a90dc504e33b80a4bc41160b3dfdfae3ca57e8a"
+      },
+      "false_positive": {
+        "benign_samples": 0,
+        "blocked": 0,
+        "rate": 0
+      },
+      "validated_at": "2026-12-19T00:00:00Z"
+    },
+    "lifecycle": {
+      "kind": "virtual_patch",
+      "severity": "high",
+      "confidence": "confirmed",
+      "created_at": "2026-12-19T00:00:00Z",
+      "status": "validated"
+    },
+    "provenance": {
+      "generator": "artex",
+      "generator_version": "0.1.0",
+      "model": "claude-opus-4-8",
+      "signature": {
+        "algorithm": "ed25519",
+        "public_key_id": "wafir-test-key-1",
+        "value": "gWu0oOlY7bhVNGOuNxx5QgLYXNnSk1WmKUjrA0jSqYbZAt7xkxWd5h4xNYBouWxUfjp6Fy9Gmmpq06MDPgRYDw=="
+      }
+    }
+  },
+  "probes": [
+    {
+      "desc": "proof exploit blocks",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+        "headers": {
+          "Host": "shop.example.com"
+        }
+      },
+      "expect_blocked": true
+    },
+    {
+      "desc": "img-onerror XSS variant blocks",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/search?q=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E",
+        "headers": {
+          "Host": "shop.example.com"
+        }
+      },
+      "expect_blocked": true
+    },
+    {
+      "desc": "benign search passes",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/search?q=blue+running+shoes",
+        "headers": {
+          "Host": "shop.example.com"
+        }
+      },
+      "expect_blocked": false
+    },
+    {
+      "desc": "same payload on a different path passes (scoped)",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/catalog?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+        "headers": {
+          "Host": "shop.example.com"
+        }
+      },
+      "expect_blocked": false
+    },
+    {
+      "desc": "same payload on a different host passes (scoped)",
+      "request": {
+        "method": "GET",
+        "url": "https://other.example.com/search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+        "headers": {
+          "Host": "other.example.com"
+        }
+      },
+      "expect_blocked": false
+    },
+    {
+      "desc": "payload on an unscoped parameter passes",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/search?sort=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+        "headers": {
+          "Host": "shop.example.com"
+        }
+      },
+      "expect_blocked": false
+    }
+  ]
+}
