@@ -159,6 +159,22 @@ const (
 	StatusRetired   = "retired"
 )
 
+// RepresentableClasses are the vulnerability-class tokens WAFIR can express as a request-content
+// match (SPEC §2.5). It is ADVISORY: the authoritative representability test is whether the rule
+// re-blocks its proof and passes benign traffic (the consumer algorithm). Classes not listed here —
+// idor/BOLA, broken access control, auth/session, business logic, race conditions, SSRF-by-URL —
+// generally cannot be expressed as a content match, and a producer should omit WAFIR for them
+// rather than emit a misleading rule. Validate does NOT reject an unlisted class, because class is a
+// label, not a promise; Representable lets a producer check before it bothers synthesizing a rule.
+var RepresentableClasses = []string{
+	"xss", "sqli", "command_injection", "code_injection", "rce",
+	"path_traversal", "lfi", "rfi", "header_injection", "template_injection", "ssti",
+}
+
+// Representable reports whether a class token is in the known content-matchable set
+// (RepresentableClasses). Advisory only — see that variable's doc.
+func Representable(class string) bool { return inSet(class, RepresentableClasses) }
+
 // Enum vocabularies (mirrors the JSON Schema).
 var (
 	MatchLocations  = []string{"query", "header", "body", "path", "cookie", "method", "any"}

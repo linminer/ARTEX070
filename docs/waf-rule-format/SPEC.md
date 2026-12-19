@@ -110,6 +110,87 @@ candidate**; it does not make the rule safe to enforce on the producer's word.
 `candidate → validated → deployed → retired`. `provenance` names the producer and carries
 the signature (§5).
 
+### 2.5 What WAFIR can and cannot represent
+
+WAFIR represents exactly one kind of defense: **a match on attacker-controlled request content at a
+known injection point.** A vulnerability is *representable* iff its exploit can be caught by
+inspecting the request (a parameter, header, cookie, path or body) with the operators and
+transformations in §2.6. That covers the injection-style classes — reflected/stored **XSS**,
+**SQLi**, **command / code injection**, **path traversal** / **LFI**, header, template and
+server-side-template injection, and the subset of **SSRF** where the attack value is a recognizable
+pattern in a request field.
+
+Many serious classes are **not** representable this way, because the malicious request is
+*well-formed and authorized-looking* and only its context makes it an attack:
+
+- **IDOR / BOLA** and **broken access control** — a valid request for an object the caller should
+  not reach. Nothing in the bytes distinguishes it from a legitimate request.
+- **Authentication / session flaws** — a valid credential or token used in the wrong context.
+- **Business-logic and workflow abuse**, **race conditions**, and **SSRF** where the payload is a
+  legitimate URL to an internal host.
+
+For a non-representable class a producer **MUST NOT** emit a WAFIR rule that appears to mitigate the
+finding: a content match that "sort of" fits either over-blocks real traffic or gives false
+assurance. Omit WAFIR for these findings.
+
+This boundary is **self-enforcing**, which is why the format does not police `class` directly. The
+consumer algorithm (§6) requires a rule to re-block its own proof **and** pass benign traffic for the
+surface; a rule invented for a non-representable class cannot satisfy both, because its proof request
+is byte-indistinguishable from the benign baseline. `detection.class` is the finding's label, not a
+promise of representability — the re-proof is the promise.
+
+### 2.6 Operator and transformation semantics (normative)
+
+So that two independent adapters compile the same `detection` to the same behavior, the following
+are **normative**. The *subject* of a match is the value at `match_location`(+`parameter`) after all
+`transformations` are applied, **in array order, left to right**. The operator then tests the
+transformed subject.
+
+**Transformations** — applied before the operator, in the listed order; each is applied once (decoding
+is not recursively re-applied):
+
+| token | effect |
+|---|---|
+| `none` | identity (a no-op; meaningful only as the sole entry) |
+| `url_decode` | percent-decode `%XX` |
+| `url_decode_uni` | percent-decode including `%uXXXX` |
+| `html_entity_decode` | decode HTML entities (`&lt;`, `&#60;`, …) |
+| `lowercase` | ASCII-lowercase |
+| `compress_whitespace` | collapse runs of whitespace to a single space |
+| `remove_nulls` | strip NUL bytes |
+| `base64_decode` | Base64-decode the subject |
+| `js_decode` | decode JavaScript escapes (`\xNN`, `\uNNNN`, …) |
+| `normalize_path` | resolve `.` / `..` and collapse `//` in a path |
+
+A target that lacks an exact equivalent for a transformation **MUST** substitute its closest decode
+with the same intent (the goal is to defeat the *same* evasions) and **MUST NOT** silently skip one,
+because skipping changes what the operator sees.
+
+**Operators** — tested against the transformed subject:
+
+| operator | semantics |
+|---|---|
+| `regex` | `pattern` is a regular expression, matched unanchored and **case-sensitive** unless the pattern opts in with `(?i)` |
+| `contains` | subject contains `pattern` as a substring (case-sensitive) |
+| `equals` | subject equals `pattern` exactly |
+| `begins_with` / `ends_with` | subject has `pattern` as a prefix / suffix |
+| `detect_sqli` | a libinjection-SQLi–equivalent classifier; on a target without one, fall back to `pattern` as a `regex` |
+| `detect_xss` | a libinjection-XSS–equivalent classifier; same fallback |
+
+Two consequences every adapter **MUST** honor:
+
+1. **Matching is case-sensitive by default.** To match case-insensitively, include a `lowercase`
+   transformation and write `pattern` in lowercase — do not rely on an operator flag a target may
+   lack.
+2. **`pattern` is portable regex.** Write it in the **RE2 common subset** — no backreferences, no
+   lookaround — so it compiles unchanged across Coraza, AWS WAF, Cloudflare and the rest. A producer
+   that needs a construct outside that subset should express the match with transformations plus a
+   simpler operator instead.
+
+The reference engine (OWASP Coraza, §7) is the oracle for every operator and transformation above;
+where this table and the reference engine could differ for a given input, the conformance vectors
+(§8) decide.
+
 ---
 
 ## 3. Canonicalization

@@ -208,5 +208,48 @@ func buildVectors(t *testing.T, priv ed25519.PrivateKey, keyID string) []vectorF
 		},
 	})
 
+	// 4. Operator/transformation semantics (SPEC §2.6): a `contains` rule with a lowercase pattern
+	// and [url_decode_uni, lowercase] transforms. Locks three things across implementations: the
+	// transforms apply in order (decode, THEN lowercase), matching is case-insensitive only because
+	// of the lowercase transform, and `contains` is a substring test (so a benign value containing
+	// "script" but not "<script" passes).
+	sem := mk(NewInput{
+		Detection: Detection{
+			Class:           "xss",
+			MatchLocation:   "query",
+			Parameter:       "name",
+			Operator:        "contains",
+			Pattern:         "<script",
+			Transformations: []string{"url_decode_uni", "lowercase"},
+			Scope:           &Scope{Path: "/comment", PathMatch: "prefix"},
+			Action:          "block",
+		},
+		Exploit: Exploit{
+			Request: ProofRequest{
+				Method:  "GET",
+				URL:     "https://blog.example.com/comment?name=%3CSCRIPT%3Ealert(1)%3C%2FSCRIPT%3E",
+				Headers: map[string]string{"Host": "blog.example.com"},
+			},
+			ResponseSignal: &ResponseSignal{Status: 200, Evidence: "uppercase <SCRIPT> reflected unencoded"},
+		},
+		FindingRef: "finding-sem-004",
+		Producer:   "artex-instance-a",
+		Generator:  "artex",
+		Severity:   "high",
+		Confidence: "confirmed",
+	}, true)
+	out = append(out, vectorFile{
+		Name:         "operator-semantics-case-insensitive",
+		Note:         "Locks SPEC §2.6: transform order (decode→lowercase), case-insensitive match via lowercase, and contains-substring semantics.",
+		PublicKeyB64: pub,
+		Rule:         sem,
+		Probes: []vectorProbe{
+			{Desc: "uppercase proof blocks (case-insensitive via lowercase transform)", Request: sem.Source.Exploit.Request, ExpectBlocked: true},
+			{Desc: "already-lowercase payload blocks", Request: ProofRequest{Method: "GET", URL: "https://blog.example.com/comment?name=%3cscript%3ealert(1)%3c%2fscript%3e", Headers: map[string]string{"Host": "blog.example.com"}}, ExpectBlocked: true},
+			{Desc: "benign value containing 'script' but not '<script' passes (substring semantics)", Request: ProofRequest{Method: "GET", URL: "https://blog.example.com/comment?name=javascript-guide", Headers: map[string]string{"Host": "blog.example.com"}}, ExpectBlocked: false},
+			{Desc: "payload off the scoped path prefix passes", Request: ProofRequest{Method: "GET", URL: "https://blog.example.com/profile?name=%3CSCRIPT%3Ealert(1)%3C%2FSCRIPT%3E", Headers: map[string]string{"Host": "blog.example.com"}}, ExpectBlocked: false},
+		},
+	})
+
 	return out
 }

@@ -29,7 +29,7 @@
       "properties": {
         "class": {
           "type": "string",
-          "description": "Vulnerability class token (the finding's vulnclass), e.g. sqli, xss, idor, ssrf, rce, lfi, path_traversal.",
+          "description": "Vulnerability class token (the finding's vulnclass), e.g. sqli, xss, command_injection, path_traversal, lfi, ssti. This is a LABEL, not a promise of representability: WAFIR can only express classes catchable as a request-content match (SPEC 2.5). Classes whose exploit is a well-formed, authorized-looking request — idor/BOLA, broken access control, auth/session, business logic, SSRF-by-URL — are not representable; omit WAFIR for those rather than emit a misleading content match.",
           "minLength": 1,
           "maxLength": 64
         },
@@ -46,17 +46,17 @@
         "operator": {
           "type": "string",
           "enum": ["regex", "contains", "equals", "begins_with", "ends_with", "detect_sqli", "detect_xss"],
-          "description": "Match operator. detect_sqli/detect_xss map to libinjection-backed operators where the target supports them (ModSecurity @detectSQLi/@detectXSS, AWS WAF SqliMatch/XssMatch), else fall back to the regex pattern."
+          "description": "Match operator, tested against the transformed subject. Normative semantics in SPEC 2.6: matching is CASE-SENSITIVE by default (use a lowercase transform + lowercase pattern for case-insensitive). detect_sqli/detect_xss map to libinjection-backed operators where the target supports them (ModSecurity @detectSQLi/@detectXSS, AWS WAF SqliMatch/XssMatch), else fall back to the regex pattern."
         },
         "pattern": {
           "type": "string",
-          "description": "The class signature — a regex or literal that captures the attack mechanism, not the exact PoC bytes. For detect_* operators this is the portable regex fallback.",
+          "description": "The class signature — a regex or literal that captures the attack mechanism, not the exact PoC bytes. For detect_* operators this is the portable regex fallback. For the regex operator, write it in the RE2 common subset (no backreferences or lookaround) so it ports across targets (SPEC 2.6).",
           "minLength": 1,
           "maxLength": 4096
         },
         "transformations": {
           "type": "array",
-          "description": "Preprocessing applied before the match, to resist trivial evasion. Ordered.",
+          "description": "Preprocessing applied to the subject before the operator runs, in array order, left to right; each applied once (SPEC 2.6). Resists trivial evasion. An adapter MUST NOT skip a transformation it lacks an exact match for — substitute the closest decode with the same intent.",
           "items": {
             "type": "string",
             "enum": ["none", "url_decode", "url_decode_uni", "html_entity_decode", "lowercase", "compress_whitespace", "remove_nulls", "base64_decode", "js_decode", "normalize_path"]
