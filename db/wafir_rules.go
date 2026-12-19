@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -140,12 +141,17 @@ LIMIT $1`, limit)
 	return out, rows.Err()
 }
 
-// RetireWAFIRRulesForFinding marks every live rule of a finding retired, recording
-// the remediation reference (the finding's ref_code) that retired it. It is the DB
-// half of the remediation hook; the signed Document is left untouched (retirement
-// is ARTEX-side metadata). Returns the number of rules retired.
-func (d *DB) RetireWAFIRRulesForFinding(findingID int64, remediationRef string) (int, error) {
-	res, err := d.Exec(`
+// wafirExecer is satisfied by both *sql.DB and *sql.Tx, so retirement can run on its
+// own or inside the retest-finish transaction (db/finding_retests.go).
+type wafirExecer interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
+
+// retireWAFIRRules marks every live rule of a finding retired, recording the
+// remediation reference (the finding's ref_code) that retired it. The signed Document
+// is left untouched — retirement is ARTEX-side metadata. Returns the count retired.
+func retireWAFIRRules(e wafirExecer, findingID int64, remediationRef string) (int, error) {
+	res, err := e.Exec(`
 UPDATE wafir_rules
 SET status='retired', validated=false, retired_at=now(), updated_at=now(), retired_by_remediation_of=$2
 WHERE finding_id=$1 AND retired_at IS NULL`, findingID, remediationRef)
@@ -154,4 +160,10 @@ WHERE finding_id=$1 AND retired_at IS NULL`, findingID, remediationRef)
 	}
 	n, _ := res.RowsAffected()
 	return int(n), nil
+}
+
+// RetireWAFIRRulesForFinding is the standalone (non-transactional) form of
+// retireWAFIRRules.
+func (d *DB) RetireWAFIRRulesForFinding(findingID int64, remediationRef string) (int, error) {
+	return retireWAFIRRules(d, findingID, remediationRef)
 }

@@ -637,6 +637,15 @@ func (d *DB) FinishFindingRetest(id int64, status, reason string) error {
 				}
 			}
 		}
+		// A proven fix retires any live WAFIR virtual-patch rule for this finding:
+		// the vulnerability it mitigated is now remediated. The signed rule document
+		// is left untouched (retirement is ARTEX-side metadata) and the finding's
+		// ref_code records which remediation retired it. Runs in the same tx as the
+		// status transition so the two can never diverge. A no-op when the finding has
+		// no WAFIR rule (the common case) or WAFIR generation was never enabled.
+		if _, err := retireWAFIRRules(tx, findingID, FindingRefCode(findingID)); err != nil {
+			return err
+		}
 	}
 	if finalStatus == "completed" {
 		if err := syncLessonsForFindingTx(context.Background(), tx, findingID); err != nil {

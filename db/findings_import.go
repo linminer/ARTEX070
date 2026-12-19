@@ -25,13 +25,24 @@ type ImportedFinding struct {
 	ConfidenceRationale string
 	Counterevidence     string
 	Report              string
+	// WAFIR* carry an imported virtual-patch rule that travelled with the finding.
+	// They are opaque to the db layer (filled by the server after it verifies the
+	// signature and parses the wafir document); WAFIRDocument == "" means no rule.
+	WAFIRRuleID      string
+	WAFIRClass       string
+	WAFIRStatus      string
+	WAFIRValidated   bool
+	WAFIRTrafficHash string
+	WAFIRModel       string
+	WAFIRDocument    string // the signed WAFIR JSON, verbatim
 }
 
 // ImportResult reports what ImportFindings did.
 type ImportResult struct {
-	Imported int     // rows created
-	Skipped  int     // items whose SourceRef was already imported
-	IDs      []int64 // ids of the created findings, in input order
+	Imported   int     // rows created
+	Skipped    int     // items whose SourceRef was already imported
+	WAFIRRules int     // WAFIR virtual-patch rules carried in alongside the findings
+	IDs        []int64 // ids of the created findings, in input order
 }
 
 // ImportFindings creates one finding row per item under taskID, in a single
@@ -92,6 +103,26 @@ func (d *DB) ImportFindings(ctx context.Context, taskID int64, items []ImportedF
 		}
 		res.Imported++
 		res.IDs = append(res.IDs, id)
+
+		// Carry an imported virtual-patch rule, if one travelled with this finding.
+		// The finding is brand new, so there is never an existing live rule to
+		// supersede; ON CONFLICT (id) DO NOTHING keeps a re-import (or two exports
+		// sharing a content-identical rule) idempotent rather than re-pointing a
+		// stored rule at a different finding.
+		if doc := strings.TrimSpace(it.WAFIRDocument); doc != "" && strings.TrimSpace(it.WAFIRRuleID) != "" {
+			rres, err := tx.ExecContext(ctx, `
+				INSERT INTO wafir_rules (id, finding_id, class, status, validated, traffic_hash, model, document)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+				ON CONFLICT (id) DO NOTHING`,
+				strings.TrimSpace(it.WAFIRRuleID), id, it.WAFIRClass, it.WAFIRStatus,
+				it.WAFIRValidated, it.WAFIRTrafficHash, it.WAFIRModel, doc)
+			if err != nil {
+				return res, fmt.Errorf("insert imported wafir rule: %w", err)
+			}
+			if n, _ := rres.RowsAffected(); n > 0 {
+				res.WAFIRRules++
+			}
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return res, err

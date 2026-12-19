@@ -180,6 +180,14 @@ func TestParseStripsBOM(t *testing.T) {
 // and parses them back, so the parser and exporter stay in lockstep.
 func TestRoundTripFindingsMarkdown(t *testing.T) {
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	// A representative signed WAFIR document, marshalled the way wafir produces it:
+	// a single line, no trailing newline. The pattern carries a backtick so the
+	// exporter's fence must grow past three, exercising fenced-block recovery.
+	wafirDoc := `{"wafir_version":"0.1","id":"wafir-abc123def456","detection":` +
+		"{\"class\":\"sqli\",\"match_location\":\"any\",\"operator\":\"detect_sqli\",\"pattern\":\"' OR ```1=1\",\"action\":\"block\"}," +
+		`"source":{"exploit":{"traffic_hash":"sha256:` + strings.Repeat("a", 64) + `"}},` +
+		`"lifecycle":{"kind":"virtual_patch","status":"validated"},` +
+		`"provenance":{"generator":"artex","signature":{"algorithm":"ed25519","public_key_id":"k","value":"sig"}}}`
 	src := []*db.DBFinding{
 		{
 			ID:                  355,
@@ -197,6 +205,7 @@ func TestRoundTripFindingsMarkdown(t *testing.T) {
 			ConfidenceRationale: "DB returned rows.",
 			Counterevidence:     "WAF blocked one shape.",
 			Report:              "## Overview\n\nDetails.\n",
+			WAFIRRuleDoc:        []byte(wafirDoc),
 			CreatedAt:           now,
 		},
 		{
@@ -232,5 +241,11 @@ func TestRoundTripFindingsMarkdown(t *testing.T) {
 	}
 	if a.ConfidenceRationale != "DB returned rows." || a.Counterevidence != "WAF blocked one shape." {
 		t.Errorf("round-trip narrative: rationale=%q counter=%q", a.ConfidenceRationale, a.Counterevidence)
+	}
+	if a.WAFIRRule != wafirDoc {
+		t.Errorf("round-trip WAFIR rule mismatch:\n got  %q\n want %q", a.WAFIRRule, wafirDoc)
+	}
+	if b := imp.Findings[1]; b.WAFIRRule != "" {
+		t.Errorf("finding without a rule round-tripped a WAFIR rule: %q", b.WAFIRRule)
 	}
 }

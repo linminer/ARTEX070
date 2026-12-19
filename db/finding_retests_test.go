@@ -306,3 +306,78 @@ func TestCreateFindingRetestSkipsRemediatedFindings(t *testing.T) {
 		})
 	}
 }
+
+// TestRetestRetiresWAFIRRule verifies the Phase 2 retirement hook: a completed
+// retest with verdict "fixed" retires the finding's live WAFIR rule in the same
+// transaction as the status transition, stamping the finding's ref_code as the
+// remediation that retired it. Any other verdict leaves the rule live.
+func TestRetestRetiresWAFIRRule(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		verdict     string
+		wantRetired bool
+	}{
+		{"fixed retires", "fixed", true},
+		{"reproduced keeps", "reproduced", false},
+		{"inconclusive keeps", "inconclusive", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, fid := retestDB(t)
+			if _, err := d.SetFindingStatus(fid, FindingInProgress); err != nil {
+				t.Fatal(err)
+			}
+			rule := WAFIRRule{
+				ID:          "wafir-retiretest01",
+				FindingID:   fid,
+				Class:       "sqli",
+				Status:      WAFIRStatusValidated,
+				Validated:   true,
+				TrafficHash: "sha256:" + strings.Repeat("a", 64),
+				Model:       "test",
+				Document:    json.RawMessage(`{"id":"wafir-retiretest01"}`),
+			}
+			if err := d.UpsertWAFIRRule(rule); err != nil {
+				t.Fatalf("seed rule: %v", err)
+			}
+			if live, err := d.WAFIRRulesForFinding(fid); err != nil || len(live) != 1 {
+				t.Fatalf("precondition: want 1 live rule, got %d (err=%v)", len(live), err)
+			}
+
+			r, c, _, err := d.CreateFindingRetest(t.Context(), fid, "retire check")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := d.StartFindingRetest(t.Context(), r.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.RecordFindingRetestResult(t.Context(), c.ID, tc.verdict, "summary", "proof"); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.FinishFindingRetest(r.ID, "completed", ""); err != nil {
+				t.Fatal(err)
+			}
+
+			live, err := d.WAFIRRulesForFinding(fid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantRetired {
+				if len(live) != 0 {
+					t.Fatalf("rule not retired after a fixed verdict: %d still live", len(live))
+				}
+				var status, ref string
+				if err := d.QueryRow(`SELECT status, retired_by_remediation_of FROM wafir_rules WHERE id=$1`, rule.ID).Scan(&status, &ref); err != nil {
+					t.Fatal(err)
+				}
+				if status != WAFIRStatusRetired {
+					t.Fatalf("retired rule status = %q, want %q", status, WAFIRStatusRetired)
+				}
+				if ref != FindingRefCode(fid) {
+					t.Fatalf("retired_by_remediation_of = %q, want finding ref_code %q", ref, FindingRefCode(fid))
+				}
+			} else if len(live) != 1 {
+				t.Fatalf("verdict %q wrongly affected the rule: %d live, want 1", tc.verdict, len(live))
+			}
+		})
+	}
+}

@@ -145,6 +145,7 @@ import type {
   TrafficStreamDirection,
   TrafficStreamPage,
   UsageStats,
+  WAFIRRule,
   WorkspaceFile,
   WorkspaceListing,
 } from "@/lib/types";
@@ -994,6 +995,14 @@ export const api = {
   // Attack path: the curated causal chain (nodes + edges) of findings linked to this one — "A enabled B", labelled by link kind.
   findingAttackPath: (id: string) =>
     get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/findings/${id}/attack-path`),
+  // WAFIR: the finding's live virtual-patch rule(s). At most one live rule per
+  // finding, so `rules` is normally 0 or 1 long.
+  findingWAFIR: (id: string) =>
+    get<{ finding_id: string; rules: WAFIRRule[] }>(`/exploration/findings/${id}/wafir`),
+  // Synthesize (or re-synthesize) the finding's WAFIR rule now. Returns the stored
+  // rule; a non-representable or unproven finding yields an error from the server.
+  generateFindingWAFIR: (id: string) =>
+    post<WAFIRRule>(`/exploration/findings/${id}/wafir`, {}),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
   setFindingReportState: (id: string, report_state: FindingReportState) =>
     patch<Finding>(`/exploration/findings/${id}`, { report_state }),

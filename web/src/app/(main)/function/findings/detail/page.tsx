@@ -40,6 +40,7 @@ import {
 } from "../_components/findings-table";
 import { FindingAttackPathView } from "./attack-path";
 import { FindingLineageView } from "./lineage";
+import { FindingMitigationView } from "./mitigation";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 const FINDING_STATUSES: FindingStatus[] = [
@@ -90,7 +91,7 @@ function FindingDetailInner() {
   // Conversation id of a running/pending retest for this finding, surfaced by the
   // retest panel so the header can offer a prominent jump back to that session.
   const [retestConvId, setRetestConvId] = React.useState<number | null>(null);
-  const [tab, setTab] = useQueryState("tab", "overview", ["overview", "lineage", "attack_path"]);
+  const [tab, setTab] = useQueryState("tab", "overview", ["overview", "lineage", "attack_path", "mitigation"]);
 
   const load = React.useCallback(() => {
     if (!id) {
@@ -235,6 +236,7 @@ function FindingDetailInner() {
           <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
           <TabsTrigger value="lineage">{t("Exploration graph")}</TabsTrigger>
           <TabsTrigger value="attack_path">{t("Attack path")}</TabsTrigger>
+          <TabsTrigger value="mitigation">{t("Mitigation")}</TabsTrigger>
         </TabsList>
       </header>
 
@@ -528,6 +530,11 @@ function FindingDetailInner() {
         {/* Attack path: the curated causal kill-chain of findings linked to this one (finding_links). */}
         <TabsContent value="attack_path" className="mt-0">
           <FindingAttackPathView findingId={finding.id} />
+        </TabsContent>
+
+        {/* Mitigation: the finding's WAFIR virtual-patch rule (portable, signed WAF detection). */}
+        <TabsContent value="mitigation" className="mt-0">
+          <FindingMitigationView findingId={finding.id} />
         </TabsContent>
       </div>
     </Tabs>
