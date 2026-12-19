@@ -46,6 +46,18 @@ func findingTitle(f *db.DBFinding) string {
 	return nz(f.Name, nz(f.VulnClass, "Uncategorized"))
 }
 
+// wafirRuleMarkdown emits the finding's live WAFIR rule (the portable, signed WAF
+// detection synthesized from its proof) as a fenced JSON block under header, or "" when
+// no rule is attached. The document is embedded verbatim so a consumer can lift the
+// rule out of the report and re-verify it; the importer (report/import.go) is its
+// inverse. fencedBlock picks a fence that cannot be broken by the content.
+func wafirRuleMarkdown(f *db.DBFinding, header string) string {
+	if len(f.WAFIRRuleDoc) == 0 {
+		return ""
+	}
+	return header + "\n\n" + fencedBlock(string(f.WAFIRRuleDoc)) + "\n"
+}
+
 // FindingsMarkdown combines a batch of findings into a summary report (summary + grouped by severity,
 // each entry with class/status/owning task/evidence/detailed report).
 func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
@@ -99,6 +111,7 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		}
 		b.WriteString(qualityNarrative(q))
 		b.WriteString(detailedReportFull(f.Report, "**Detailed report:**"))
+		b.WriteString(wafirRuleMarkdown(f, "**WAFIR rule:**"))
 		b.WriteString(findingTrafficMarkdown(f, false))
 		b.WriteString("---\n\n")
 	}
@@ -131,6 +144,7 @@ func SingleFindingMarkdown(f *db.DBFinding, generatedAt time.Time) string {
 	}
 	b.WriteString(qualityNarrative(q))
 	b.WriteString(detailedReportFull(f.Report, "## Detailed Report"))
+	b.WriteString(wafirRuleMarkdown(f, "## WAFIR Rule"))
 	b.WriteString(findingTrafficMarkdown(f, true))
 	return b.String()
 }

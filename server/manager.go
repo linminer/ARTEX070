@@ -408,6 +408,10 @@ const (
 	// operator writes the toggle. Read per agent run and injected onto the
 	// worker/planner, so a change takes effect on the next run. See agent/corpus_brief.go.
 	settingCorpusBrief = "corpus_brief_enabled"
+	// settingWAFIREnabled gates WAFIR rule generation (the on-demand corpus/per-finding
+	// synthesis pass). Default OFF: generation calls an LLM and produces signed
+	// artifacts, so an operator opts in explicitly. See server/wafir_synth.go.
+	settingWAFIREnabled = "wafir_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -858,6 +862,17 @@ func (m *Manager) CorpusBriefEnabled() bool {
 // agent run — the value is read and injected per run, so no rebuild is needed.
 func (m *Manager) SetCorpusBrief(on bool) error {
 	return m.pg.SetBool(settingCorpusBrief, on)
+}
+
+// WAFIRGenerationEnabled reports whether WAFIR rule generation is on. Defaults to
+// OFF — generation is an explicit operator action (it calls an LLM and signs rules).
+func (m *Manager) WAFIRGenerationEnabled() bool {
+	return m.pg.GetBool(settingWAFIREnabled, false)
+}
+
+// SetWAFIRGeneration persists the WAFIR-generation toggle.
+func (m *Manager) SetWAFIRGeneration(on bool) error {
+	return m.pg.SetBool(settingWAFIREnabled, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;

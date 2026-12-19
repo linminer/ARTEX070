@@ -122,7 +122,7 @@ func LockDownKeyDir(keyDir string) error {
 	if err != nil {
 		return fmt.Errorf("chmod 0700 key dir %s: %w", keyDir, err)
 	}
-	for _, name := range []string{jwtKeyFilename, "secret.key"} {
+	for _, name := range []string{jwtKeyFilename, "secret.key", wafirKeyFilename} {
 		if err := traffic.RestrictFile(dir, name, 0o600); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue
@@ -167,7 +167,7 @@ func LockDownCAKey(dataDir string) error {
 func isolationSpec(p ExecPrivilege, t IsolationTargets) isolationProbeSpec {
 	spec := isolationProbeSpec{UID: p.UID, GID: p.GID, ServerPID: os.Getpid()}
 	if t.KeyDir != "" {
-		spec.Unreadable = append(spec.Unreadable, t.KeyDir, filepath.Join(t.KeyDir, "jwt.key"), filepath.Join(t.KeyDir, "secret.key"))
+		spec.Unreadable = append(spec.Unreadable, t.KeyDir, filepath.Join(t.KeyDir, "jwt.key"), filepath.Join(t.KeyDir, "secret.key"), filepath.Join(t.KeyDir, wafirKeyFilename))
 	}
 	if t.ConfigPath != "" {
 		spec.Unreadable = append(spec.Unreadable, t.ConfigPath)

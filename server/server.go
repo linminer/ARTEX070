@@ -3,6 +3,7 @@ package server
 import (
 	"container/heap"
 	"context"
+	"crypto/ed25519"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
@@ -58,6 +59,11 @@ type Server struct {
 
 	skillDir string // root directory for skill subdirectories
 	jwtKey   []byte // HS256 signing key loaded from / generated into keyDir/jwt.key
+
+	// wafirSignKey signs WAFIR rules (keyDir/wafir_ed25519.key); wafirKeyID is the
+	// opaque public-key id stamped into each signature (wafir_key.go).
+	wafirSignKey ed25519.PrivateKey
+	wafirKeyID   string
 
 	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
 
@@ -497,7 +503,11 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, chatBusy: map[string]bool{},
+	wafirKey, wafirKeyID, err := loadOrCreateWAFIRKey(keyDir)
+	if err != nil {
+		log.Fatalf("[wafir] signing key: %v", err)
+	}
+	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, wafirSignKey: wafirKey, wafirKeyID: wafirKeyID, chatBusy: map[string]bool{},
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
@@ -1249,6 +1259,10 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/attack-path/infer-llm", perm.Authenticated, s.inferLLMChains)
 	s.handle(mux, "POST /api/exploration/attack-path/eval", perm.Authenticated, s.evalLLMChains)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
+	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
+	s.handle(mux, "POST /api/exploration/wafir/generate", perm.Authenticated, s.generateWAFIR)
+	s.handle(mux, "GET /api/exploration/findings/{id}/wafir", perm.Authenticated, s.getFindingWAFIR)
+	s.handle(mux, "POST /api/exploration/findings/{id}/wafir", perm.Authenticated, s.generateFindingWAFIR)
 	s.handle(mux, "POST /api/exploration/findings/{id}/deepen", perm.Authenticated, s.deepenFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/retests", perm.Authenticated, s.listFindingRetests)
 	s.handle(mux, "GET /api/exploration/findings/retests/active", perm.Authenticated, s.listActiveFindingRetests)
@@ -3082,6 +3096,11 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	// and traffic bindings from the database, so masking must happen on the
 	// enriched rows, right before any export is built from them.
 	fs = s.maybeRedactFindings(fs)
+	// Embed each finding's live WAFIR rule in the markdown export, but never in
+	// redacted mode: the rule carries the (unredactable) proof request verbatim.
+	if (format == "md-single" || format == "md-zip") && !s.redactionEnabled() {
+		s.attachWAFIRRulesForExport(fs)
+	}
 	now := time.Now()
 	stamp := now.Format("20060102-150405")
 	// Name a single-finding export after its ARTEX reference, so the downloaded
@@ -4782,6 +4801,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"triage_profile_id":        s.triageProfileID(),
 		"triage_min_confidence":    s.triageMinConfidence(),
 		"corpus_brief_enabled":     s.m.CorpusBriefEnabled(),
+		"wafir_enabled":            s.m.WAFIRGenerationEnabled(),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
 		"web_search_backend":       backend,
@@ -4921,6 +4941,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		NoaCompaction *bool `json:"noa_compaction"`
 		// Corpus-aware worker context switch (default = ARTEX_CORPUS_BRIEF env gate); read per run and injected onto the worker/planner, applies to runs started afterwards, no rebuild.
 		CorpusBriefEnabled *bool `json:"corpus_brief_enabled"`
+		// WAFIR rule generation switch (default off). Read per generation request.
+		WAFIREnabled *bool `json:"wafir_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
@@ -5106,6 +5128,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.CorpusBriefEnabled != nil {
 		// Read and injected per agent run; toggling applies to runs started afterwards, no rebuild needed.
 		if err := s.m.SetCorpusBrief(*req.CorpusBriefEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.WAFIREnabled != nil {
+		// Read per generation request; toggling applies to the next generate call.
+		if err := s.m.SetWAFIRGeneration(*req.WAFIREnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

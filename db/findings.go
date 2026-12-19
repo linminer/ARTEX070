@@ -19,6 +19,7 @@ type DBFinding struct {
 	EvidenceVersion       int64
 	ReportEvidenceVersion int64
 	TrafficBindings       []FindingTrafficBinding // populated only for export
+	WAFIRRuleDoc          []byte                  // the finding's live WAFIR rule JSON; populated only for (non-redacted) markdown export
 
 	ID                 int64
 	RefCode            string // stable human-readable id "ARTEX-F-000123", derived from ID (DB generated column)
