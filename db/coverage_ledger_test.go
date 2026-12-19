@@ -35,6 +35,12 @@ func TestBuildCoverageLedgerGaps(t *testing.T) {
 			[]string{"unrecorded_risk_class idor", "needs_follow_up /b xss", "missing_evidence /c rce"}, []string{"idor"}},
 		{"no goals and no entries: no obligation, no gap", nil, nil, nil, nil},
 		{"reported closes the class", []CoverageEntry{e("/r", "sqli", OutcomeReported, "", "")}, []string{"sqli"}, nil, nil},
+		{"no_issue_found backed only by a 403 is a blocked gap", []CoverageEntry{e("/admin", "idor", OutcomeNoIssueFound, "GET /admin returned 403 Forbidden for anon", "")}, nil,
+			[]string{"blocked_not_clean /admin idor"}, nil},
+		{"ruled_out backed only by a WAF block is a blocked gap", []CoverageEntry{e("/x", "sqli", OutcomeRuledOut, "", "blocked by WAF before any payload")}, nil,
+			[]string{"blocked_not_clean /x sqli"}, nil},
+		{"no_issue_found with a real test is not a blocked gap", []CoverageEntry{e("/q", "sqli", OutcomeNoIssueFound, "traffic 7: 200 OK, no injection", "")}, nil,
+			nil, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -53,6 +59,46 @@ func TestBuildCoverageLedgerGaps(t *testing.T) {
 				t.Fatalf("gaps=%v unexamined=%v, want %v %v", got, l.Unexamined, c.want, c.unexamined)
 			}
 		})
+	}
+}
+
+func TestEvidenceIndicatesBlock(t *testing.T) {
+	blocked := []string{
+		"GET /admin returned 403 Forbidden",
+		"status 401 Unauthorized",
+		"got a 429 after two requests",
+		"407 proxy auth required",
+		"WAF blocked the request",
+		"cloudflare challenge page",
+		"akamai reference error",
+		"captcha wall before the form",
+		"rate-limited then rate limit again",
+		"access denied by policy",
+		"mod_security triggered",
+		"modsecurity rule 942100",
+		"blocked by the firewall",
+		"requests blocked at the edge",
+		"ip blocked after the scan",
+	}
+	for _, s := range blocked {
+		if !evidenceIndicatesBlock(s) {
+			t.Errorf("evidenceIndicatesBlock(%q) = false, want true", s)
+		}
+	}
+	// Must NOT fire on incidental digits or genuine clean/dead-end evidence.
+	clean := []string{
+		"",
+		"traffic 884: 200 OK, sqlmap reports no injection",
+		"404 not found, dead endpoint",
+		"status 500 internal error from the app",
+		"tested every parameter, nothing injectable",
+		"fact 4030 corroborates the earlier read", // 4030 must not match 403
+		"id 1401 in the result set",                // 1401 must not match 401
+	}
+	for _, s := range clean {
+		if evidenceIndicatesBlock(s) {
+			t.Errorf("evidenceIndicatesBlock(%q) = true, want false", s)
+		}
 	}
 }
 

@@ -17,7 +17,7 @@ import (
 func (t *ToolSet) recordCoverage() actool.CoreTool {
 	return writeTool(
 		"record_coverage",
-		"Record what you examined on a surface for one risk class (use the goal's vulnclass as risk_area when it applies), including negative results, so an absent finding is never read as a clean target.",
+		"Record what you examined on a surface for one risk class (use the goal's vulnclass as risk_area when it applies), including negative results, so an absent finding is never read as a clean target. A blocked or denied response (401/403/429, WAF, CAPTCHA) is not a clean result: use needs_follow_up, or retest with a different actor, method, or evasion — the surface stays on the frontier.",
 		recordCoverageSchema(),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if t.coverageDisabled {
@@ -89,7 +89,7 @@ func recordCoverageSchema() map[string]any {
 		"risk_area":          bounded("risk class, e.g. sqli, xss, idor", db.MaxCoverageRiskArea),
 		"actor":              str("optional identity, role, or auth state tested (e.g. anon, user_a, admin)"),
 		"outcome":            map[string]any{"type": "string", "enum": []string{db.OutcomeReported, db.OutcomeNoIssueFound, db.OutcomeRuledOut, db.OutcomeNotApplicable, db.OutcomeNeedsFollowUp}, "description": "result for this surface and risk class"},
-		"evidence":           bounded("required for no_issue_found: a fact id, intent id or traffic id that shows the test", db.MaxCoverageEvidence),
+		"evidence":           bounded("required for no_issue_found: a fact id, intent id or traffic id that shows the test actually ran; a blocked/denied response (401/403/429, WAF, CAPTCHA) does not count as clean and keeps the surface open", db.MaxCoverageEvidence),
 		"reason":             bounded("required for ruled_out and not_applicable: why", db.MaxCoverageReason),
 		"discovery_artifact": artifact,
 	}, "surface", "risk_area", "outcome")
