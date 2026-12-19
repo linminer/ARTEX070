@@ -4,14 +4,15 @@
 
 # ARTEX
 
-**Autonomous penetration testing that keeps its receipts.**
+**Offensive security that produces defense — proven exploits become verified fixes and portable, signed WAF rules.**
 
-**ARTEX070** — a security-reviewed, containment-hardened distribution of
-[ARTEX](https://github.com/BaaRai/ARTEX).
+**ARTEX070** — a verification-first, containment-hardened distribution of
+[ARTEX](https://github.com/BaaRai/ARTEX), built for blue teams testing their own estate.
 
 
-Self-hosted multi-agent offensive security. A planner explores, workers run real tools,
-and every finding stays bound to the assets and HTTP traffic that prove it.
+Self-hosted multi-agent pentesting that doesn't stop at *"it's exploitable."* It proves whether a
+finding is **actually fixed**, and when it isn't, synthesizes a portable WAF rule from the exact
+exploit that confirmed it — a virtual patch any WAF can run while the real fix ships.
 
 [![Release](https://badgen.net/github/release/linminer/ARTEX070?label=release&color=6b34db)](https://github.com/linminer/ARTEX070/releases)
 [![License](https://img.shields.io/github/license/linminer/ARTEX070?color=6b34db)](LICENSE)
@@ -20,28 +21,84 @@ and every finding stays bound to the assets and HTTP traffic that prove it.
 [![Security review](https://img.shields.io/badge/security-reviewed-6b34db)](docs/security-audit-backdoor-exfil-2026-12-16.md)
 [![Provenance](https://img.shields.io/badge/provenance-verifiable-6b34db)](docs/PROVENANCE.md)
 
-[Quick start](#quick-start) · [Install guide](INSTALL.md) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Installation](#installation) · [Configuration](#configuration) · [Security](SECURITY.md) · [Provenance](docs/PROVENANCE.md)
+[Quick start](#quick-start) · [What's different](#what-makes-artex070-different) · [WAFIR](docs/waf-rule-format/SPEC.md) · [How it works](#how-it-works) · [Install](INSTALL.md) · [Configuration](#configuration) · [Security](SECURITY.md) · [Provenance](docs/PROVENANCE.md)
 
 </div>
 
 ---
 
-ARTEX is a self-hosted, LLM-driven penetration testing platform. It is not a chat wrapper around
-a scanner: a planner splits a goal into intents, workers execute them with real tools, and the
-results are written back into **two linked graphs**: one for what you know about the target, one
-for how the test is progressing. Every finding can carry the captured request and response that
-justify it, and every autonomous action passes through scope rules, approval gates and budgets.
+## What makes ARTEX070 different
 
-- **It explores, it doesn't chat.** Goal decomposition, intent dispatch, worker execution and
-  write-back form a closed loop that keeps advancing until the goal is proven.
-- **Two graphs, one audit trail.** The shared asset graph says *what exists*; the per-task
-  exploration graph says *what was tried, what it produced, and why*. Anchors link the two.
-- **Findings with evidence.** A recording MITM proxy and a browser extension capture real traffic;
-  findings, evidence quotes and retests are tied to the exact request/response.
-- **Autonomy with brakes.** Human-in-the-loop approvals, argv-prefix rules, scope/deny gates,
-  token and turn budgets, a target noise governor, and prompt-injection framing on tool output.
-- **Self-hosted and model-agnostic.** One Go binary with the Next.js UI embedded, PostgreSQL,
-  your own Anthropic/OpenAI-compatible endpoint, or a local Ollama.
+**The best defense is a strong offense.** ARTEX070 takes that literally. Most autonomous pentest
+tools stop at one question — *can this be exploited?* — but ARTEX070 is built around the two a
+defender has to answer next: *is it really fixed?* and *how do I hold the line until it is?* The
+offensive run doesn't just find the hole; it produces the defenses you deploy against it.
+
+### Proven exploit → portable WAF rule (WAFIR)
+
+**There is nothing else like this.** When ARTEX070 confirms a finding, it can synthesize a **WAFIR**
+document — a portable, signed, vendor-neutral WAF rule derived from the *exact exploit* that proved
+the vulnerability. Not a scanner signature or a guessed regex: the match is built from your confirmed
+exploit, validated in an in-process engine (OWASP Coraza) against the real request, and shipped with
+the proof embedded so any consumer can **re-prove it before trusting it**.
+
+Any agent — ARTEX or otherwise — can read a WAFIR rule and compile it to Cloudflare, AWS WAF, Azure
+Front Door, F5, ModSecurity, or whatever runs at your edge; ARTEX deliberately stays out of the last
+mile and keeps the format vendor-neutral. It is a *virtual patch*: a compensating control that holds
+the line while the real fix ships, and it never pretends the finding is closed. See the
+**[WAFIR spec and reference library](docs/waf-rule-format/SPEC.md)**.
+
+### Verification-grade retests
+
+The dedicated `retester` agent doesn't just re-ask the model. It **replays the original
+proof-of-concept as its decisive first step**, then reasons about whether the exploit mechanism is
+*durably* gone — using a liveness baseline so it can't call an unreachable host "fixed." Verdicts
+(*Still reproducible / Fixed / Cannot confirm*) stay anchored to the original finding and its bound
+traffic: no new findings are minted, the original evidence is preserved, and the prompt is
+operator-tunable. That is the difference between "we think the ticket is closed" and "the exploit
+path is demonstrably dead."
+
+### Coverage that's a completeness gate, not a vibe
+
+Testing progress is counted, not guessed. In coverage mode a task is done only when **zero frontier
+cells remain uncovered** — and a blocked or denied response (401/403/429, a WAF, Cloudflare, …)
+never closes a cell as *clean*. It downgrades the cell to untested and raises a gap, so a WAF in
+front of a bug is never mistaken for the absence of the bug.
+
+### Findings that travel and route
+
+Every finding is classified by exposure category and **affected party** — self / external /
+unknown — so you can tell at a glance what's yours versus a third party's. Export a findings summary
+and re-import it into a fresh task to seed the next engagement: results move between tasks and
+between instances, not just between tickets. A finding reaches `verified` only when bound proof
+traffic and verbatim evidence quotes support it, so the report you hand an owner doesn't need
+re-proving.
+
+### Built to run as a standing capability
+
+Not a one-off script: company/asset attribution with per-company scoped dashboards, a redacted
+display mode for sensitive readouts, operator controls for the LLM-call recorder (a retention window
+and one-click disk **reclaim** so a long-lived internal deployment doesn't grow without bound), and
+optional **corpus-aware context** that grounds workers in your own environment knowledge (off by
+default).
+
+### A tool you can audit while it attacks your network
+
+A tool that takes autonomous offensive actions inside *your* estate has to be auditable itself.
+ARTEX070 ships security-reviewed and containment-hardened: **Docker-only, fail-closed isolation** (it
+refuses to start unless the unprivileged executor and sandbox are active), a **default-deny egress
+proxy**, a published backdoor / data-exfiltration audit, and **zero new dependencies vs upstream**
+with verifiable build provenance. If you point it at your own estate, read
+[Running it against your own estate](#running-it-against-your-own-estate) for the responsibilities
+that come with it.
+
+> **The engine underneath comes from upstream [ARTEX](https://github.com/BaaRai/ARTEX).** A planner
+> decomposes a goal into intents, workers execute them with real tools, and every finding is written
+> back into two linked graphs — what you know about the target, and how the test is progressing —
+> bound to the request/response that proves it, with every autonomous action passing through scope
+> rules, approval gates and budgets. ARTEX070 keeps that evidence engine and builds the
+> verification → synthesis → containment layer on top. See [How it works](#how-it-works) for the loop
+> and [CHANGELOG.md](CHANGELOG.md) for everything this fork changes.
 
 ---
 
@@ -62,44 +119,6 @@ justify it, and every autonomous action passes through scope rules, approval gat
 
 > **Installing ARTEX for the first time?** [INSTALL.md](INSTALL.md) has the three-command Docker
 > setup, the first login with the setup token, and fixes for the most common installation errors.
-
-## Built for defenders
-
-ARTEX070 is tuned for blue teams and internal security engineers running agentic pentests against
-their **own** estate — where the questions aren't only "can it be exploited?" but "is it *actually*
-fixed, who owns it, and can I trust this tool inside my environment?" The core planner/worker loop
-and evidence model come from upstream ARTEX; what this fork adds leans toward verification,
-attribution and safe long-term operation.
-
-- **Verification-grade retests — the headline feature.** The dedicated `retester` agent does more
-  than re-ask the model. It **replays the original proof-of-concept as its decisive first step**,
-  then reasons about whether the exploit mechanism is *durably* gone — using a liveness baseline to
-  prove the target is still reachable before it will call anything `Fixed`. Verdicts (`Still
-  reproducible / Fixed / Cannot confirm`) stay anchored to the original finding and its bound
-  traffic: no new findings are minted and the original evidence is preserved. The retester's prompt
-  is operator-tunable, so you can encode your own environment's rules (for example, what counts as
-  an acceptable internal pivot). That is the difference between "we think the ticket is closed" and
-  "the exploit path is demonstrably dead."
-- **Evidence you can route to the right owner.** Findings are classified by exposure category and by
-  **affected party** — self / external / unknown — so you can tell at a glance what is yours versus a
-  third party's. A finding reaches `verified` only when bound proof traffic and verbatim evidence
-  quotes support it, so the report you hand an owner does not need re-proving.
-- **Portable findings.** Export a findings summary and re-import it into a fresh task, so a prior
-  engagement's results can seed the next one.
-- **Run it as a standing capability, not a one-off.** Company/asset attribution with per-company
-  scoped dashboards; a redacted display mode for sensitive readouts; and operator controls for the
-  LLM-call recorder — a retention window and one-click disk **reclaim** — so a long-lived internal
-  deployment does not grow without bound.
-- **Optional corpus-aware context.** Give workers a brief drawn from your own environment knowledge
-  (off by default) to ground their reasoning in your estate.
-- **Trust the tool itself.** ARTEX070 ships security-reviewed and containment-hardened: a published
-  backdoor / data-exfiltration audit, verifiable build provenance (zero new dependencies vs
-  upstream), and a default-required container sandbox behind a default-deny egress proxy — because a
-  tool that takes autonomous offensive actions in *your* network has to be auditable itself.
-
-See [CHANGELOG.md](CHANGELOG.md) for the full list of what this fork changes, and
-[Running it against your own estate](#running-it-against-your-own-estate) for the responsibilities
-that come with it.
 
 ## Quick start
 
@@ -360,7 +379,7 @@ worker remains confined to the intent it claimed.
   a finding `Fixed`. It records `Still reproducible / Fixed / Cannot confirm` anchored to the
   original finding (no new findings are minted) and can move the finding to `Fixed` automatically;
   original evidence and reports are preserved. The retester's prompt is operator-tunable. See
-  [Built for defenders](#built-for-defenders).
+  [What makes ARTEX070 different](#what-makes-artex070-different).
 - **Reports and exports**: findings, evidence and task archives, with traffic snapshots kept
   encrypted at rest.
 
