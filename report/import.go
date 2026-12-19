@@ -35,6 +35,7 @@ type ParsedFinding struct {
 	ConfidenceRationale string
 	Counterevidence     string
 	Report              string
+	WAFIRRule           string    // the embedded signed WAFIR rule JSON, verbatim; "" when none
 	FoundAt             time.Time // zero when absent or unparseable
 }
 
@@ -187,6 +188,11 @@ func parseFindingBlock(blk []string) (ParsedFinding, error) {
 			f.Counterevidence, i = readUntilMarker(body, i)
 		case "**Detailed report:**":
 			f.Report, i = readUntilMarker(body, i)
+		case "**WAFIR rule:**", "## WAFIR Rule":
+			// The signed rule document, embedded verbatim as a fenced JSON block by
+			// wafirRuleMarkdown. Recovered as-is; the server verifies its signature and
+			// persists it (report stays free of the wafir package and ed25519).
+			f.WAFIRRule, i = readFence(body, i)
 		case "## Related Traffic Evidence":
 			// Bound traffic is not reconstructable from the export; discard it.
 			_, i = readUntilMarker(body, i)
@@ -280,7 +286,7 @@ func parseExportTime(s string) time.Time {
 func isSectionMarker(ln string) bool {
 	switch strings.TrimSpace(ln) {
 	case "**Evidence:**", "**Confidence rationale**:", "**Counterevidence**:",
-		"**Detailed report:**", "## Related Traffic Evidence":
+		"**Detailed report:**", "**WAFIR rule:**", "## WAFIR Rule", "## Related Traffic Evidence":
 		return true
 	}
 	return false

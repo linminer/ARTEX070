@@ -619,8 +619,27 @@ export interface ImportFindingsResult {
   files: number; // uploaded files that were valid findings-summary exports and parsed
   imported: number; // findings created
   skipped: number; // findings skipped as already-imported duplicates
+  wafir?: number; // WAFIR virtual-patch rules carried in and verified alongside the findings
   rejected?: string[]; // filenames that were not findings-summary exports (informational)
   warnings?: string[]; // non-fatal per-finding parse warnings (informational)
+}
+
+// WAFIRRule is a portable, signed WAF detection (the WAFIR 0.1 virtual-patch
+// document) synthesized from a finding's proven exploit. `document` is the full
+// signed JSON; `seclang` is a best-effort ModSecurity rendering for copy/paste.
+// Mirrors server wafirRuleDTO.
+export interface WAFIRRule {
+  id: string;
+  finding_id: string;
+  class: string;
+  status: "candidate" | "validated" | "retired" | string;
+  validated: boolean; // re-proved against its own embedded proof (blocks it)
+  traffic_hash: string;
+  model?: string; // the synthesizer model that drafted the detection
+  created_at: string;
+  updated_at: string;
+  document: unknown; // the signed WAFIR JSON document, verbatim
+  seclang?: string; // best-effort SecLang (ModSecurity) rendering
 }
 
 // FindingsPage is the server-side paginated response of the findings list.
@@ -1456,6 +1475,10 @@ export interface Settings {
   triage_profile_id?: number;
   // Suppression threshold (0..1) for a duplicate verdict; empty = 0.5.
   triage_min_confidence?: number;
+  // WAFIR rule generation (off by default): when on, operators can synthesize a
+  // portable, signed WAF virtual-patch rule from a verified finding's proof, from the
+  // finding's Mitigation tab or the corpus batch endpoint. Gates the generate endpoints.
+  wafir_enabled?: boolean;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link
