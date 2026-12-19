@@ -37,7 +37,7 @@ offensive run doesn't just find the hole; it produces the defenses you deploy ag
 ### Proven exploit → portable WAF rule (WAFIR)
 
 **There is nothing else like this.** When ARTEX070 confirms a finding, it can synthesize a **WAFIR**
-document — a portable, signed, vendor-neutral WAF rule derived from the *exact exploit* that proved
+document — **WAF Intermediate Representation**: a portable, signed, vendor-neutral WAF rule derived from the *exact exploit* that proved
 the vulnerability. Not a scanner signature or a guessed regex: the match is built from your confirmed
 exploit, validated in an in-process engine (OWASP Coraza) against the real request, and shipped with
 the proof embedded so any consumer can **re-prove it before trusting it**.
