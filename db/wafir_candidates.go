@@ -37,6 +37,12 @@ func (d *DB) WAFIRCandidates(limit int) ([]WAFIRCandidate, error) {
 	if limit <= 0 {
 		limit = defaultWAFIRCandidates
 	}
+	// Cap the caller's limit at the SQL pool size: the query returns at most
+	// wafirCandidatePoolMax rows, so a larger limit can never yield more — and
+	// an unbounded limit would otherwise size the allocation below arbitrarily.
+	if limit > wafirCandidatePoolMax {
+		limit = wafirCandidatePoolMax
+	}
 	const q = `
 SELECT f.id, COALESCE(f.ref_code, ''), COALESCE(f.severity, ''), COALESCE(f.vulnclass, ''),
        COALESCE(f.name, ''), COALESCE(f.summary, '')

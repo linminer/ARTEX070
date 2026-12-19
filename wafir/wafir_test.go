@@ -200,6 +200,28 @@ func TestToSecLangChainOrder(t *testing.T) {
 	}
 }
 
+func TestToSecLangEscapesMsgID(t *testing.T) {
+	r, _ := NewRule(sampleInput())
+	// A rule id can be attacker-influenced via the self-signed import path. A
+	// single quote must not break out of msg:'…' to inject further actions, and
+	// an embedded newline must not split the rule onto a second physical line.
+	r.ID = "wafir-x',deny,id:666\nSecRule"
+	sl, err := ToSecLang(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sl, "x',") {
+		t.Errorf("single quote in rule id broke out of msg into an action:\n%s", sl)
+	}
+	if !strings.Contains(sl, `x\'`) {
+		t.Errorf("single quote in rule id was not escaped:\n%s", sl)
+	}
+	first := strings.SplitN(strings.TrimSpace(sl), "\n", 2)[0]
+	if !strings.Contains(first, "id:666 SecRule'") {
+		t.Errorf("newline in rule id was not flattened into the msg on one line:\n%s", sl)
+	}
+}
+
 func TestRepresentableClasses(t *testing.T) {
 	for _, c := range []string{"xss", "sqli", "command_injection", "path_traversal", "lfi", "ssti"} {
 		if !Representable(c) {
