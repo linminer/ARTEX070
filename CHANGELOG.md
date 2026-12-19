@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Changed
+
+- **README now leads with what makes ARTEX070 different, with WAFIR as the first principle.** The previous README opened with a generic, upstream-style description of the planner/worker loop and buried the fork's distinctive work; WAFIR — the standout capability — was not mentioned at all. The README now opens on the thesis *the best defense is a strong offense* and a **What makes ARTEX070 different** first-principles section that leads with **WAFIR** (WAF Intermediate Representation — a confirmed exploit synthesized into a portable, signed, vendor-neutral WAF rule that any agent can re-prove and compile; a virtual patch, never a false "fixed"), followed by verification-grade retests, coverage as a completeness gate, portable/attributed findings, standing-capability operations (company-scoped dashboards, redacted mode, LLM-record retention/reclaim, optional corpus-aware context), and auditable Docker-only containment. The inherited planner/worker evidence engine is reframed honestly as the upstream [ARTEX](https://github.com/BaaRai/ARTEX) foundation that ARTEX070 builds its verification → synthesis → containment layer on top of. The hero tagline, nav links (adding *What's different* and *WAFIR*), and the old mid-page *Built for defenders* section were updated to match (its content folded up into the new section). Documentation only — no code, API, database or behaviour change.
+
 ## [0.13.13] - 2026-12-19 — Cross-instance findings import; coverage blocked-not-clean fix; llm_records retention & reclaim
 
 ### Added
