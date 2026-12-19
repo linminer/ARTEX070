@@ -47,7 +47,7 @@ place at the moment the finding is confirmed.
 4. **Portable by construction.** One neutral rule, compiled to any WAF — because no
    vendor-neutral WAF rule standard exists to adopt (see §6).
 
-## 4. The format: WAFIR (working title)
+## 4. The format: WAFIR — WAF Intermediate Representation (working title)
 
 No universal, vendor-neutral WAF rule standard exists. OWASP CRS / ModSecurity SecLang is
 the nearest *de facto* lingua — it runs natively on ModSecurity, Coraza, nginx, Apache, and
@@ -57,7 +57,7 @@ or Azure Front Door. So we define a thin neutral interchange format and compile 
 Sigma (SIEM) and Snort/Suricata (IDS) are the precedent: one portable rule, many backend
 compilers. WAF simply never got one.
 
-**WAFIR** is a small JSON document — schema:
+**WAFIR** (WAF Intermediate Representation) is a small JSON document — schema:
 [`waf-rule-format/wafir-0.1.schema.json`](waf-rule-format/wafir-0.1.schema.json), worked
 example:
 [`waf-rule-format/example-reflected-xss.wafir.json`](waf-rule-format/example-reflected-xss.wafir.json).

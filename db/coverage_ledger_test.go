@@ -93,7 +93,7 @@ func TestEvidenceIndicatesBlock(t *testing.T) {
 		"status 500 internal error from the app",
 		"tested every parameter, nothing injectable",
 		"fact 4030 corroborates the earlier read", // 4030 must not match 403
-		"id 1401 in the result set",                // 1401 must not match 401
+		"id 1401 in the result set",               // 1401 must not match 401
 	}
 	for _, s := range clean {
 		if evidenceIndicatesBlock(s) {

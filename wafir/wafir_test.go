@@ -200,6 +200,20 @@ func TestToSecLangChainOrder(t *testing.T) {
 	}
 }
 
+func TestRepresentableClasses(t *testing.T) {
+	for _, c := range []string{"xss", "sqli", "command_injection", "path_traversal", "lfi", "ssti"} {
+		if !Representable(c) {
+			t.Errorf("expected %q to be representable", c)
+		}
+	}
+	// Classes whose exploit is an authorized-looking request are not content-matchable (SPEC §2.5).
+	for _, c := range []string{"idor", "bola", "broken_access_control", "business_logic", "auth_bypass", ""} {
+		if Representable(c) {
+			t.Errorf("expected %q to be non-representable", c)
+		}
+	}
+}
+
 func testKey(t *testing.T) (ed25519.PrivateKey, string) {
 	t.Helper()
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
