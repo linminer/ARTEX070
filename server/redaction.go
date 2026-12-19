@@ -61,6 +61,8 @@ func (s *Server) redactFinding(f *db.DBFinding) *db.DBFinding {
 	// safe by a text scrub, so it is removed entirely in redacted mode. The count
 	// stays truthful.
 	c.TrafficBindings = nil
+	// The WAFIR rule embeds the raw proof request, which the text scrub cannot reach.
+	c.WAFIRRuleDoc = nil
 	return &c
 }
 
