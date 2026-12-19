@@ -59,6 +59,10 @@ func TestFrontierStateForOutcome(t *testing.T) {
 		{"ruled_out missing reason stays untested", CoverageEntry{Outcome: OutcomeRuledOut}, FrontierStateUntested},
 		{"not_applicable with reason", CoverageEntry{Outcome: OutcomeNotApplicable, Reason: "no SQL"}, FrontierStateOutOfScope},
 		{"needs_follow_up stays untested", CoverageEntry{Outcome: OutcomeNeedsFollowUp}, FrontierStateUntested},
+		{"no_issue_found blocked by 403 is not clean", CoverageEntry{Outcome: OutcomeNoIssueFound, Evidence: "traffic 51: GET /admin returned 403 Forbidden"}, FrontierStateUntested},
+		{"no_issue_found blocked by WAF is not clean", CoverageEntry{Outcome: OutcomeNoIssueFound, Evidence: "cloudflare challenge on every payload"}, FrontierStateUntested},
+		{"benign 200 evidence still closes clean", CoverageEntry{Outcome: OutcomeNoIssueFound, Evidence: "traffic 884: 200 OK, sqlmap reports no injection"}, FrontierStateVerifiedClean},
+		{"ruled_out blocked by 429 is not out_of_scope", CoverageEntry{Outcome: OutcomeRuledOut, Reason: "rate-limited (429) before any test ran"}, FrontierStateUntested},
 	}
 	for _, tc := range cases {
 		if got := FrontierStateForOutcome(tc.entry); got != tc.want {

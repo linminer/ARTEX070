@@ -162,18 +162,21 @@ type CoverageFrontierReport struct {
 }
 
 // FrontierStateForOutcome maps a record_coverage outcome (with evidence/reason)
-// to its corresponding coverage_frontier state.
+// to its corresponding coverage_frontier state. A "clean"/"closed" outcome whose
+// evidence or reason shows only a blocked or denied response (coverageOutcomeBlocked)
+// is downgraded to untested: a blocked test never closes a cell, so the surface
+// stays on the open frontier to be examined with another actor, method, or evasion.
 func FrontierStateForOutcome(e CoverageEntry) string {
 	switch strings.ToLower(strings.TrimSpace(e.Outcome)) {
 	case OutcomeReported:
 		return FrontierStateVulnerable
 	case OutcomeNoIssueFound:
-		if strings.TrimSpace(e.Evidence) != "" {
+		if strings.TrimSpace(e.Evidence) != "" && !coverageOutcomeBlocked(e) {
 			return FrontierStateVerifiedClean
 		}
 		return FrontierStateUntested
 	case OutcomeRuledOut, OutcomeNotApplicable:
-		if strings.TrimSpace(e.Reason) != "" {
+		if strings.TrimSpace(e.Reason) != "" && !coverageOutcomeBlocked(e) {
 			return FrontierStateOutOfScope
 		}
 		return FrontierStateUntested

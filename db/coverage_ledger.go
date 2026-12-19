@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -31,6 +32,11 @@ const (
 	GapUnrecordedRiskClass = "unrecorded_risk_class"
 	GapMissingEvidence     = "missing_evidence"
 	GapMissingReason       = "missing_reason"
+	// GapBlockedNotClean marks a no_issue_found / ruled_out / not_applicable whose
+	// evidence or reason shows the test was blocked or denied (401/403/429, WAF,
+	// CAPTCHA, ...) rather than actually examined. A blocked test is never a clean
+	// verification: the cell stays on the open frontier and is surfaced as a gap.
+	GapBlockedNotClean = "blocked_not_clean"
 )
 
 // EndReasonBudget is the tasks.end_reason of a run settled by the run-budget
@@ -282,11 +288,41 @@ func (s *AssetStore) scanStrings(out *[]string, q string, args ...any) error {
 	return rows.Err()
 }
 
+// blockSignalRe matches explicit access-block / denial markers in an agent-reported
+// evidence or reason string: the HTTP block status codes as standalone tokens, and
+// the common block phrases. Kept deliberately narrow (no bare "blocked" or "500") so
+// an incidental mention is unlikely; even a false match is safe because it only
+// reopens a cell for one more test, never closes one.
+var blockSignalRe = regexp.MustCompile(`(?i)\b(401|403|407|429)\b|forbidden|unauthori[sz]ed|access denied|\bwaf\b|mod_?security|cloudflare|akamai|captcha|rate[ -]?limit|blocked by|request(?:s)? blocked|ip blocked`)
+
+// evidenceIndicatesBlock reports whether an agent-reported evidence/reason string
+// shows the test was blocked or denied rather than actually carried out.
+func evidenceIndicatesBlock(s string) bool {
+	return blockSignalRe.MatchString(s)
+}
+
+// coverageOutcomeBlocked reports whether a "clean"/"closed" coverage outcome is in
+// fact backed only by a blocked or denied response — in which case the surface was
+// not really examined. It selects the field that the outcome relies on (evidence for
+// no_issue_found; reason for ruled_out / not_applicable) so a block there is never
+// read as a clean verification.
+func coverageOutcomeBlocked(e CoverageEntry) bool {
+	switch strings.ToLower(strings.TrimSpace(e.Outcome)) {
+	case OutcomeNoIssueFound:
+		return evidenceIndicatesBlock(e.Evidence)
+	case OutcomeRuledOut, OutcomeNotApplicable:
+		return evidenceIndicatesBlock(e.Reason)
+	}
+	return false
+}
+
 // BuildCoverageLedger derives the gaps from the entries and the mandatory classes.
 // Gap sources: (a) needs_follow_up entries; (b) a mandatory class with no entry at
 // all (unrecorded_risk_class, also listed as unexamined); (c) an entry missing its
-// required evidence (no_issue_found) or reason (ruled_out, not_applicable). Nothing
-// here reads findings: an absent finding never closes a class.
+// required evidence (no_issue_found) or reason (ruled_out, not_applicable); (d) a
+// no_issue_found / ruled_out / not_applicable backed only by a blocked or denied
+// response (blocked_not_clean). Nothing here reads findings: an absent finding never
+// closes a class.
 func BuildCoverageLedger(entries []CoverageEntry, mandatory []string, c CoverageCompleteness) *CoverageLedger {
 	l := &CoverageLedger{Entries: entries, Gaps: []CoverageGap{}, Unexamined: []string{}, FindingsByClass: map[string]int{}, Completeness: &c}
 	if l.Entries == nil {
@@ -302,6 +338,8 @@ func BuildCoverageLedger(entries []CoverageEntry, mandatory []string, c Coverage
 			l.Gaps = append(l.Gaps, CoverageGap{GapMissingEvidence, e.Surface, e.RiskArea})
 		case (e.Outcome == OutcomeRuledOut || e.Outcome == OutcomeNotApplicable) && strings.TrimSpace(e.Reason) == "":
 			l.Gaps = append(l.Gaps, CoverageGap{GapMissingReason, e.Surface, e.RiskArea})
+		case coverageOutcomeBlocked(e):
+			l.Gaps = append(l.Gaps, CoverageGap{GapBlockedNotClean, e.Surface, e.RiskArea})
 		}
 	}
 	classes := map[string]bool{}
