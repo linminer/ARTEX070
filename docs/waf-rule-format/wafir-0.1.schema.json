@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linminer.github.io/ARTEX070/waf-rule-format/wafir-0.1.schema.json",
+  "title": "WAFIR 0.1 — WAF Intermediate Representation",
+  "description": "A portable, agent-native interchange format for a single WAF detection rule synthesized from a proven exploit. It is deliberately narrow: a scoped, class-aware match plus the evidence, provenance, and lifecycle a consuming agent needs to trust and deploy it without a human. The detection object is the only part a target WAF needs; everything else exists so trust can travel with the artifact. WORKING DRAFT — the name WAFIR and this schema are provisional.",
+  "type": "object",
+  "required": ["format_version", "id", "detection", "source", "lifecycle", "provenance"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional pointer to this schema, for editor/agent tooling."
+    },
+    "format_version": {
+      "type": "string",
+      "const": "0.1",
+      "description": "Schema version. Consumers MUST reject a version they do not understand rather than guess."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^wafir-[0-9a-f]{8,}$",
+      "description": "Stable identifier for this rule, derived from a hash of the canonical detection+source so the same exploit yields the same id across producers."
+    },
+    "detection": {
+      "type": "object",
+      "description": "The portable match. This is the ONLY part a target WAF needs; adapters compile it to each vendor dialect. It targets the vulnerability class at its injection point, never the literal PoC payload.",
+      "required": ["class", "match_location", "operator", "pattern", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string",
+          "description": "Vulnerability class token (the finding's vulnclass), e.g. sqli, xss, idor, ssrf, rce, lfi, path_traversal.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "match_location": {
+          "type": "string",
+          "enum": ["query", "header", "body", "path", "cookie", "method", "any"],
+          "description": "Where in the request the match applies."
+        },
+        "parameter": {
+          "type": "string",
+          "description": "The specific parameter/header/cookie name at the injection point (from observation_scope). Omit for whole-location matches.",
+          "maxLength": 256
+        },
+        "operator": {
+          "type": "string",
+          "enum": ["regex", "contains", "equals", "begins_with", "ends_with", "detect_sqli", "detect_xss"],
+          "description": "Match operator. detect_sqli/detect_xss map to libinjection-backed operators where the target supports them (ModSecurity @detectSQLi/@detectXSS, AWS WAF SqliMatch/XssMatch), else fall back to the regex pattern."
+        },
+        "pattern": {
+          "type": "string",
+          "description": "The class signature — a regex or literal that captures the attack mechanism, not the exact PoC bytes. For detect_* operators this is the portable regex fallback.",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "transformations": {
+          "type": "array",
+          "description": "Preprocessing applied before the match, to resist trivial evasion. Ordered.",
+          "items": {
+            "type": "string",
+            "enum": ["none", "url_decode", "url_decode_uni", "html_entity_decode", "lowercase", "compress_whitespace", "remove_nulls", "base64_decode", "js_decode", "normalize_path"]
+          }
+        },
+        "scope": {
+          "type": "object",
+          "description": "Narrows the rule to the exact surface it was proven on, so it never over-blocks. All fields optional; an empty scope is a site-wide match (discouraged).",
+          "additionalProperties": false,
+          "properties": {
+            "host": { "type": "string", "maxLength": 256 },
+            "path": { "type": "string", "maxLength": 1024 },
+            "path_match": { "type": "string", "enum": ["exact", "prefix", "regex"], "default": "exact" },
+            "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"] }
+          }
+        },
+        "action": {
+          "type": "string",
+          "enum": ["block", "log", "challenge"],
+          "description": "What a deploying WAF does on a match. Default deployments SHOULD start at log (shadow) before block."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Where the rule came from and the exploit that justifies it. The embedded proof lets a consuming agent re-validate the rule itself rather than trusting a claim.",
+      "required": ["exploit"],
+      "additionalProperties": false,
+      "properties": {
+        "finding_ref": {
+          "type": "string",
+          "description": "The producing instance's finding reference (e.g. ARTEX-F-000355). Provenance only — never resolved as a local id by a consumer.",
+          "maxLength": 128
+        },
+        "producer_instance": { "type": "string", "maxLength": 256 },
+        "exploit": {
+          "type": "object",
+          "description": "The proven attack: the request that fired and the observable signal that confirmed it. This is the true-positive oracle.",
+          "required": ["request", "traffic_hash"],
+          "additionalProperties": false,
+          "properties": {
+            "request": {
+              "type": "object",
+              "required": ["method", "url"],
+              "additionalProperties": false,
+              "properties": {
+                "method": { "type": "string" },
+                "url": { "type": "string" },
+                "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+                "body_b64": { "type": "string", "description": "Request body, base64; size-capped by the producer." }
+              }
+            },
+            "response_signal": {
+              "type": "object",
+              "description": "What proved the exploit fired (status, reflected marker, error, timing).",
+              "additionalProperties": false,
+              "properties": {
+                "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+                "evidence": { "type": "string", "maxLength": 2048 }
+              }
+            },
+            "traffic_hash": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Hash of the canonical proof request, so the exploit is tamper-evident and de-duplicable."
+            }
+          }
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "description": "Deterministic evidence that the rule works, produced by running it in an engine the producer controls (in-process Coraza). ABSENT or stale = the rule is a candidate only; a conforming consumer MUST NOT enforce an unvalidated rule — it re-validates from source.exploit first.",
+      "required": ["engine", "true_positive", "false_positive", "validated_at"],
+      "additionalProperties": false,
+      "properties": {
+        "engine": { "type": "string", "description": "Validation engine, e.g. coraza." },
+        "engine_version": { "type": "string" },
+        "ruleset": { "type": "string", "description": "Companion ruleset context, e.g. crs-4.x." },
+        "true_positive": {
+          "type": "object",
+          "required": ["blocked"],
+          "additionalProperties": false,
+          "properties": {
+            "blocked": { "type": "boolean", "description": "Did the rule block source.exploit.request? MUST be true for a validated rule." },
+            "proof_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+          }
+        },
+        "false_positive": {
+          "type": "object",
+          "required": ["benign_samples", "blocked", "rate"],
+          "additionalProperties": false,
+          "properties": {
+            "benign_samples": { "type": "integer", "minimum": 0, "description": "Count of recorded benign requests for this surface replayed through the rule." },
+            "blocked": { "type": "integer", "minimum": 0, "description": "How many benign samples the rule wrongly blocked. 0 for a deploy-ready rule." },
+            "rate": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "bypass_resistance": {
+          "type": "object",
+          "description": "Optional red-team score: of N exploit mutations (encoding/case/alternate payloads), how many the rule still caught.",
+          "additionalProperties": false,
+          "properties": {
+            "mutations_tested": { "type": "integer", "minimum": 0 },
+            "still_blocked": { "type": "integer", "minimum": 0 },
+            "score": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "validated_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "description": "This rule is a compensating control (a virtual patch), never a fix. It never flips its source finding to fixed; the finding's own remediation (proven by retest) retires it.",
+      "required": ["kind", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string", "const": "virtual_patch" },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+        "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "review_by": { "type": "string", "format": "date-time", "description": "Suggested expiry/review — a virtual patch is temporary." },
+        "retired_by_remediation_of": { "type": "string", "description": "The finding ref whose verified remediation makes this rule unnecessary." },
+        "status": { "type": "string", "enum": ["candidate", "validated", "deployed", "retired"] }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Who produced the rule and the signature over its canonical form (RFC 8785 JCS over the whole document minus provenance.signature.value). A conforming consumer that will enforce a rule MUST verify the signature against a trusted key.",
+      "required": ["generator"],
+      "additionalProperties": false,
+      "properties": {
+        "generator": { "type": "string", "description": "Producing tool, e.g. artex." },
+        "generator_version": { "type": "string" },
+        "model": { "type": "string", "description": "Optional: the model that drafted the detection (the pattern is drafted by an LLM, judged by the engine)." },
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["algorithm", "public_key_id", "value"],
+          "properties": {
+            "algorithm": { "type": "string", "enum": ["ed25519", "ecdsa-p256"] },
+            "public_key_id": { "type": "string" },
+            "value": { "type": "string", "description": "Base64 signature over the JCS-canonical document with this value field cleared." }
+          }
+        }
+      }
+    },
+    "targets": {
+      "type": "object",
+      "description": "Optional pre-compiled vendor outputs and per-vendor overrides. The canonical form stays vendor-neutral; these are a convenience/cache. Vendor keys live under an x- namespace to stay forward-compatible.",
+      "patternProperties": {
+        "^x-[a-z0-9_]+$": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
