@@ -1,0 +1,109 @@
+{
+  "name": "path-traversal-query",
+  "note": "Regex traversal rule with a prefix path scope.",
+  "public_key_b64": "NVXALYjiPMrOY8B+Cp1dWk0PSENSHfx70bEwTyK4mds=",
+  "rule": {
+    "$schema": "https://linminer.github.io/ARTEX070/waf-rule-format/wafir-0.1.schema.json",
+    "format_version": "0.1",
+    "id": "wafir-15c839cd495a",
+    "detection": {
+      "class": "path_traversal",
+      "match_location": "query",
+      "parameter": "file",
+      "operator": "regex",
+      "pattern": "(?:\\.\\./|\\.\\.\\\\|%2e%2e[/\\\\])",
+      "transformations": [
+        "url_decode_uni",
+        "normalize_path"
+      ],
+      "scope": {
+        "path": "/download",
+        "path_match": "prefix"
+      },
+      "action": "block"
+    },
+    "source": {
+      "finding_ref": "finding-trav-003",
+      "producer_instance": "artex-instance-b",
+      "exploit": {
+        "request": {
+          "method": "GET",
+          "url": "https://files.example.com/download?file=..%2f..%2f..%2fetc%2fpasswd",
+          "headers": {
+            "Host": "files.example.com"
+          }
+        },
+        "response_signal": {
+          "status": 200,
+          "evidence": "root:x:0:0 returned in body"
+        },
+        "traffic_hash": "sha256:739037d7cae5b061d220029fb388d65f428da2954bff47e876a281d695c97660"
+      }
+    },
+    "validation": {
+      "engine": "coraza",
+      "engine_version": "v3.8.2",
+      "true_positive": {
+        "blocked": true,
+        "proof_hash": "sha256:739037d7cae5b061d220029fb388d65f428da2954bff47e876a281d695c97660"
+      },
+      "false_positive": {
+        "benign_samples": 0,
+        "blocked": 0,
+        "rate": 0
+      },
+      "validated_at": "2026-12-19T00:00:00Z"
+    },
+    "lifecycle": {
+      "kind": "virtual_patch",
+      "severity": "high",
+      "confidence": "confirmed",
+      "created_at": "2026-12-19T00:00:00Z",
+      "status": "validated"
+    },
+    "provenance": {
+      "generator": "artex",
+      "generator_version": "0.1.0",
+      "signature": {
+        "algorithm": "ed25519",
+        "public_key_id": "wafir-test-key-1",
+        "value": "6EEpxcxgzDvKBPRwTFwalLX4xFnuXGOS+vPH6kM+Z/iQHXP13myTwMqcBjjG+GGHXlq+ShigZ6gha9swuPXJBw=="
+      }
+    }
+  },
+  "probes": [
+    {
+      "desc": "proof exploit blocks",
+      "request": {
+        "method": "GET",
+        "url": "https://files.example.com/download?file=..%2f..%2f..%2fetc%2fpasswd",
+        "headers": {
+          "Host": "files.example.com"
+        }
+      },
+      "expect_blocked": true
+    },
+    {
+      "desc": "benign filename passes",
+      "request": {
+        "method": "GET",
+        "url": "https://files.example.com/download?file=report-2026.pdf",
+        "headers": {
+          "Host": "files.example.com"
+        }
+      },
+      "expect_blocked": false
+    },
+    {
+      "desc": "traversal off the scoped prefix passes",
+      "request": {
+        "method": "GET",
+        "url": "https://files.example.com/view?file=..%2f..%2f..%2fetc%2fpasswd",
+        "headers": {
+          "Host": "files.example.com"
+        }
+      },
+      "expect_blocked": false
+    }
+  ]
+}
