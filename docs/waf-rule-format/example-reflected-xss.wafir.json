@@ -1,0 +1,81 @@
+{
+  "$schema": "./wafir-0.1.schema.json",
+  "format_version": "0.1",
+  "id": "wafir-9f2c4ae17b0d",
+  "detection": {
+    "class": "xss",
+    "match_location": "query",
+    "parameter": "q",
+    "operator": "detect_xss",
+    "pattern": "(?i)(<script\\b|\\bon[a-z]+\\s*=|javascript:|<svg\\b[^>]*on)",
+    "transformations": ["url_decode_uni", "html_entity_decode", "lowercase"],
+    "scope": {
+      "host": "app.example.com",
+      "path": "/search",
+      "path_match": "exact",
+      "method": "GET"
+    },
+    "action": "block"
+  },
+  "source": {
+    "finding_ref": "ARTEX-F-000355",
+    "producer_instance": "artex070.internal",
+    "exploit": {
+      "request": {
+        "method": "GET",
+        "url": "https://app.example.com/search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+        "headers": { "User-Agent": "Mozilla/5.0", "Accept": "text/html" }
+      },
+      "response_signal": {
+        "status": 200,
+        "evidence": "reflected unencoded: <script>alert(1)</script> in response body"
+      },
+      "traffic_hash": "sha256:3b1f2d7c9a4e6b08d15f4c2a7e9b0d6c8f1a3e5b7d9c0f2a4b6d8e0c1a3f5b7d"
+    }
+  },
+  "validation": {
+    "engine": "coraza",
+    "engine_version": "v3.3.0",
+    "ruleset": "crs-4.x",
+    "true_positive": {
+      "blocked": true,
+      "proof_hash": "sha256:3b1f2d7c9a4e6b08d15f4c2a7e9b0d6c8f1a3e5b7d9c0f2a4b6d8e0c1a3f5b7d"
+    },
+    "false_positive": {
+      "benign_samples": 128,
+      "blocked": 0,
+      "rate": 0.0
+    },
+    "bypass_resistance": {
+      "mutations_tested": 24,
+      "still_blocked": 22,
+      "score": 0.92
+    },
+    "validated_at": "2026-12-19T16:40:00Z"
+  },
+  "lifecycle": {
+    "kind": "virtual_patch",
+    "severity": "high",
+    "confidence": "high",
+    "created_at": "2026-12-19T16:40:00Z",
+    "review_by": "2027-01-19T00:00:00Z",
+    "retired_by_remediation_of": "ARTEX-F-000355",
+    "status": "validated"
+  },
+  "provenance": {
+    "generator": "artex",
+    "generator_version": "0.13.13",
+    "model": "claude-opus-4-8",
+    "signature": {
+      "algorithm": "ed25519",
+      "public_key_id": "artex070-waf-signing-2026",
+      "value": "c2lnbmF0dXJlLW92ZXItamNzLWNhbm9uaWNhbC1mb3JtLXBsYWNlaG9sZGVy"
+    }
+  },
+  "targets": {
+    "x-cloudflare": {
+      "expression": "(http.host eq \"app.example.com\" and http.request.uri.path eq \"/search\" and http.request.method eq \"GET\" and lower(url_decode(http.request.uri.query)) matches \"(<script\\b|\\bon[a-z]+\\s*=|javascript:)\")",
+      "action": "block"
+    }
+  }
+}
