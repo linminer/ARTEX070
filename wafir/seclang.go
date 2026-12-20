@@ -74,7 +74,7 @@ func ToSecLang(r *Rule) (string, error) {
 			// Chain starter: id, phase, disruptive action, message.
 			actions = append(actions, "id:"+strconv.Itoa(ruleIDBase), "phase:2")
 			actions = append(actions, disruptive...)
-			actions = append(actions, fmt.Sprintf("msg:'WAFIR %s'", r.ID))
+			actions = append(actions, fmt.Sprintf("msg:'WAFIR %s'", escapeSecLangSingle(r.ID)))
 		}
 		for _, t := range l.transforms {
 			actions = append(actions, "t:"+t)
@@ -204,4 +204,20 @@ func seclangTransform(t string) (string, error) {
 
 func escapeSecLang(s string) string {
 	return strings.ReplaceAll(s, `"`, `\"`)
+}
+
+// escapeSecLangSingle escapes a value for a single-quoted SecLang string that
+// itself sits inside the double-quoted actions field (e.g. msg:'…'). It
+// neutralizes every quote-breakout character — backslash, single and double
+// quote — and flattens newlines that would otherwise end the rule line, so an
+// attacker-influenced value (such as an imported rule's id) cannot break out of
+// the quotes and inject further SecLang actions.
+func escapeSecLangSingle(s string) string {
+	return strings.NewReplacer(
+		`\`, `\\`,
+		`'`, `\'`,
+		`"`, `\"`,
+		"\n", " ",
+		"\r", " ",
+	).Replace(s)
 }

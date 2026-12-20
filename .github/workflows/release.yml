@@ -44,7 +44,7 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/artex-${{ matrix.name }}
           tags: |
             type=ref,event=tag
-            type=semver,pattern={{version}}
+            type=match,pattern=v(.*),group=1
             type=raw,value=latest
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -179,7 +179,7 @@ jobs:
             ${{ vars.DOCKERHUB_ENABLED == 'true' && vars.DOCKERHUB_IMAGE || '' }}
           tags: |
             type=ref,event=tag
-            type=semver,pattern={{version}}
+            type=match,pattern=v(.*),group=1
             type=raw,value=latest
       - name: Create the multi-arch manifest from the per-arch digests
         working-directory: ${{ runner.temp }}/digests
