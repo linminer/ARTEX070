@@ -152,3 +152,109 @@ FROM findings f WHERE f.id=$1`, n.FindingID).Scan(
 	n.LatestVerdictAt = verdictAt
 	return nil
 }
+
+// CredentialDependent is a finding that depends on the queried finding's credential: the
+// edge queried-finding --(credential)--> DependentFindingID. It drives the "down"
+// SUGGESTION (Phase C): when a credential source is fixed, its same-class dependents are
+// the findings worth retesting next. It is only ever a suggestion — a dependent always
+// gets its own real retest verdict; a source's fix never auto-flips a dependent.
+type CredentialDependent struct {
+	DependentFindingID int64
+	Name               string
+	VulnClass          string
+	Status             string
+	CredentialClass    string // class of the edge to the dependent; "" when heuristic/unknown
+	Typed              bool
+	Confidence         *float64
+}
+
+// CredentialDependentsOf returns the immediate findings that depend on findingID's
+// credential: the typed outgoing credential edges (class known), plus — only when
+// findingID is itself a working_credentials finding — its deterministic outgoing enabler
+// edges (class unknown), excluding any already typed. Deduplicated by dependent, typed
+// preferred. One level only, which is what a "retest the dependents next" suggestion
+// needs; it never walks further or auto-verdicts anything.
+func (d *DB) CredentialDependentsOf(findingID int64) ([]CredentialDependent, error) {
+	if findingID <= 0 {
+		return nil, nil
+	}
+	out := []CredentialDependent{}
+	seen := map[int64]bool{}
+
+	typedRows, err := d.Query(`
+SELECT l.to_finding_id, c.credential_class, l.confidence,
+       COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), 'Uncategorized'),
+       COALESCE(f.vulnclass,''), COALESCE(f.status,'')
+FROM finding_link_credential c
+JOIN finding_links l ON l.id = c.link_id
+JOIN findings f ON f.id = l.to_finding_id
+WHERE l.from_finding_id = $1 AND l.to_finding_id IS NOT NULL
+ORDER BY l.id DESC`, findingID)
+	if err != nil {
+		return nil, err
+	}
+	for typedRows.Next() {
+		var dep CredentialDependent
+		if err := typedRows.Scan(&dep.DependentFindingID, &dep.CredentialClass, &dep.Confidence,
+			&dep.Name, &dep.VulnClass, &dep.Status); err != nil {
+			typedRows.Close()
+			return nil, err
+		}
+		dep.Typed = true
+		if !seen[dep.DependentFindingID] {
+			seen[dep.DependentFindingID] = true
+			out = append(out, dep)
+		}
+	}
+	typedRows.Close()
+	if err := typedRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Heuristic dependents apply only when this finding is itself a working_credentials
+	// finding (it produces the credential others reuse).
+	var srcName, srcVuln string
+	if err := d.QueryRow(`SELECT COALESCE(name,''), COALESCE(vulnclass,'') FROM findings WHERE id=$1`, findingID).
+		Scan(&srcName, &srcVuln); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return out, nil
+		}
+		return nil, err
+	}
+	isCred := false
+	for _, k := range FindingCategoriesFor(srcVuln, srcName) {
+		if k == "working_credentials" {
+			isCred = true
+			break
+		}
+	}
+	if !isCred {
+		return out, nil
+	}
+	heurRows, err := d.Query(`
+SELECT l.to_finding_id, l.confidence,
+       COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), 'Uncategorized'),
+       COALESCE(f.vulnclass,''), COALESCE(f.status,'')
+FROM finding_links l
+JOIN findings f ON f.id = l.to_finding_id
+WHERE l.from_finding_id = $1 AND l.to_finding_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM finding_link_credential c WHERE c.link_id = l.id)
+ORDER BY l.id DESC`, findingID)
+	if err != nil {
+		return nil, err
+	}
+	defer heurRows.Close()
+	for heurRows.Next() {
+		var dep CredentialDependent
+		if err := heurRows.Scan(&dep.DependentFindingID, &dep.Confidence, &dep.Name,
+			&dep.VulnClass, &dep.Status); err != nil {
+			return nil, err
+		}
+		if seen[dep.DependentFindingID] {
+			continue
+		}
+		seen[dep.DependentFindingID] = true
+		out = append(out, dep)
+	}
+	return out, heurRows.Err()
+}
