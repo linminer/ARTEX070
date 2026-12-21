@@ -652,71 +652,59 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 	}
 }
 
-// retestCredentialDependency assembles the Rung 0 credential-dependency view for the
-// retest context: whether the finding under test is the TARGET of a credential
-// dependency — an upstream finding supplies the credential (token/cookie/key) its
-// exploit authenticated with. The retester needs this because a replay that succeeds by
-// re-sending the originally captured or minted credential does NOT prove the finding is
-// still exploitable: the credential is often never revoked even after the vector that
-// minted or leaked it is fixed, so an unguarded replay turns a remediated finding into a
-// false "still vulnerable." Returns nil when the finding depends on no credential source
-// (the field is then omitted). Both the typed edges (from the LLM chain reasoner) and
-// the deterministic working-credentials fallback are surfaced, tagged by trust, so the
-// guard still fires where the LLM pass has not run. Best-effort: a query error drops
-// that half rather than failing the whole context read.
+// retestCredentialDependency assembles the credential-dependency view for the retest
+// context: whether the finding under test is the TARGET of a credential dependency — an
+// upstream finding supplies the credential (token/cookie/key) its exploit authenticated
+// with — plus, for the "up" direction (Phase C), the transitive chain of those sources
+// with each source's CURRENT state (disposition, machine verification, latest sealed
+// retest verdict). The retester needs this on two counts: (Rung 0) a replay that merely
+// re-sends the originally captured or minted credential does NOT prove the finding is
+// still exploitable, because the credential is often never revoked even after the vector
+// that minted it is fixed; and (Rung 1) it can condition on the source's state —
+// retesting a source is a normal replay ("is the mint still live?"), so a source already
+// fixed is evidence the minting vector is gone while a source still reproduced means the
+// precondition is live. Returns nil when the finding depends on no credential source (the
+// field is then omitted). Best-effort: a query error drops the block rather than failing
+// the whole context read.
 func (s *Server) retestCredentialDependency(findingID int64) map[string]any {
-	typed, err := s.m.pg.CredentialDependenciesTargeting(findingID)
+	chain, err := s.m.pg.CredentialDependencyChain(findingID)
 	if err != nil {
-		log.Printf("[retest %d] credential dependency (typed): %v", findingID, err)
-		typed = nil
-	}
-	heur, err := s.m.pg.CredentialDependencyHeuristicsTargeting(findingID)
-	if err != nil {
-		log.Printf("[retest %d] credential dependency (heuristic): %v", findingID, err)
-		heur = nil
-	}
-	if len(typed) == 0 && len(heur) == 0 {
+		log.Printf("[retest %d] credential dependency chain: %v", findingID, err)
 		return nil
 	}
-	out := map[string]any{
+	if len(chain) == 0 {
+		return nil
+	}
+	sources := make([]map[string]any, 0, len(chain))
+	for _, n := range chain {
+		item := map[string]any{
+			"source_finding_id": n.FindingID,
+			"name":              n.Name,
+			"depth":             n.Depth,
+			"current_status":    n.Status,
+		}
+		if n.Typed {
+			item["credential_class"] = n.CredentialClass
+			item["basis"] = "typed credential edge (LLM chain reasoner)"
+		} else {
+			item["basis"] = "heuristic: upstream working-credentials finding (class unknown)"
+		}
+		if n.VerificationStatus != "" {
+			item["verification_status"] = n.VerificationStatus
+		}
+		if n.LatestVerdict != "" {
+			item["latest_retest_verdict"] = n.LatestVerdict
+		}
+		if n.Confidence != nil {
+			item["confidence"] = *n.Confidence
+		}
+		sources = append(sources, item)
+	}
+	return map[string]any{
 		"is_credential_dependent": true,
-		"guidance":                "This finding's exploit authenticated with a credential (token, cookie, or key) that an upstream finding supplies. A replay that reproduces the original behavior by re-sending the originally captured or minted credential does NOT by itself prove the finding is still exploitable: that credential may simply never have been revoked while the vector that minted or leaked it is already fixed. Do not record `reproduced` on a stale-credential match alone — seal `reproduced` only if you independently show a freshly obtained credential of the same class is still accepted; otherwise record `inconclusive`, noting that the credential source (the upstream finding below) must be re-verified.",
+		"guidance":                "This finding's exploit authenticated with a credential (token, cookie, or key) that an upstream finding supplies; `sources` lists those upstream findings nearest-first (depth 1 is a direct source) with their current state. Two rules apply. (1) Do not seal `reproduced` on a reproduction that merely re-sent the originally captured or minted credential — that token may never have been revoked even though the vector that minted or leaked it is fixed. (2) Condition on each source's current state: a source itself already `fixed` or verified-remediated is evidence the credential-minting vector is gone, so lean `fixed` even if a stale token still appears to work; a source still `reproduced` means the precondition is live, so test this finding directly. Retesting the source first is a normal replay and the surest way to resolve this; when neither can be established, record `inconclusive` and name the source that must be retested.",
+		"sources":                 sources,
 	}
-	if len(typed) > 0 {
-		ts := make([]map[string]any, 0, len(typed))
-		for _, t := range typed {
-			item := map[string]any{
-				"source_finding_id": t.SourceFindingID,
-				"credential_class":  t.CredentialClass,
-				"edge_source":       t.LinkSource,
-			}
-			if t.Rationale != "" {
-				item["rationale"] = t.Rationale
-			}
-			if t.Confidence != nil {
-				item["confidence"] = *t.Confidence
-			}
-			ts = append(ts, item)
-		}
-		out["typed_sources"] = ts
-	}
-	if len(heur) > 0 {
-		hs := make([]map[string]any, 0, len(heur))
-		for _, h := range heur {
-			item := map[string]any{
-				"source_finding_id": h.SourceFindingID,
-				"source_name":       h.SourceName,
-				"edge_source":       h.LinkSource,
-				"basis":             "upstream working-credentials finding (heuristic, credential class unknown)",
-			}
-			if h.Confidence != nil {
-				item["confidence"] = *h.Confidence
-			}
-			hs = append(hs, item)
-		}
-		out["heuristic_sources"] = hs
-	}
-	return out
 }
 
 // Caps for the proof-traffic view returned by get_finding_retest_context. These
