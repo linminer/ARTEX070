@@ -73,7 +73,9 @@ func (d *DB) ChainRiskFor(targets []int64) (map[int64]ChainRisk, error) {
 	// Outbound adjacency over finding→finding edges (asset-target links carry no
 	// severity and cannot extend a finding chain, so they are ignored here).
 	adj := make(map[int64][]int64)
-	rows, err := d.Query(`SELECT from_finding_id, to_finding_id FROM finding_links WHERE to_finding_id IS NOT NULL`)
+	// Edges the adjudicator refuted are excluded, so a disproven dependency no longer
+	// inflates an upstream finding's effective severity or blast radius (Phase C).
+	rows, err := d.Query(`SELECT from_finding_id, to_finding_id FROM finding_links l WHERE l.to_finding_id IS NOT NULL AND ` + notRefutedPredicate)
 	if err != nil {
 		return nil, err
 	}

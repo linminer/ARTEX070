@@ -108,11 +108,14 @@ func (d *DB) CredentialDependenciesTargeting(findingID int64) ([]IncomingCredent
 	if findingID <= 0 {
 		return nil, nil
 	}
+	// A refuted edge (the adjudicator found the target did not consume this credential)
+	// no longer drives the Rung-0 retest guard (Phase C). No-op until adjudication runs.
 	rows, err := d.Query(`
 SELECT c.link_id, l.from_finding_id, c.credential_class, c.rationale, l.kind, l.source, l.confidence
 FROM finding_link_credential c
 JOIN finding_links l ON l.id = c.link_id
 WHERE l.to_finding_id = $1
+  AND `+notRefutedPredicate+`
 ORDER BY c.link_id DESC`, findingID)
 	if err != nil {
 		return nil, err
@@ -164,6 +167,7 @@ JOIN findings f ON f.id = l.from_finding_id
 WHERE l.to_finding_id = $1
   AND l.from_finding_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM finding_link_credential c WHERE c.link_id = l.id)
+  AND `+notRefutedPredicate+`
 ORDER BY l.id DESC`, findingID)
 	if err != nil {
 		return nil, err
