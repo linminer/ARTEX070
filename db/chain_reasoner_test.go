@@ -48,6 +48,16 @@ func TestParseChainProposals(t *testing.T) {
 			t.Error("malformed JSON should error, not silently drop")
 		}
 	})
+	t.Run("credential typing fields", func(t *testing.T) {
+		raw := `[{"from":"1","to":"2","kind":"enables","confidence":0.7,"rationale":"token reuse","dependency":"credential","credential_class":"jwt:rs256:kid=abc"}]`
+		got, err := ParseChainProposals(raw)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("got (%+v, %v), want 1 proposal", got, err)
+		}
+		if got[0].Dependency != "credential" || got[0].CredentialClass != "jwt:rs256:kid=abc" {
+			t.Errorf("credential typing not parsed: %+v", got[0])
+		}
+	})
 }
 
 func TestBuildChainReasonPrompt(t *testing.T) {
@@ -62,6 +72,11 @@ func TestBuildChainReasonPrompt(t *testing.T) {
 	system, user := BuildChainReasonPrompt(cands)
 	if !strings.Contains(system, "JSON array") {
 		t.Error("system prompt should ask for a JSON array")
+	}
+	for _, want := range []string{"dependency", "credential_class", "CREDENTIAL OR TOKEN REUSE"} {
+		if !strings.Contains(system, want) {
+			t.Errorf("system prompt should describe credential typing (%q)", want)
+		}
 	}
 	for _, want := range []string{"ARTEX-F-000073", "severity=critical", "working_credentials", "10.74.3.5", "admin:admin works"} {
 		if !strings.Contains(user, want) {
