@@ -119,10 +119,11 @@ Rules:
 - Identify each finding by the ref code shown in brackets (e.g. ARTEX-F-000073). Reference only findings in the list, and never link a finding to itself.
 - "kind" is one of: "enables" (A is a precondition for B), "pivots_to" (A is used to pivot to B), "escalates" (A escalates into B, e.g. creds -> RCE -> admin).
 - "confidence" is 0..1: your calibrated belief the chain is real and exploitable.
+- When the mechanism is CREDENTIAL OR TOKEN REUSE — the target authenticates with a credential (a JWT, session cookie, API key, OAuth token) that the source finding leaks, mints, or forges — also set "dependency":"credential" and "credential_class" to the kind of credential, as specifically as the evidence allows (e.g. "jwt:rs256:kid=<id>", "jwt:hs256", "session-cookie", "api-key", "oauth-access-token"). Omit both for any chain that is not credential/token reuse.
 
 Output ONLY a JSON array, no prose, each element exactly:
-{"from":"<ref>","to":"<ref>","kind":"enables|pivots_to|escalates","confidence":0.0,"rationale":"<one sentence>"}
-If you find no credible chains, output [].`
+{"from":"<ref>","to":"<ref>","kind":"enables|pivots_to|escalates","confidence":0.0,"rationale":"<one sentence>","dependency":"credential","credential_class":"<class>"}
+Omit "dependency" and "credential_class" unless the edge is credential/token reuse. If you find no credible chains, output [].`
 
 func nonEmpty(s, fallback string) string {
 	if strings.TrimSpace(s) == "" {
@@ -169,6 +170,12 @@ type ChainProposal struct {
 	Kind       string  `json:"kind"`
 	Confidence float64 `json:"confidence"`
 	Rationale  string  `json:"rationale"`
+	// Dependency, when "credential", types this edge as a credential dependency: the
+	// target authenticates with a credential the source finding leaks, mints, or
+	// forges. CredentialClass names that credential (e.g. "jwt:rs256:kid=<id>",
+	// "session-cookie"). Both are optional and omitted for a non-credential chain.
+	Dependency      string `json:"dependency,omitempty"`
+	CredentialClass string `json:"credential_class,omitempty"`
 }
 
 // ParseChainProposals pulls the proposal array out of a model reply. Models wrap
@@ -213,6 +220,17 @@ func ParseChainProposals(raw string) ([]ChainProposal, error) {
 	return nil, fmt.Errorf("no parseable chain-proposal array in model reply")
 }
 
+// credentialTyping reports whether a proposal types its edge as a credential
+// dependency and, if so, the class to store. A proposal is credential-typed when it
+// sets dependency="credential" or names a credential_class; the class is taken as
+// given (normalized at persist, empty → "unknown").
+func credentialTyping(p ChainProposal) (class string, ok bool) {
+	if !strings.EqualFold(strings.TrimSpace(p.Dependency), "credential") && strings.TrimSpace(p.CredentialClass) == "" {
+		return "", false
+	}
+	return strings.TrimSpace(p.CredentialClass), true
+}
+
 // SaveLLMChainLinks persists accepted proposals as source='inferred_llm' links.
 // It resolves each endpoint reference to a finding id, drops a proposal whose
 // endpoints are unknown or identical, normalizes the kind (an unrecognized kind
@@ -247,8 +265,17 @@ func (d *DB) SaveLLMChainLinks(proposals []ChainProposal) (created, considered i
 			conf = llmChainConfidence
 		}
 		considered++
-		if _, err := d.AddFindingLink(fromID, &toID, nil, kind, FindingLinkSourceInferredLLM, &conf); err != nil {
+		linkID, err := d.AddFindingLink(fromID, &toID, nil, kind, FindingLinkSourceInferredLLM, &conf)
+		if err != nil {
 			return 0, considered, err
+		}
+		// Type the edge as a credential dependency when the model marked it one. This
+		// attaches even to an edge an earlier pass already created (AddFindingLink
+		// returns the existing id on conflict), and is add-only — the first typing wins.
+		if class, ok := credentialTyping(p); ok {
+			if err := d.UpsertLinkCredential(linkID, class, p.Rationale); err != nil {
+				return 0, considered, err
+			}
 		}
 	}
 	after, err := d.countFindingLinks()
