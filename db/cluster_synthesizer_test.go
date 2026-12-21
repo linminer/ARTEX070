@@ -139,6 +139,10 @@ func TestClusterVetAndSynthesisLifecycle(t *testing.T) {
 	if mem, err := d.ClusterMembersForSynthesis(cid); err != nil || len(mem) != 2 {
 		t.Fatalf("ClusterMembersForSynthesis: got %d (err %v)", len(mem), err)
 	}
+	// ClusterForFinding resolves a member's active cluster (drives the finding badge).
+	if fc, fm, ok, err := d.ClusterForFinding(a); err != nil || !ok || fc.ID != cid || len(fm) != 2 {
+		t.Fatalf("ClusterForFinding(a): ok=%v id=%d members=%d err=%v", ok, fc.ID, len(fm), err)
+	}
 
 	// Dismiss frees the members (membership rows deleted) and drops it from the export.
 	if err := d.SetClusterStatus(cid, ClusterDismissed); err != nil {
@@ -149,6 +153,10 @@ func TestClusterVetAndSynthesisLifecycle(t *testing.T) {
 	}
 	if cs, _, _ := d.ClustersForFindings([]int64{a, b}); len(cs) != 0 {
 		t.Errorf("dismissed cluster must not appear in export, got %d", len(cs))
+	}
+	// A dismissed cluster is no longer the finding's active cluster.
+	if _, _, ok, err := d.ClusterForFinding(a); err != nil || ok {
+		t.Errorf("ClusterForFinding must be empty after dismiss: ok=%v err=%v", ok, err)
 	}
 	// Freed findings can be re-clustered.
 	if free, err := d.freeClusterMembers([]int64{a, b}); err != nil || len(free) != 2 {

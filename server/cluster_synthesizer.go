@@ -13,6 +13,97 @@ import (
 	"github.com/Autumn-27/norma/llm"
 )
 
+// clusterMemberDTO is one member finding as the UI lists it.
+type clusterMemberDTO struct {
+	FindingID int64  `json:"finding_id"`
+	Role      string `json:"role"`
+	RefCode   string `json:"ref_code"`
+	Severity  string `json:"severity"`
+	VulnClass string `json:"vulnclass"`
+	Name      string `json:"name"`
+}
+
+// clusterDTO is a cluster with its members, as the Clusters view and the finding badge read it.
+type clusterDTO struct {
+	ID                int64              `json:"id"`
+	CompanyID         *int64             `json:"company_id"`
+	Title             string             `json:"title"`
+	RootCause         string             `json:"root_cause"`
+	SynthesizedReport string             `json:"synthesized_report"`
+	Severity          string             `json:"severity"`
+	BlastRadius       json.RawMessage    `json:"blast_radius,omitempty"`
+	Status            string             `json:"status"`
+	Model             string             `json:"model"`
+	MemberCount       int                `json:"member_count"`
+	Members           []clusterMemberDTO `json:"members"`
+	CreatedAt         string             `json:"created_at"`
+	UpdatedAt         string             `json:"updated_at"`
+}
+
+func toClusterDTO(c db.FindingCluster, members []db.ClusterMember) clusterDTO {
+	ms := make([]clusterMemberDTO, 0, len(members))
+	for _, m := range members {
+		ms = append(ms, clusterMemberDTO{
+			FindingID: m.FindingID, Role: m.Role, RefCode: m.RefCode,
+			Severity: m.Severity, VulnClass: m.VulnClass, Name: m.Name,
+		})
+	}
+	count := c.MemberCount
+	if count == 0 {
+		count = len(ms)
+	}
+	return clusterDTO{
+		ID: c.ID, CompanyID: c.CompanyID, Title: c.Title, RootCause: c.RootCause,
+		SynthesizedReport: c.SynthesizedReport, Severity: c.Severity, BlastRadius: c.BlastRadius,
+		Status: c.Status, Model: c.Model, MemberCount: count, Members: ms,
+		CreatedAt: rfc3339(c.CreatedAt), UpdatedAt: rfc3339(c.UpdatedAt),
+	}
+}
+
+// listClusters returns the root-cause clusters for one company (company_id; <=0 =
+// instance-wide), each with its members: GET /api/exploration/clusters. Dismissed clusters
+// are hidden unless include_dismissed=1. Reading is never gated on the clustering toggle.
+func (s *Server) listClusters(w http.ResponseWriter, r *http.Request) {
+	companyID, _ := strconv.ParseInt(r.URL.Query().Get("company_id"), 10, 64)
+	includeDismissed := r.URL.Query().Get("include_dismissed") == "1"
+	clusters, err := s.m.pg.ClustersForCompany(companyID, includeDismissed)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	out := make([]clusterDTO, 0, len(clusters))
+	for _, c := range clusters {
+		members, err := s.m.pg.ClusterMembers(c.ID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		out = append(out, toClusterDTO(c, members))
+	}
+	writeJSON(w, 200, map[string]any{"clusters": out, "company_id": companyID})
+}
+
+// findingClusterInfo returns the active cluster a finding belongs to (or null):
+// GET /api/exploration/findings/{id}/cluster. Drives the finding detail's cluster badge.
+func (s *Server) findingClusterInfo(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeErr(w, 400, "bad finding id")
+		return
+	}
+	c, members, ok, err := s.m.pg.ClusterForFinding(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if !ok {
+		writeJSON(w, 200, map[string]any{"cluster": nil})
+		return
+	}
+	dto := toClusterDTO(c, members)
+	writeJSON(w, 200, map[string]any{"cluster": dto})
+}
+
 // setClusterStatus vets one root-cause cluster: PATCH /api/exploration/clusters/{id} with
 // {"status":"confirmed|dismissed|proposed"}. Confirming marks a cluster real (and makes it
 // eligible for synthesis and the grouped export); dismissing frees its members for

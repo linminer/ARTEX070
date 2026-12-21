@@ -368,6 +368,43 @@ WHERE c.id = $1`, clusterID).Scan(&c.ID, &c.CompanyID, &c.Title, &c.RootCause, &
 	return c, nil
 }
 
+// ClusterForFinding returns the active (non-dismissed) cluster a finding belongs to, with
+// its members, and ok=false when the finding is in no live cluster. Used by the finding
+// detail's cluster badge. The one-cluster-per-finding index means at most one row.
+func (d *DB) ClusterForFinding(findingID int64) (FindingCluster, []ClusterMember, bool, error) {
+	if findingID <= 0 {
+		return FindingCluster{}, nil, false, nil
+	}
+	var (
+		c     FindingCluster
+		blast []byte
+	)
+	err := d.QueryRow(`
+SELECT c.id, c.company_id, c.title, c.root_cause, COALESCE(c.synthesized_report, ''),
+       COALESCE(c.severity, ''), c.blast_radius, c.status, COALESCE(c.model, ''),
+       c.created_at, c.updated_at,
+       (SELECT count(*) FROM finding_cluster_members m2 WHERE m2.cluster_id = c.id)
+FROM finding_cluster_members m
+JOIN finding_clusters c ON c.id = m.cluster_id
+WHERE m.finding_id = $1 AND c.status <> 'dismissed'`, findingID).Scan(
+		&c.ID, &c.CompanyID, &c.Title, &c.RootCause, &c.SynthesizedReport,
+		&c.Severity, &blast, &c.Status, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.MemberCount)
+	if err == sql.ErrNoRows {
+		return FindingCluster{}, nil, false, nil
+	}
+	if err != nil {
+		return FindingCluster{}, nil, false, err
+	}
+	if len(blast) > 0 {
+		c.BlastRadius = json.RawMessage(blast)
+	}
+	members, err := d.ClusterMembers(c.ID)
+	if err != nil {
+		return FindingCluster{}, nil, false, err
+	}
+	return c, members, true, nil
+}
+
 // validClusterStatus reports whether s is one of the three cluster dispositions.
 func validClusterStatus(s string) bool {
 	switch s {
