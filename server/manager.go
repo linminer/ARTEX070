@@ -417,6 +417,11 @@ const (
 	// heuristic finding_links edge). Default OFF: it calls an LLM per edge, so an operator
 	// opts in explicitly. Read per adjudication request. See server/edge_adjudicator.go.
 	settingEdgeAdjudication = "edge_adjudication_enabled"
+	// settingRootCauseClustering gates the root-cause clusterer (the on-demand pass that
+	// groups verified findings into shared-root-cause families across assets). Default OFF:
+	// it calls an LLM over the findings corpus, so an operator opts in explicitly. Read per
+	// cluster request. See server/finding_clusterer.go.
+	settingRootCauseClustering = "root_cause_clustering_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -890,6 +895,18 @@ func (m *Manager) EdgeAdjudicationEnabled() bool {
 // SetEdgeAdjudication persists the edge-adjudication toggle.
 func (m *Manager) SetEdgeAdjudication(on bool) error {
 	return m.pg.SetBool(settingEdgeAdjudication, on)
+}
+
+// RootCauseClusteringEnabled reports whether the root-cause clusterer is on. Defaults to
+// OFF — clustering is an explicit operator action (it calls an LLM over the findings
+// corpus to group them into shared-root-cause families).
+func (m *Manager) RootCauseClusteringEnabled() bool {
+	return m.pg.GetBool(settingRootCauseClustering, false)
+}
+
+// SetRootCauseClustering persists the root-cause-clustering toggle.
+func (m *Manager) SetRootCauseClustering(on bool) error {
+	return m.pg.SetBool(settingRootCauseClustering, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;
