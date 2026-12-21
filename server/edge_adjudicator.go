@@ -180,7 +180,9 @@ func (s *Server) completeEdgeVerdict(ctx context.Context, prov llm.Provider, max
 // text, and the response status plus a bounded response body. It reads the same bound
 // proof the verifier and WAFIR synthesis read (role "proof", falling back to
 // "verification"). The whole digest is capped at edgeAdjProofCap so one prompt stays
-// small across both endpoints.
+// small across both endpoints. In redacted mode the request and response BODIES are
+// omitted (they can carry the leaked/minted secret the finding proves and cannot be
+// safely scrubbed) — the judge is told they were withheld and reasons on the rest.
 func (s *Server) buildEdgeProofDigest(ctx context.Context, findingID int64) (string, error) {
 	ft, err := s.m.pg.GetFindingTraffic(ctx, findingID)
 	if err != nil {
@@ -214,16 +216,30 @@ func (s *Server) buildEdgeProofDigest(ctx context.Context, findingID int64) (str
 	if method == "" {
 		method = http.MethodGet
 	}
+	// Demo-safety redaction: a proof RESPONSE body is often the leaked/minted secret
+	// itself (that is what a credential-source finding proves), and a request body can
+	// carry submitted credentials. Raw bodies "cannot be safely scrubbed" (the finding
+	// export takes the same stance), so in redacted mode we omit both and tell the judge
+	// they were withheld — it still adjudicates on the request line, redacted headers,
+	// and the response status/shape. Outside redacted mode the bodies are included, as
+	// the verifier/retester LLM paths already read proof traffic.
+	includeBodies := !s.redactionEnabled()
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s\n", method, snap.URL)
 	for name, val := range redactProofHeaders(parseHeadHeaders(snap.ReqHead)) {
 		fmt.Fprintf(&b, "%s: %s\n", name, val)
 	}
-	if body := s.readProofRequestBody(snap); body != "" {
-		fmt.Fprintf(&b, "\n%s\n", body)
+	if includeBodies {
+		if body := s.readProofRequestBody(snap); body != "" {
+			fmt.Fprintf(&b, "\n%s\n", body)
+		}
+	} else if snap.ReqLen > 0 {
+		b.WriteString("\n(request body omitted: redacted mode)\n")
 	}
 	fmt.Fprintf(&b, "\n--> HTTP %d\n", snap.Status)
-	if bb, err := readBoundResponse(s.evidenceStore(), snap); err == nil {
+	if !includeBodies {
+		b.WriteString("(response body omitted: redacted mode)\n")
+	} else if bb, err := readBoundResponse(s.evidenceStore(), snap); err == nil {
 		switch {
 		case bb.nonText:
 			b.WriteString("(binary response body)\n")
