@@ -6,6 +6,13 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.13.2] - 2026-12-21 — Credential-dependency-aware retesting: no false "reproduced" on a replayed credential
+
+### Added
+
+- **Retests now understand when a finding's exploit depended on a credential another finding supplied — so fixing the credential's source no longer leaves the dependent finding falsely "reproduced."** When an exploit authenticated with a token, cookie, or key that an *upstream* finding minted or leaked, a naive retest re-sends that captured credential and can read "still vulnerable" even after the vector that minted or leaked it is fixed — the stale token may never have been revoked. ARTEX now models these credential-dependency edges and conditions the retest on them: a corpus pass types the edges in the chain reasoner and records them in a new `finding_link_credential` table (migration 0044); the retest context surfaces the upstream credential sources nearest-first with each one's current state (status, verification, latest sealed verdict); and the retester prompt gains a **Rung-0 guard** — it must not seal `reproduced` on a reproduction that merely replayed the captured or minted credential, and it conditions on the source's state (a source already fixed is evidence the minting vector is gone → lean `fixed` even if a stale token still appears to work; a source still `reproduced` means the precondition is live → test directly; otherwise record `inconclusive` and name the source to retest first). The retester stays a low-authority two-tool judge that cannot forge or mint a credential, so the guard is advisory reasoning, never an override of direct evidence.
+- **"Retest the chain" — enqueue a credential-dependent finding together with its sources, deepest source first.** A new action resolves the finding's credential-dependency chain and enqueues it as one tracked retest batch, ordered so each upstream credential source is retested before the finding that depends on it. The response also returns **dependent suggestions** — findings whose exploits consumed *this* finding's credential — so remediating a source surfaces the downstream findings worth re-checking, without auto-cascading. Backed by `POST /api/exploration/findings/{id}/retest-chain` (authenticated).
+
 ## [0.13.13.1] - 2026-12-19 — WAFIR functional: generation wiring, Mitigation tab, retest retirement & signed import round-trip
 
 ### Added
