@@ -431,67 +431,7 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "server is shutting down")
 		return
 	}
-	results := make([]batchRetestResult, 0, len(ids))
-	started, alreadyActive, notFound, failed, skipped := 0, 0, 0, 0, 0
-	// Members of the tracked batch: every finding that is actually being retested
-	// (freshly started or already in progress), each anchored to its retest so the
-	// batch can be watched to completion. Skipped/not-found refs are not members.
-	members := make([]db.RetestBatchMemberInput, 0, len(ids))
-	for _, id := range ids {
-		res := batchRetestResult{FindingID: id, RefCode: fmt.Sprintf("ARTEX-F-%06d", id)}
-		f, err := pg.GetFinding(id)
-		if err != nil {
-			res.Outcome, res.Error = "error", err.Error()
-			failed++
-			results = append(results, res)
-			continue
-		}
-		if f == nil {
-			res.Outcome = "not_found"
-			notFound++
-			results = append(results, res)
-			continue
-		}
-		// A fixed/resolved finding has already reached the retest goal; skip it
-		// rather than burn an agent run re-verifying a remediated issue.
-		if f.Status == db.FindingFixed || f.Status == db.FindingResolved {
-			res.Outcome = "skipped_remediated"
-			skipped++
-			results = append(results, res)
-			continue
-		}
-		retest, conv, created, err := pg.CreateFindingRetest(r.Context(), id, req.Notes)
-		if errors.Is(err, sql.ErrNoRows) {
-			res.Outcome = "not_found"
-			notFound++
-			results = append(results, res)
-			continue
-		}
-		if errors.Is(err, db.ErrFindingRemediated) {
-			res.Outcome = "skipped_remediated"
-			skipped++
-			results = append(results, res)
-			continue
-		}
-		if err != nil {
-			res.Outcome, res.Error = "error", err.Error()
-			failed++
-			results = append(results, res)
-			continue
-		}
-		if created {
-			s.launchRetestRun(conv, retest, f.Severity)
-			res.Outcome = "started"
-			started++
-		} else {
-			res.Outcome = "already_active"
-			alreadyActive++
-		}
-		if retest != nil {
-			members = append(members, db.RetestBatchMemberInput{FindingID: id, RetestID: retest.ID})
-		}
-		results = append(results, res)
-	}
+	results, counts, members := s.enqueueRetests(r.Context(), pg, ids, req.Notes)
 	// Record the launch as a tracked batch so the operator can watch this exact
 	// set to completion and export its tested findings. A paste that started
 	// nothing (all skipped/not-found) creates no batch. A batch-write failure must
@@ -506,13 +446,206 @@ func (s *Server) batchStartRetests(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{
 		"results":        results,
-		"started":        started,
-		"already_active": alreadyActive,
-		"not_found":      notFound,
-		"failed":         failed,
-		"skipped":        skipped,
+		"started":        counts.Started,
+		"already_active": counts.AlreadyActive,
+		"not_found":      counts.NotFound,
+		"failed":         counts.Failed,
+		"skipped":        counts.Skipped,
 		"batch_id":       batchID,
 	})
+}
+
+// batchRetestCounts aggregates the per-finding outcomes of an enqueue pass.
+type batchRetestCounts struct {
+	Started, AlreadyActive, NotFound, Failed, Skipped int
+}
+
+// enqueueRetests creates (or reuses) a retest for each finding id in order, launching
+// freshly created ones, and returns the per-finding outcomes, the aggregate counts, and
+// the batch members (one per finding actually being retested — freshly started or already
+// in progress; skipped/not-found refs are not members). A fixed/resolved finding is
+// skipped rather than burning an agent run. The caller handles preflight and batch
+// creation. Shared by the paste batch and the credential-dependency retest-chain action.
+func (s *Server) enqueueRetests(ctx context.Context, pg *db.DB, ids []int64, notes string) ([]batchRetestResult, batchRetestCounts, []db.RetestBatchMemberInput) {
+	results := make([]batchRetestResult, 0, len(ids))
+	var counts batchRetestCounts
+	members := make([]db.RetestBatchMemberInput, 0, len(ids))
+	for _, id := range ids {
+		res := batchRetestResult{FindingID: id, RefCode: fmt.Sprintf("ARTEX-F-%06d", id)}
+		f, err := pg.GetFinding(id)
+		if err != nil {
+			res.Outcome, res.Error = "error", err.Error()
+			counts.Failed++
+			results = append(results, res)
+			continue
+		}
+		if f == nil {
+			res.Outcome = "not_found"
+			counts.NotFound++
+			results = append(results, res)
+			continue
+		}
+		if f.Status == db.FindingFixed || f.Status == db.FindingResolved {
+			res.Outcome = "skipped_remediated"
+			counts.Skipped++
+			results = append(results, res)
+			continue
+		}
+		retest, conv, created, err := pg.CreateFindingRetest(ctx, id, notes)
+		if errors.Is(err, sql.ErrNoRows) {
+			res.Outcome = "not_found"
+			counts.NotFound++
+			results = append(results, res)
+			continue
+		}
+		if errors.Is(err, db.ErrFindingRemediated) {
+			res.Outcome = "skipped_remediated"
+			counts.Skipped++
+			results = append(results, res)
+			continue
+		}
+		if err != nil {
+			res.Outcome, res.Error = "error", err.Error()
+			counts.Failed++
+			results = append(results, res)
+			continue
+		}
+		if created {
+			s.launchRetestRun(conv, retest, f.Severity)
+			res.Outcome = "started"
+			counts.Started++
+		} else {
+			res.Outcome = "already_active"
+			counts.AlreadyActive++
+		}
+		if retest != nil {
+			members = append(members, db.RetestBatchMemberInput{FindingID: id, RetestID: retest.ID})
+		}
+		results = append(results, res)
+	}
+	return results, counts, members
+}
+
+// chainRetestOrder turns a nearest-first credential-dependency chain into the retest
+// enqueue order: deepest source first … direct source … then the leaf finding itself.
+// The resolver returns sources nearest-first, so it is walked in reverse and the leaf
+// appended last; normalizeFindingIDs dedups first-seen and caps. The resolver excludes
+// the leaf from its own sources, so the append is the leaf's only occurrence.
+func chainRetestOrder(chain []db.CredentialChainNode, leafID int64) []int64 {
+	ordered := make([]int64, 0, len(chain)+1)
+	for i := len(chain) - 1; i >= 0; i-- {
+		ordered = append(ordered, chain[i].FindingID)
+	}
+	ordered = append(ordered, leafID)
+	return normalizeFindingIDs(ordered, maxBatchRetest)
+}
+
+// retestChain is the explicit, dependency-ordered credential retest-chain action for a
+// finding: it resolves the transitive credential-source chain (Phase C-1) and enqueues a
+// retest for every source, deepest first, then the finding itself, as one tracked batch —
+// so the operator retests "from the beginning of the chain" in a single action.
+// Retesting a source is a normal replay ("is the mint or leak still live?"), and the
+// per-finding conditioning from C-1 lets each leaf read its source's state. It has a
+// visible blast radius (it retests other findings), so it is a deliberate action, not the
+// default retest, and is bounded by the resolver's depth cap, cycle-safety, and the
+// per-finding dedup CreateFindingRetest already enforces. It never auto-verdicts a
+// finding. It also surfaces the finding's same-class DEPENDENTS as suggestions (not
+// enqueued): if this finding proves fixed, those are the downstream findings to retest
+// next — the "down" direction, kept a suggestion so no finding is mutated by surprise.
+func (s *Server) retestChain(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathInt(r, "id")
+	if !ok || id <= 0 {
+		writeErr(w, 400, "bad finding id")
+		return
+	}
+	var req struct {
+		Notes string `json:"notes"`
+	}
+	if !decodeConversationRequest(w, r, &req) {
+		return
+	}
+	req.Notes = strings.TrimSpace(req.Notes)
+	if utf8.RuneCountInString(req.Notes) > 4000 {
+		writeErr(w, 400, "retest notes are limited to 4000 characters")
+		return
+	}
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	f, err := pg.GetFinding(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if f == nil {
+		writeErr(w, 404, "finding not found")
+		return
+	}
+	chain, err := pg.CredentialDependencyChain(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	ordered := chainRetestOrder(chain, id)
+
+	if code, msg := s.retestLaunchPreflight(pg); code != 0 {
+		writeErr(w, code, msg)
+		return
+	}
+	if s.ctx.Err() != nil {
+		writeErr(w, 503, "server is shutting down")
+		return
+	}
+	results, counts, members := s.enqueueRetests(r.Context(), pg, ordered, req.Notes)
+	var batchID int64
+	if len(members) > 0 {
+		if batchID, err = pg.CreateRetestBatch(r.Context(), req.Notes, members); err != nil {
+			log.Printf("[retests] create chain batch: %v", err)
+		}
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"finding_id":           id,
+		"chain_depth":          len(chain),
+		"results":              results,
+		"started":              counts.Started,
+		"already_active":       counts.AlreadyActive,
+		"not_found":            counts.NotFound,
+		"failed":               counts.Failed,
+		"skipped":              counts.Skipped,
+		"batch_id":             batchID,
+		"suggested_dependents": s.credentialDependentSuggestions(id),
+	})
+}
+
+// credentialDependentSuggestions is the read-only "down" view for the retest-chain
+// response: the finding's same-class dependents, which are the downstream findings worth
+// retesting if this finding proves fixed. It enqueues nothing and never changes a
+// verdict. Best-effort: a query error yields no suggestions rather than failing the
+// action, whose retests are already launched.
+func (s *Server) credentialDependentSuggestions(findingID int64) []map[string]any {
+	deps, err := s.m.pg.CredentialDependentsOf(findingID)
+	if err != nil {
+		log.Printf("[retests] credential dependents of %d: %v", findingID, err)
+		return nil
+	}
+	out := make([]map[string]any, 0, len(deps))
+	for _, d := range deps {
+		item := map[string]any{
+			"finding_id":     d.DependentFindingID,
+			"ref_code":       fmt.Sprintf("ARTEX-F-%06d", d.DependentFindingID),
+			"name":           d.Name,
+			"current_status": d.Status,
+		}
+		if d.Typed {
+			item["credential_class"] = d.CredentialClass
+			item["basis"] = "typed credential edge (LLM chain reasoner)"
+		} else {
+			item["basis"] = "heuristic: this finding is a working-credentials source (class unknown)"
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // retestBatchMemberDTO adds the finding's display reference (ARTEX-F-NNNNNN,

@@ -1273,6 +1273,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/findings/{id}/retests", perm.Authenticated, s.startFindingRetest)
 	s.handle(mux, "POST /api/exploration/findings/retests/resolve", perm.Authenticated, s.resolveRetestRefs)
 	s.handle(mux, "POST /api/exploration/findings/retests/batch", perm.Authenticated, s.batchStartRetests)
+	s.handle(mux, "POST /api/exploration/findings/{id}/retest-chain", perm.Authenticated, s.retestChain)
 	s.handle(mux, "GET /api/exploration/retests/batches", perm.Authenticated, s.listRetestBatches)
 	s.handle(mux, "DELETE /api/exploration/retests/batches/{id}", perm.Authenticated, s.deleteRetestBatch)
 	s.handle(mux, "PATCH /api/exploration/findings/{id}", perm.Authenticated, s.patchFinding)

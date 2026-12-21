@@ -1,14 +1,17 @@
 # Design: Credential-dependency–aware retesting
 
-Status: **Phases A, B, and C-1 implemented.** A: corpus pass types credential-dependency
+Status: **Phases A, B, and C implemented.** A: corpus pass types credential-dependency
 edges. B: the Rung 0 retest guard consumes them (retest context flags a
 credential-dependency target; the retester prompt forbids sealing `reproduced` on a
-re-sent stale credential). C-1 (the "up" direction, conditioning): the retest context now
+re-sent stale credential). C-1 (the "up" direction, conditioning): the retest context
 carries the transitive upstream chain with each source's current state, and the retester
 prompt conditions the leaf on it (a source already fixed ⇒ lean fixed; a source still
-reproduced ⇒ precondition live, test directly). **C-2** (the mutating "Retest chain"
-operator action that enqueues the chain source-first) and **the "down" suggestion** are
-the next PR; **Phase D** (the forge/acceptance probe) stays deferred.
+reproduced ⇒ precondition live, test directly). C-2 (the explicit action): a
+`POST …/findings/{id}/retest-chain` operator action enqueues the chain source-first as a
+tracked batch, and surfaces the finding's same-class **dependents** as read-only
+suggestions (the "down" direction — never auto-enqueued, never an auto-verdict). **Phase
+D** (the forge/acceptance probe) stays deferred, and the strict source-before-leaf
+*scheduler* is intentionally out (conditioning handles ordering; edges are heuristic).
 Scope: Findings retesting subsystem + the attack-path chain reasoner.
 Builds on: `docs/retest-poc-replay-design.md` (the replay tier) and `db/chain_reasoner.go`
 (the corpus-wide LLM attack-path pass).
@@ -149,8 +152,12 @@ working-credentials fallback via `CredentialDependencyHeuristicsTargeting`), and
 C-1 IMPLEMENTED (the "up"/conditioning half): `CredentialDependencyChain` resolves the
 transitive upstream sources (typed + heuristic edges, depth-capped, cycle-safe) with each
 source's current state; `get_finding_retest_context`'s `credential_dependency.sources`
-surfaces it, and `RetesterDefaultPrompt` conditions the leaf on it. C-2 (the mutating
-"Retest chain" action) and the "down" suggestion are the next PR.
+surfaces it, and `RetesterDefaultPrompt` conditions the leaf on it.
+C-2 IMPLEMENTED (the explicit action + "down"): `POST …/findings/{id}/retest-chain`
+(`server.retestChain`) enqueues the chain deepest-source-first then the finding, as one
+tracked batch (reusing the batch primitive via `enqueueRetests`), and returns the
+finding's same-class dependents (`db.CredentialDependentsOf`) as un-enqueued suggestions.
+No auto-verdict; the strict scheduler stays out.
 
 - **The elegant part:** retesting the credential-*source* finding is a **normal replay**
   ("is the mint / leak still live?") — which **sidesteps the forging gap entirely**, no

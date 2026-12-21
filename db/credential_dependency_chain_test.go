@@ -128,3 +128,71 @@ func TestCredentialDependencyChainCycleSafe(t *testing.T) {
 		t.Fatalf("cyclic chain(a) = %+v, want exactly [b]", chain)
 	}
 }
+
+// The "down" resolver: CredentialDependentsOf returns the immediate findings that depend
+// on a finding's credential — typed outgoing edges (class known), plus the deterministic
+// outgoing enabler edges only when the finding is itself a working_credentials source.
+func TestCredentialDependentsOf(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	tk, err := d.CreateTask("cred dependents", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(tk.ID) })
+	mk := func(vulnclass, name string) int64 {
+		id, err := d.AddFinding(tk.ID, 0, vulnclass, name, "high", "s", "e", "w", nil)
+		if err != nil {
+			t.Fatalf("add finding %q: %v", name, err)
+		}
+		return id
+	}
+
+	// A working-credentials source with a typed dependent and a heuristic dependent.
+	src := mk("working credential", "leaked signing key")
+	typedDep := mk("broken access control", "forge admin jwt")
+	heurDep := mk("idor", "reuse creds for tenant read")
+
+	typedLink, err := d.AddFindingLink(src, &typedDep, nil, FindingLinkEnables, FindingLinkSourceInferredLLM, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.UpsertLinkCredential(typedLink, "jwt:rs256", "dep forges a jwt from src"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.AddFindingLink(src, &heurDep, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	deps, err := d.CredentialDependentsOf(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]CredentialDependent{}
+	for _, dep := range deps {
+		got[dep.DependentFindingID] = dep
+	}
+	if len(got) != 2 {
+		t.Fatalf("dependents of src = %d (%+v), want 2 (typed + heuristic)", len(deps), deps)
+	}
+	if td := got[typedDep]; !td.Typed || td.CredentialClass != "jwt:rs256" {
+		t.Errorf("typed dependent = %+v, want typed jwt:rs256", td)
+	}
+	if hd := got[heurDep]; hd.Typed || hd.Name != "reuse creds for tenant read" {
+		t.Errorf("heuristic dependent = %+v, want untyped with name", hd)
+	}
+
+	// A NON-working-credentials finding yields only its typed outgoing edges, never the
+	// deterministic heuristic ones (it does not produce a credential).
+	plain := mk("information disclosure", "verbose error")
+	if _, err := d.AddFindingLink(plain, &heurDep, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+	if pd, err := d.CredentialDependentsOf(plain); err != nil || len(pd) != 0 {
+		t.Errorf("dependents of non-credential finding = (%+v, %v), want none", pd, err)
+	}
+}
