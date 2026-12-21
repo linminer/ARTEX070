@@ -603,11 +603,15 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				// request(s) that proved it, so the retester can replay the PoC as its
 				// first step rather than reconstructing it from prose. Best-effort: a
 				// load error yields no proof_traffic rather than failing the context read.
-				return jsonResult(map[string]any{
+				result := map[string]any{
 					"retest":              r,
 					"current_constraints": constraints,
 					"proof_traffic":       s.retestProofTraffic(ctx, r.FindingID),
-				})
+				}
+				if cd := s.retestCredentialDependency(r.FindingID); cd != nil {
+					result["credential_dependency"] = cd
+				}
+				return jsonResult(result)
 			}),
 		wrTool("record_finding_retest_result", "Save the single conclusion for the current retest session; the original vulnerability evidence and report stay unchanged. When the session ends successfully with a fixed verdict, the system automatically sets the vulnerability status to Fixed; other verdicts keep the original status. Evidence from this actual check is required; when it cannot be confirmed, state the blocking reason. Include negative_control for reproduced and fixed verdicts to record the equivalent benign/baseline check.",
 			objSchema(map[string]any{
@@ -646,6 +650,73 @@ func (s *Server) findingRetestTools() []actool.CoreTool {
 				})
 			}),
 	}
+}
+
+// retestCredentialDependency assembles the Rung 0 credential-dependency view for the
+// retest context: whether the finding under test is the TARGET of a credential
+// dependency — an upstream finding supplies the credential (token/cookie/key) its
+// exploit authenticated with. The retester needs this because a replay that succeeds by
+// re-sending the originally captured or minted credential does NOT prove the finding is
+// still exploitable: the credential is often never revoked even after the vector that
+// minted or leaked it is fixed, so an unguarded replay turns a remediated finding into a
+// false "still vulnerable." Returns nil when the finding depends on no credential source
+// (the field is then omitted). Both the typed edges (from the LLM chain reasoner) and
+// the deterministic working-credentials fallback are surfaced, tagged by trust, so the
+// guard still fires where the LLM pass has not run. Best-effort: a query error drops
+// that half rather than failing the whole context read.
+func (s *Server) retestCredentialDependency(findingID int64) map[string]any {
+	typed, err := s.m.pg.CredentialDependenciesTargeting(findingID)
+	if err != nil {
+		log.Printf("[retest %d] credential dependency (typed): %v", findingID, err)
+		typed = nil
+	}
+	heur, err := s.m.pg.CredentialDependencyHeuristicsTargeting(findingID)
+	if err != nil {
+		log.Printf("[retest %d] credential dependency (heuristic): %v", findingID, err)
+		heur = nil
+	}
+	if len(typed) == 0 && len(heur) == 0 {
+		return nil
+	}
+	out := map[string]any{
+		"is_credential_dependent": true,
+		"guidance":                "This finding's exploit authenticated with a credential (token, cookie, or key) that an upstream finding supplies. A replay that reproduces the original behavior by re-sending the originally captured or minted credential does NOT by itself prove the finding is still exploitable: that credential may simply never have been revoked while the vector that minted or leaked it is already fixed. Do not record `reproduced` on a stale-credential match alone — seal `reproduced` only if you independently show a freshly obtained credential of the same class is still accepted; otherwise record `inconclusive`, noting that the credential source (the upstream finding below) must be re-verified.",
+	}
+	if len(typed) > 0 {
+		ts := make([]map[string]any, 0, len(typed))
+		for _, t := range typed {
+			item := map[string]any{
+				"source_finding_id": t.SourceFindingID,
+				"credential_class":  t.CredentialClass,
+				"edge_source":       t.LinkSource,
+			}
+			if t.Rationale != "" {
+				item["rationale"] = t.Rationale
+			}
+			if t.Confidence != nil {
+				item["confidence"] = *t.Confidence
+			}
+			ts = append(ts, item)
+		}
+		out["typed_sources"] = ts
+	}
+	if len(heur) > 0 {
+		hs := make([]map[string]any, 0, len(heur))
+		for _, h := range heur {
+			item := map[string]any{
+				"source_finding_id": h.SourceFindingID,
+				"source_name":       h.SourceName,
+				"edge_source":       h.LinkSource,
+				"basis":             "upstream working-credentials finding (heuristic, credential class unknown)",
+			}
+			if h.Confidence != nil {
+				item["confidence"] = *h.Confidence
+			}
+			hs = append(hs, item)
+		}
+		out["heuristic_sources"] = hs
+	}
+	return out
 }
 
 // Caps for the proof-traffic view returned by get_finding_retest_context. These

@@ -128,3 +128,71 @@ ORDER BY c.link_id DESC`, findingID)
 	}
 	return out, rows.Err()
 }
+
+// HeuristicCredentialDependency is a COARSE, fallback credential-dependency hint: an
+// incoming attack-path edge whose SOURCE finding is in the working_credentials
+// category. Unlike IncomingCredentialDependency it carries no credential class — it
+// comes from the deterministic inference pass (InferAttackPathLinks: link source
+// 'inferred', confidence ~0.4, exploration-DAG ancestry, NOT verified data-flow), so a
+// retest treats it only as a prompt to re-verify, never as a fact. It exists because
+// the LLM chain reasoner that produces typed edges may never have run on an instance;
+// the Rung 0 retest guard must still fire on the deterministic enabler edges present.
+type HeuristicCredentialDependency struct {
+	LinkID          int64
+	SourceFindingID int64
+	SourceName      string // source finding's name (or vulnclass when unnamed), for the retester to read
+	LinkKind        string
+	LinkSource      string
+	Confidence      *float64
+}
+
+// CredentialDependencyHeuristicsTargeting returns incoming edges pointing at findingID
+// whose SOURCE finding is a working_credentials finding — the fallback used when no
+// typed credential edge exists. It excludes edges already typed (reported with their
+// class by CredentialDependenciesTargeting instead), so the two views never double-count
+// one edge. Category classification is token-based (FindingCategoriesFor), so it is
+// applied in Go after the query. Empty when no incoming edge comes from a
+// working_credentials source.
+func (d *DB) CredentialDependencyHeuristicsTargeting(findingID int64) ([]HeuristicCredentialDependency, error) {
+	if findingID <= 0 {
+		return nil, nil
+	}
+	rows, err := d.Query(`
+SELECT l.id, l.from_finding_id, COALESCE(f.name,''), COALESCE(f.vulnclass,''), l.kind, l.source, l.confidence
+FROM finding_links l
+JOIN findings f ON f.id = l.from_finding_id
+WHERE l.to_finding_id = $1
+  AND l.from_finding_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM finding_link_credential c WHERE c.link_id = l.id)
+ORDER BY l.id DESC`, findingID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []HeuristicCredentialDependency{}
+	for rows.Next() {
+		var (
+			dep             HeuristicCredentialDependency
+			name, vulnclass string
+		)
+		if err := rows.Scan(&dep.LinkID, &dep.SourceFindingID, &name, &vulnclass, &dep.LinkKind, &dep.LinkSource, &dep.Confidence); err != nil {
+			return nil, err
+		}
+		isCred := false
+		for _, k := range FindingCategoriesFor(vulnclass, name) {
+			if k == "working_credentials" {
+				isCred = true
+				break
+			}
+		}
+		if !isCred {
+			continue
+		}
+		dep.SourceName = name
+		if dep.SourceName == "" {
+			dep.SourceName = vulnclass
+		}
+		out = append(out, dep)
+	}
+	return out, rows.Err()
+}
