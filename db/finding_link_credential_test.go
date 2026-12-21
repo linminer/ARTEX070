@@ -122,3 +122,88 @@ func TestUpsertLinkCredentialTypesExistingEdge(t *testing.T) {
 		t.Fatalf("typed edge = (%+v, %v), want class=%q", c, err, credentialClassUnknown)
 	}
 }
+
+// The deterministic fallback (Phase B): an incoming enables edge whose SOURCE finding is
+// a working_credentials finding is surfaced as a coarse credential-dependency hint, so
+// the Rung 0 retest guard still fires where the LLM typing pass never ran. A
+// non-credential source is ignored, the source name falls back to vulnclass when
+// unnamed, and an edge already typed is excluded (reported with its class instead).
+func TestCredentialDependencyHeuristicsTargeting(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	tk, err := d.CreateTask("cred heuristic", "goal", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(tk.ID) })
+
+	mk := func(vulnclass, name string) int64 {
+		id, err := d.AddFinding(tk.ID, 0, vulnclass, name, "high", "s", "e", "w", nil)
+		if err != nil {
+			t.Fatalf("add finding %q: %v", name, err)
+		}
+		return id
+	}
+	credSrc := mk("working credential", "leaked api token")   // working_credentials category
+	credSrcUnnamed := mk("leaked credential", "")             // empty name -> SourceName falls back to vulnclass
+	plainSrc := mk("information disclosure", "verbose error") // not a credential category
+	target := mk("broken access control", "admin via reused token")
+
+	// Deterministic (inferred) enabler edges into the target.
+	credLink, err := d.AddFindingLink(credSrc, &target, nil, FindingLinkEnables, FindingLinkSourceInferred, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.AddFindingLink(credSrcUnnamed, &target, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.AddFindingLink(plainSrc, &target, nil, FindingLinkEnables, FindingLinkSourceInferred, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	heur, err := d.CredentialDependencyHeuristicsTargeting(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]string{}
+	for _, h := range heur {
+		got[h.SourceFindingID] = h.SourceName
+	}
+	if len(got) != 2 {
+		t.Fatalf("heuristics = %d (%+v), want 2 working-credentials sources", len(heur), heur)
+	}
+	if _, ok := got[plainSrc]; ok {
+		t.Error("non-credential source must not be a heuristic credential dependency")
+	}
+	if got[credSrc] != "leaked api token" {
+		t.Errorf("named source name = %q, want the finding name", got[credSrc])
+	}
+	if got[credSrcUnnamed] != "leaked credential" {
+		t.Errorf("unnamed source name = %q, want vulnclass fallback", got[credSrcUnnamed])
+	}
+
+	// Once an edge is typed, it drops out of the heuristic view and into the typed view.
+	if err := d.UpsertLinkCredential(credLink, "api-token", "typed by reasoner"); err != nil {
+		t.Fatal(err)
+	}
+	heur2, err := d.CredentialDependencyHeuristicsTargeting(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range heur2 {
+		if h.LinkID == credLink {
+			t.Error("typed edge should be excluded from the heuristic view")
+		}
+	}
+	if len(heur2) != 1 {
+		t.Fatalf("after typing one of two edges, heuristics = %d, want 1", len(heur2))
+	}
+	if typed, err := d.CredentialDependenciesTargeting(target); err != nil || len(typed) != 1 ||
+		typed[0].CredentialClass != "api-token" {
+		t.Fatalf("typed view = (%+v, %v), want one api-token dep", typed, err)
+	}
+}

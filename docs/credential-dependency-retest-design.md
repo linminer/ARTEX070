@@ -1,6 +1,9 @@
 # Design: Credential-dependency–aware retesting
 
-Status: **Phase A implemented** (corpus pass types credential-dependency edges); Phases B–D proposed.
+Status: **Phases A–B implemented** (A: corpus pass types credential-dependency edges;
+B: the Rung 0 retest guard consumes them — the retest context surfaces whether a finding
+is a credential-dependency target, and the retester prompt forbids sealing `reproduced`
+on a re-sent stale credential). Phases C–D proposed.
 Scope: Findings retesting subsystem + the attack-path chain reasoner.
 Builds on: `docs/retest-poc-replay-design.md` (the replay tier) and `db/chain_reasoner.go`
 (the corpus-wide LLM attack-path pass).
@@ -122,7 +125,12 @@ preferred — vs. nullable columns on `finding_links`.
 - **Run it.** The pass is dormant here; wire a trigger (and decide cadence, §9). Gate
   behind a default-off setting (house pattern: `wafir_enabled`, `corpus_brief_enabled`).
 
-### Phase B — Rung 0: the retest guard (VERIFY, prompt-only, no new authority)
+### Phase B — Rung 0: the retest guard (VERIFY, prompt-only, no new authority) — IMPLEMENTED
+Implemented as: `get_finding_retest_context` now returns a `credential_dependency` block
+(typed edges via `CredentialDependenciesTargeting`, plus the deterministic
+working-credentials fallback via `CredentialDependencyHeuristicsTargeting`), and
+`RetesterDefaultPrompt` carries the guard clause. No new tool, no new authority.
+
 - The retester consults whether the finding under test is the **target** of a
   credential-dependency edge. If so, a stale-token byte-match **may not seal
   `reproduced`**: record **`inconclusive`**, flagged "needs credential re-verification."
