@@ -343,3 +343,159 @@ ORDER BY (m.role = 'canonical') DESC,
 	}
 	return out, rows.Err()
 }
+
+// ClusterByID reads one cluster (without its members; use ClusterMembers or
+// ClusterMembersForSynthesis for those). Returns sql.ErrNoRows if no such cluster.
+func (d *DB) ClusterByID(clusterID int64) (FindingCluster, error) {
+	var (
+		c     FindingCluster
+		blast []byte
+	)
+	err := d.QueryRow(`
+SELECT c.id, c.company_id, c.title, c.root_cause, COALESCE(c.synthesized_report, ''),
+       COALESCE(c.severity, ''), c.blast_radius, c.status, COALESCE(c.model, ''),
+       c.created_at, c.updated_at,
+       (SELECT count(*) FROM finding_cluster_members m WHERE m.cluster_id = c.id)
+FROM finding_clusters c
+WHERE c.id = $1`, clusterID).Scan(&c.ID, &c.CompanyID, &c.Title, &c.RootCause, &c.SynthesizedReport,
+		&c.Severity, &blast, &c.Status, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.MemberCount)
+	if err != nil {
+		return FindingCluster{}, err
+	}
+	if len(blast) > 0 {
+		c.BlastRadius = json.RawMessage(blast)
+	}
+	return c, nil
+}
+
+// validClusterStatus reports whether s is one of the three cluster dispositions.
+func validClusterStatus(s string) bool {
+	switch s {
+	case ClusterProposed, ClusterConfirmed, ClusterDismissed:
+		return true
+	}
+	return false
+}
+
+// SetClusterStatus moves a cluster between proposed / confirmed / dismissed and is the
+// operator's vet action (Phase D gives it a UI; the API is here). Dismissing a cluster
+// also DELETES its membership rows, freeing those findings so a later clustering run can
+// regroup them — the unique one-cluster-per-finding index is otherwise unconditional, so
+// without this a dismissed grouping would pin its members forever. The cluster row stays
+// as a tombstone (status=dismissed, no members). Returns sql.ErrNoRows if no such cluster.
+func (d *DB) SetClusterStatus(clusterID int64, status string) error {
+	if !validClusterStatus(status) {
+		return fmt.Errorf("invalid cluster status %q", status)
+	}
+	tx, err := d.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`UPDATE finding_clusters SET status = $2, updated_at = now() WHERE id = $1`, clusterID, status)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	if status == ClusterDismissed {
+		if _, err := tx.Exec(`DELETE FROM finding_cluster_members WHERE cluster_id = $1`, clusterID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// SetClusterSynthesis stores the synthesized root-cause report for a cluster (Phase C):
+// the aggregate narrative, an optionally refined aggregate severity (kept as-is when
+// empty), and the blast-radius JSON (cleared when nil). Returns sql.ErrNoRows if no such
+// cluster. Idempotent — re-synthesizing overwrites the prior narrative.
+func (d *DB) SetClusterSynthesis(clusterID int64, report, severity string, blast json.RawMessage) error {
+	var blastArg any
+	if len(blast) > 0 {
+		blastArg = []byte(blast)
+	}
+	res, err := d.Exec(`
+UPDATE finding_clusters
+   SET synthesized_report = $2,
+       severity           = COALESCE(NULLIF($3, ''), severity),
+       blast_radius       = $4,
+       updated_at         = now()
+ WHERE id = $1`, clusterID, strings.TrimSpace(report), strings.TrimSpace(severity), blastArg)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ClustersForFindings returns the CONFIRMED clusters that contain at least one of the
+// given findings, each with its members restricted to that set — the grouping the
+// findings-summary export leads with. Scoping the clusters to the exported findings (not
+// to a company) keeps the report self-consistent whatever its scope: every member ref the
+// cluster section names is a finding present in the same report. Returns the clusters
+// (newest first) and a cluster-id→members map. Empty when nothing is clustered.
+func (d *DB) ClustersForFindings(findingIDs []int64) ([]FindingCluster, map[int64][]ClusterMember, error) {
+	if len(findingIDs) == 0 {
+		return nil, nil, nil
+	}
+	placeholders := make([]string, len(findingIDs))
+	args := make([]any, len(findingIDs))
+	for i, id := range findingIDs {
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = id
+	}
+	rows, err := d.Query(`
+SELECT DISTINCT c.id, c.company_id, c.title, c.root_cause, COALESCE(c.synthesized_report, ''),
+       COALESCE(c.severity, ''), c.blast_radius, c.status, COALESCE(c.model, ''),
+       c.created_at, c.updated_at
+FROM finding_clusters c
+JOIN finding_cluster_members m ON m.cluster_id = c.id
+WHERE c.status = 'confirmed' AND m.finding_id IN (`+strings.Join(placeholders, ",")+`)
+ORDER BY c.id DESC`, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var clusters []FindingCluster
+	for rows.Next() {
+		var (
+			c     FindingCluster
+			blast []byte
+		)
+		if err := rows.Scan(&c.ID, &c.CompanyID, &c.Title, &c.RootCause, &c.SynthesizedReport,
+			&c.Severity, &blast, &c.Status, &c.Model, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, nil, err
+		}
+		if len(blast) > 0 {
+			c.BlastRadius = json.RawMessage(blast)
+		}
+		clusters = append(clusters, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+
+	inSet := make(map[int64]bool, len(findingIDs))
+	for _, id := range findingIDs {
+		inSet[id] = true
+	}
+	members := make(map[int64][]ClusterMember, len(clusters))
+	for _, c := range clusters {
+		all, err := d.ClusterMembers(c.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		var inScope []ClusterMember
+		for _, m := range all {
+			if inSet[m.FindingID] {
+				inScope = append(inScope, m)
+			}
+		}
+		members[c.ID] = inScope
+	}
+	return clusters, members, nil
+}
