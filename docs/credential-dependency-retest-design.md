@@ -1,9 +1,14 @@
 # Design: Credential-dependency–aware retesting
 
-Status: **Phases A–B implemented** (A: corpus pass types credential-dependency edges;
-B: the Rung 0 retest guard consumes them — the retest context surfaces whether a finding
-is a credential-dependency target, and the retester prompt forbids sealing `reproduced`
-on a re-sent stale credential). Phases C–D proposed.
+Status: **Phases A, B, and C-1 implemented.** A: corpus pass types credential-dependency
+edges. B: the Rung 0 retest guard consumes them (retest context flags a
+credential-dependency target; the retester prompt forbids sealing `reproduced` on a
+re-sent stale credential). C-1 (the "up" direction, conditioning): the retest context now
+carries the transitive upstream chain with each source's current state, and the retester
+prompt conditions the leaf on it (a source already fixed ⇒ lean fixed; a source still
+reproduced ⇒ precondition live, test directly). **C-2** (the mutating "Retest chain"
+operator action that enqueues the chain source-first) and **the "down" suggestion** are
+the next PR; **Phase D** (the forge/acceptance probe) stays deferred.
 Scope: Findings retesting subsystem + the attack-path chain reasoner.
 Builds on: `docs/retest-poc-replay-design.md` (the replay tier) and `db/chain_reasoner.go`
 (the corpus-wide LLM attack-path pass).
@@ -141,6 +146,12 @@ working-credentials fallback via `CredentialDependencyHeuristicsTargeting`), and
   honest `inconclusive`, with zero authority change.
 
 ### Phase C — Rung 1: chain-aware retest (VERIFY via the source)
+C-1 IMPLEMENTED (the "up"/conditioning half): `CredentialDependencyChain` resolves the
+transitive upstream sources (typed + heuristic edges, depth-capped, cycle-safe) with each
+source's current state; `get_finding_retest_context`'s `credential_dependency.sources`
+surfaces it, and `RetesterDefaultPrompt` conditions the leaf on it. C-2 (the mutating
+"Retest chain" action) and the "down" suggestion are the next PR.
+
 - **The elegant part:** retesting the credential-*source* finding is a **normal replay**
   ("is the mint / leak still live?") — which **sidesteps the forging gap entirely**, no
   new capability needed.
