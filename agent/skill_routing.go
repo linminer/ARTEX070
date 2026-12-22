@@ -16,13 +16,22 @@ import (
 // the minimal "lead class → skill name" routing from docs/exploit-skills-design.md;
 // extend it by one line as each exploitation skill lands. A routed skill that an
 // agent cannot see is filtered out at render time (SkillRoutingBlock), so listing a
-// not-yet-shipped or not-yet-enabled skill here is harmless.
+// not-yet-shipped or not-yet-enabled skill here is harmless — the Phase-2 rows below
+// stay inert (their skills aren't on disk / visible yet) until those skills ship, so
+// a Phase-2 skills PR need not touch this file.
 var skillRouting = []struct {
 	class string
 	skill string
 }{
+	// Phase 1 (shipped).
 	{"sqli", "exploit-sqli"},
 	{"xss", "exploit-xss"},
+	// Phase 2 (forward entries; inert until the skills ship + are visible).
+	{"command_injection", "exploit-cmdi"},
+	{"ssti", "exploit-ssti"},
+	{"template_injection", "exploit-ssti"},
+	{"path_traversal", "exploit-traversal-lfi"},
+	{"lfi", "exploit-traversal-lfi"},
 }
 
 // SkillRoutingBlock renders a class→skill routing hint for the agent's VISIBLE skills
