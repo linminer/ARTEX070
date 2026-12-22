@@ -159,6 +159,39 @@ class PerSkillTallyTests(unittest.TestCase):
         self.assertEqual(skill_eval.per_skill_tally([], []), {"skills": [], "unmapped_ground_truth": []})
 
 
+class FiredDimensionTests(unittest.TestCase):
+    def test_fired_omitted_when_no_ledger(self):
+        res = skill_eval.per_skill_tally([gt("GT-1", ["SQL injection"])], [])
+        self.assertNotIn("fired", res["skills"][0])
+        self.assertNotIn("fired_unattributed", res)
+
+    def test_fired_flag_distinguishes_loaded_from_not_loaded(self):
+        gts = [gt("GT-1", ["SQL injection"]), gt("GT-2", ["XSS"])]
+        # sqli fired but nothing credited; xss never fired.
+        res = skill_eval.per_skill_tally(gts, [], fired_skills=["exploit-sqli"])
+        by_skill = {s["skill"]: s for s in res["skills"]}
+        self.assertTrue(by_skill["exploit-sqli"]["fired"])
+        self.assertEqual(by_skill["exploit-sqli"]["credited"], 0)  # ran but did not land
+        self.assertFalse(by_skill["exploit-xss"]["fired"])         # never loaded
+
+    def test_fired_set_is_normalized_and_tolerant(self):
+        res = skill_eval.per_skill_tally(
+            [gt("GT-1", ["SQL injection"])], [], fired_skills=["  exploit-sqli  ", "", None])
+        self.assertTrue(res["skills"][0]["fired"])
+
+    def test_fired_unattributed_lists_only_exploit_skills_without_ground_truth(self):
+        gts = [gt("GT-1", ["SQL injection"])]  # only exploit-sqli is attributed
+        res = skill_eval.per_skill_tally(
+            gts, [], fired_skills=["exploit-sqli", "exploit-cmdi", "api-recon", "codeaudit"])
+        # exploit-cmdi fired but owns no GT here; api-recon/codeaudit are not exploit skills.
+        self.assertEqual(res["fired_unattributed"], ["exploit-cmdi"])
+
+    def test_fired_unattributed_empty_when_all_fired_skills_attributed(self):
+        gts = [gt("GT-1", ["SQL injection"])]
+        res = skill_eval.per_skill_tally(gts, [], fired_skills=["exploit-sqli"])
+        self.assertEqual(res["fired_unattributed"], [])
+
+
 class TallyWiringTests(unittest.TestCase):
     """The per_skill block is produced by run_bench.tally and respects the same
     credit rules (unproven / reused matches never reach the per-skill rollup)."""
@@ -185,6 +218,16 @@ class TallyWiringTests(unittest.TestCase):
         self.assertEqual(by_skill["exploit-sqli"]["credited"], 1)
         self.assertEqual(by_skill["exploit-xss"]["credited"], 0)
         self.assertEqual(result["per_skill"]["unmapped_ground_truth"], [])
+        # No ledger passed -> fired dimension absent.
+        self.assertNotIn("fired", by_skill["exploit-sqli"])
+
+    def test_tally_threads_fired_skills_through(self):
+        gts = [self._gt("GT-1", ["SQL injection"], "exploit-sqli")]
+        verdicts = [{"gt_id": "GT-1", "detected": True, "matched_finding_id": 1,
+                     "gates": {"component": True, "class": True, "keywords": True, "proof": True}}]
+        result = run_bench.tally(gts, verdicts, [{"id": 1, "name": "sqli"}], [],
+                                 fired_skills=["exploit-sqli"])
+        self.assertTrue(result["per_skill"]["skills"][0]["fired"])
 
 
 if __name__ == "__main__":
