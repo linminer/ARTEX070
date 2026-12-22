@@ -14,6 +14,8 @@ import { SSEStream } from "@/lib/sse";
 import type {
   ActiveFindingRetest,
   Activity,
+  AdjudicatedEdge,
+  AdjudicateResult,
   AdminUser,
   AdminUserSession,
   Agent,
@@ -800,6 +802,12 @@ export const api = {
   // attackPaths returns the attack paths enumerated across the finding-links graph:
   // end-to-end chains with their worst severity and weakest link, plus keystone findings.
   attackPaths: () => get<AttackPathReport>("/exploration/attack-path/paths"),
+  // edgeAdjudications lists the finding-link edges the evidence-grounded judge has ruled
+  // on, newest first — each heuristic assertion beside its verdict. Reading is never gated.
+  edgeAdjudications: () => get<AdjudicatedEdge[]>("/exploration/edges/adjudications"),
+  // adjudicateEdges runs one adjudication pass over the heuristic-edge backlog (gated on
+  // edge_adjudication_enabled) and returns the verdict breakdown.
+  adjudicateEdges: () => post<AdjudicateResult>("/exploration/edges/adjudicate", {}),
   // exportFindings triggers the findings page export and downloads the file. scope=selected
   // sends ids (a finding_id list); scope=filtered sends the current filters (the FindingQuery filter fields); scope=all ignores filters.
   exportFindings: async (opts: {
@@ -997,12 +1005,10 @@ export const api = {
     get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/findings/${id}/attack-path`),
   // WAFIR: the finding's live virtual-patch rule(s). At most one live rule per
   // finding, so `rules` is normally 0 or 1 long.
-  findingWAFIR: (id: string) =>
-    get<{ finding_id: string; rules: WAFIRRule[] }>(`/exploration/findings/${id}/wafir`),
+  findingWAFIR: (id: string) => get<{ finding_id: string; rules: WAFIRRule[] }>(`/exploration/findings/${id}/wafir`),
   // Synthesize (or re-synthesize) the finding's WAFIR rule now. Returns the stored
   // rule; a non-representable or unproven finding yields an error from the server.
-  generateFindingWAFIR: (id: string) =>
-    post<WAFIRRule>(`/exploration/findings/${id}/wafir`, {}),
+  generateFindingWAFIR: (id: string) => post<WAFIRRule>(`/exploration/findings/${id}/wafir`, {}),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
   setFindingReportState: (id: string, report_state: FindingReportState) =>
     patch<Finding>(`/exploration/findings/${id}`, { report_state }),

@@ -1258,6 +1258,9 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/findings/dedupe", perm.Authenticated, s.dedupeFindings)
 	s.handle(mux, "POST /api/exploration/attack-path/infer-llm", perm.Authenticated, s.inferLLMChains)
 	s.handle(mux, "POST /api/exploration/attack-path/eval", perm.Authenticated, s.evalLLMChains)
+	s.handle(mux, "POST /api/exploration/edges/adjudicate", perm.Authenticated, s.adjudicateEdges)
+	s.handle(mux, "POST /api/exploration/edges/adjudicate/eval", perm.Authenticated, s.evalEdgeAdjudicator)
+	s.handle(mux, "GET /api/exploration/edges/adjudications", perm.Authenticated, s.listAdjudicatedEdges)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
 	s.handle(mux, "POST /api/exploration/wafir/generate", perm.Authenticated, s.generateWAFIR)
@@ -4798,27 +4801,28 @@ func (s *Server) settingsPayload() map[string]any {
 		// Auto-approve agent scope (default off): when on, agent/auto-discovered
 		// network scope is operator-approved on write, so worker egress opens at
 		// once and the scope-approval banner never blocks an agent. See db.SettingAutoApproveScope.
-		"scope_auto_approve":       s.m.pg.GetBool(db.SettingAutoApproveScope, false),
-		"triage_profile_id":        s.triageProfileID(),
-		"triage_min_confidence":    s.triageMinConfidence(),
-		"corpus_brief_enabled":     s.m.CorpusBriefEnabled(),
-		"wafir_enabled":            s.m.WAFIRGenerationEnabled(),
-		"llm_record":               s.m.LLMRecordEnabled(),
-		"web_search_enabled":       on,
-		"web_search_backend":       backend,
-		"brave_key_set":            strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":           strings.TrimSpace(tavilyKey) != "",
-		"keenable_key_set":         strings.TrimSpace(keenableKey) != "",
-		"web_search_proxy":         maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
-		"web_search_proxy_set":     proxy != "",
-		"global_proxy":             maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
-		"global_proxy_set":         globalProxy != "",
-		"global_proxy_pool_entry":  poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
-		"python_interpreter":       strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
-		"workers":                  s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
-		"retest_concurrency":       s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
-		"task_concurrency_enabled": concOn,                      // task concurrency cap switch (default off)
-		"task_concurrency_limit":   concLimit,                   // max simultaneously running tasks (default 5 when enabled)
+		"scope_auto_approve":        s.m.pg.GetBool(db.SettingAutoApproveScope, false),
+		"triage_profile_id":         s.triageProfileID(),
+		"triage_min_confidence":     s.triageMinConfidence(),
+		"corpus_brief_enabled":      s.m.CorpusBriefEnabled(),
+		"wafir_enabled":             s.m.WAFIRGenerationEnabled(),
+		"edge_adjudication_enabled": s.m.EdgeAdjudicationEnabled(),
+		"llm_record":                s.m.LLMRecordEnabled(),
+		"web_search_enabled":        on,
+		"web_search_backend":        backend,
+		"brave_key_set":             strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":            strings.TrimSpace(tavilyKey) != "",
+		"keenable_key_set":          strings.TrimSpace(keenableKey) != "",
+		"web_search_proxy":          maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
+		"web_search_proxy_set":      proxy != "",
+		"global_proxy":              maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
+		"global_proxy_set":          globalProxy != "",
+		"global_proxy_pool_entry":   poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
+		"python_interpreter":        strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
+		"workers":                   s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
+		"retest_concurrency":        s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
+		"task_concurrency_enabled":  concOn,                      // task concurrency cap switch (default off)
+		"task_concurrency_limit":    concLimit,                   // max simultaneously running tasks (default 5 when enabled)
 		// LLM failover pool. Default off; when on, agents on the global active profile automatically
 		// switch to the next profile when the current one is unavailable. bind_fallback only matters when the pool is on (default off).
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
@@ -4944,6 +4948,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		CorpusBriefEnabled *bool `json:"corpus_brief_enabled"`
 		// WAFIR rule generation switch (default off). Read per generation request.
 		WAFIREnabled *bool `json:"wafir_enabled"`
+		// Edge-adjudicator switch (default off). Read per adjudication request.
+		EdgeAdjudicationEnabled *bool `json:"edge_adjudication_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
@@ -5136,6 +5142,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.WAFIREnabled != nil {
 		// Read per generation request; toggling applies to the next generate call.
 		if err := s.m.SetWAFIRGeneration(*req.WAFIREnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.EdgeAdjudicationEnabled != nil {
+		// Read per adjudication request; toggling applies to the next adjudicate call.
+		if err := s.m.SetEdgeAdjudication(*req.EdgeAdjudicationEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

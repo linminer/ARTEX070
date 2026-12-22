@@ -43,6 +43,16 @@ const (
 // free text, so cap it rather than trust its length.
 const maxEdgeRationale = 4000
 
+// notRefutedPredicate is a SQL boolean over a finding_links row aliased `l`: true
+// unless the edge's LATEST adjudication verdict is 'refuted'. The evidence-grounded
+// judge refuted the edge, so it must stop driving the consumers of the graph —
+// attack-path risk uplift, the credential-dependency retest guard, and chain
+// ordering (Phase C). With no adjudication the COALESCE yields ” (kept), so splicing
+// this into a query is a NO-OP until the adjudicator has run. It is the SQL counterpart
+// of EffectiveFindingLinks' refuted-exclusion for callers that read finding_links
+// directly rather than through that reader. The table MUST be aliased `l`.
+const notRefutedPredicate = `COALESCE((SELECT a.verdict FROM finding_link_adjudication a WHERE a.finding_link_id = l.id ORDER BY a.id DESC LIMIT 1), '') <> 'refuted'`
+
 // defaultEdgeAdjudicationCandidates caps how many edges the judge considers when the
 // caller passes no limit; the query orders most-severe first so the edges that most
 // affect attack-path risk survive the cap. Mirrors defaultChainCandidates.

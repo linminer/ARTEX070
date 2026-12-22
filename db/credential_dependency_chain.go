@@ -181,6 +181,8 @@ func (d *DB) CredentialDependentsOf(findingID int64) ([]CredentialDependent, err
 	out := []CredentialDependent{}
 	seen := map[int64]bool{}
 
+	// A refuted edge is excluded, so a disproven dependency is not suggested as a
+	// next-retest (Phase C). No-op until adjudication runs.
 	typedRows, err := d.Query(`
 SELECT l.to_finding_id, c.credential_class, l.confidence,
        COALESCE(NULLIF(f.name,''), NULLIF(f.vulnclass,''), 'Uncategorized'),
@@ -189,6 +191,7 @@ FROM finding_link_credential c
 JOIN finding_links l ON l.id = c.link_id
 JOIN findings f ON f.id = l.to_finding_id
 WHERE l.from_finding_id = $1 AND l.to_finding_id IS NOT NULL
+  AND `+notRefutedPredicate+`
 ORDER BY l.id DESC`, findingID)
 	if err != nil {
 		return nil, err
@@ -239,6 +242,7 @@ FROM finding_links l
 JOIN findings f ON f.id = l.to_finding_id
 WHERE l.from_finding_id = $1 AND l.to_finding_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM finding_link_credential c WHERE c.link_id = l.id)
+  AND `+notRefutedPredicate+`
 ORDER BY l.id DESC`, findingID)
 	if err != nil {
 		return nil, err
