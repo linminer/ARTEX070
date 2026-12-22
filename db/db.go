@@ -441,6 +441,10 @@ var builtinSkillVisibility = map[string][]string{
 	"exploit-cmdi":          {"pentest", "worker"},
 	"exploit-ssti":          {"pentest", "worker"},
 	"exploit-traversal-lfi": {"pentest", "worker"},
+	// Phase 3 (docs/exploit-skills-design.md): same default-on posture.
+	"exploit-ssrf":             {"pentest", "worker"},
+	"exploit-deser":            {"pentest", "worker"},
+	"exploit-header-injection": {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
