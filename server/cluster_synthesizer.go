@@ -217,7 +217,7 @@ func (s *Server) runClusterSynthesizer(prov llm.Provider, cfg agent.Config, clus
 	system, user := db.BuildClusterSynthesisPrompt(cluster, members)
 	maxTok := cfg.MaxTokens
 	if maxTok <= 0 {
-		maxTok = 4096
+		maxTok = clusterLLMMaxTokens
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, chainReasonTimeout)
 	defer cancel()

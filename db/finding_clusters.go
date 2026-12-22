@@ -22,8 +22,13 @@ import (
 // overlay an operator confirms, splits, or dismisses.
 
 // defaultClusterCandidates caps the digest when the caller gives no limit; the query
-// orders most-severe first so the findings that most need collapsing survive the cap.
-const defaultClusterCandidates = 300
+// orders most-severe first so the findings that most need collapsing survive the cap. The
+// clusterer makes ONE reasoning-model call over the whole digest, and that model spends
+// ~900 output tokens PER FINDING thinking before it emits the JSON — so the cap must stay
+// within the clustering output budget (see clusterLLMMaxTokens) or the answer is truncated
+// and the pass yields nothing. 25 findings (~22k tokens) fits 32768 with headroom; a caller
+// that wants a wider sweep passes an explicit limit and raises the per-profile MaxTokens.
+const defaultClusterCandidates = 25
 
 // clusterExcerptMax bounds each free-text field (summary/evidence) in the digest, keeping
 // the prompt's token cost bounded across hundreds of findings.
