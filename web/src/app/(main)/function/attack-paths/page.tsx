@@ -203,6 +203,8 @@ export default function AttackPathsPage() {
         {t("Chains where findings combine into worse outcomes. Fix the weakest link to break the whole path.")}
       </p>
 
+      <EdgeAdjudicationPanel />
+
       {keystones.length > 0 && (
         <Card>
           <CardHeader>
@@ -266,8 +268,6 @@ export default function AttackPathsPage() {
       </div>
 
       {body}
-
-      <EdgeAdjudicationPanel />
     </div>
   );
 }
