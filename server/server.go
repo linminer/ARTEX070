@@ -1261,6 +1261,11 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/edges/adjudicate", perm.Authenticated, s.adjudicateEdges)
 	s.handle(mux, "POST /api/exploration/edges/adjudicate/eval", perm.Authenticated, s.evalEdgeAdjudicator)
 	s.handle(mux, "GET /api/exploration/edges/adjudications", perm.Authenticated, s.listAdjudicatedEdges)
+	s.handle(mux, "POST /api/exploration/findings/cluster", perm.Authenticated, s.clusterFindings)
+	s.handle(mux, "GET /api/exploration/clusters", perm.Authenticated, s.listClusters)
+	s.handle(mux, "PATCH /api/exploration/clusters/{id}", perm.Authenticated, s.setClusterStatus)
+	s.handle(mux, "POST /api/exploration/clusters/{id}/synthesize", perm.Authenticated, s.synthesizeCluster)
+	s.handle(mux, "GET /api/exploration/findings/{id}/cluster", perm.Authenticated, s.findingClusterInfo)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
 	s.handle(mux, "POST /api/exploration/wafir/generate", perm.Authenticated, s.generateWAFIR)
@@ -3122,7 +3127,17 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	switch format {
 	case "md-single":
 		setDownload("text/markdown; charset=utf-8", base+".md")
-		_, _ = w.Write([]byte(report.FindingsMarkdown(fs, now)))
+		// Lead the combined report with the confirmed root-cause clusters that group
+		// these findings (best-effort: a read failure just omits the section).
+		ids := make([]int64, len(fs))
+		for i, f := range fs {
+			ids[i] = f.ID
+		}
+		clusters, members, cerr := s.m.pg.ClustersForFindings(ids)
+		if cerr != nil {
+			log.Printf("[clusters] export cluster lookup failed — omitting cluster section: %v", cerr)
+		}
+		_, _ = w.Write([]byte(report.FindingsMarkdownWithClusters(fs, clusters, members, now)))
 	case "md-zip":
 		path := filepath.Join(stage, "findings.zip")
 		if err := buildFindingsEvidenceZip(path, fs, stage, now); err != nil {
@@ -4801,28 +4816,29 @@ func (s *Server) settingsPayload() map[string]any {
 		// Auto-approve agent scope (default off): when on, agent/auto-discovered
 		// network scope is operator-approved on write, so worker egress opens at
 		// once and the scope-approval banner never blocks an agent. See db.SettingAutoApproveScope.
-		"scope_auto_approve":        s.m.pg.GetBool(db.SettingAutoApproveScope, false),
-		"triage_profile_id":         s.triageProfileID(),
-		"triage_min_confidence":     s.triageMinConfidence(),
-		"corpus_brief_enabled":      s.m.CorpusBriefEnabled(),
-		"wafir_enabled":             s.m.WAFIRGenerationEnabled(),
-		"edge_adjudication_enabled": s.m.EdgeAdjudicationEnabled(),
-		"llm_record":                s.m.LLMRecordEnabled(),
-		"web_search_enabled":        on,
-		"web_search_backend":        backend,
-		"brave_key_set":             strings.TrimSpace(braveKey) != "",
-		"tavily_key_set":            strings.TrimSpace(tavilyKey) != "",
-		"keenable_key_set":          strings.TrimSpace(keenableKey) != "",
-		"web_search_proxy":          maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
-		"web_search_proxy_set":      proxy != "",
-		"global_proxy":              maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
-		"global_proxy_set":          globalProxy != "",
-		"global_proxy_pool_entry":   poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
-		"python_interpreter":        strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
-		"workers":                   s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
-		"retest_concurrency":        s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
-		"task_concurrency_enabled":  concOn,                      // task concurrency cap switch (default off)
-		"task_concurrency_limit":    concLimit,                   // max simultaneously running tasks (default 5 when enabled)
+		"scope_auto_approve":            s.m.pg.GetBool(db.SettingAutoApproveScope, false),
+		"triage_profile_id":             s.triageProfileID(),
+		"triage_min_confidence":         s.triageMinConfidence(),
+		"corpus_brief_enabled":          s.m.CorpusBriefEnabled(),
+		"wafir_enabled":                 s.m.WAFIRGenerationEnabled(),
+		"edge_adjudication_enabled":     s.m.EdgeAdjudicationEnabled(),
+		"root_cause_clustering_enabled": s.m.RootCauseClusteringEnabled(),
+		"llm_record":                    s.m.LLMRecordEnabled(),
+		"web_search_enabled":            on,
+		"web_search_backend":            backend,
+		"brave_key_set":                 strings.TrimSpace(braveKey) != "",
+		"tavily_key_set":                strings.TrimSpace(tavilyKey) != "",
+		"keenable_key_set":              strings.TrimSpace(keenableKey) != "",
+		"web_search_proxy":              maskedSecret(proxy), // proxies may carry user:pass: masked when set, "" = direct
+		"web_search_proxy_set":          proxy != "",
+		"global_proxy":                  maskedSecret(globalProxy), // global egress proxy, masked when set, "" = direct
+		"global_proxy_set":              globalProxy != "",
+		"global_proxy_pool_entry":       poolEntry,                   // {id,label} of the active pool entry, null when set by hand or direct
+		"python_interpreter":            strings.TrimSpace(pyStored), // user/auto-set value (empty = use runtime detection)
+		"workers":                       s.m.Workers(),               // number of concurrent worker agents (default 3); applies to tasks started afterwards
+		"retest_concurrency":            s.m.RetestConcurrency(),     // max concurrent retest LLM turns (default 3); applies to retests started afterwards, running ones drain down
+		"task_concurrency_enabled":      concOn,                      // task concurrency cap switch (default off)
+		"task_concurrency_limit":        concLimit,                   // max simultaneously running tasks (default 5 when enabled)
 		// LLM failover pool. Default off; when on, agents on the global active profile automatically
 		// switch to the next profile when the current one is unavailable. bind_fallback only matters when the pool is on (default off).
 		"llm_pool_enabled":       s.m.LLMPoolEnabled(),
@@ -4950,6 +4966,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		WAFIREnabled *bool `json:"wafir_enabled"`
 		// Edge-adjudicator switch (default off). Read per adjudication request.
 		EdgeAdjudicationEnabled *bool `json:"edge_adjudication_enabled"`
+		// Root-cause clustering switch (default off). Read per cluster request.
+		RootCauseClusteringEnabled *bool `json:"root_cause_clustering_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
@@ -5149,6 +5167,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.EdgeAdjudicationEnabled != nil {
 		// Read per adjudication request; toggling applies to the next adjudicate call.
 		if err := s.m.SetEdgeAdjudication(*req.EdgeAdjudicationEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.RootCauseClusteringEnabled != nil {
+		// Read per cluster request; toggling applies to the next cluster call.
+		if err := s.m.SetRootCauseClustering(*req.RootCauseClusteringEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

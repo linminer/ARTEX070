@@ -813,6 +813,34 @@ export interface AdjudicateResult {
   stop_reason?: string;
 }
 
+// A root-cause cluster: findings that share one underlying defect, grouped for remediation.
+export type ClusterStatus = "proposed" | "confirmed" | "dismissed";
+
+export interface ClusterMember {
+  finding_id: number;
+  role: "canonical" | "member";
+  ref_code: string;
+  severity: string;
+  vulnclass: string;
+  name: string;
+}
+
+export interface Cluster {
+  id: number;
+  company_id: number | null;
+  title: string;
+  root_cause: string;
+  synthesized_report: string;
+  severity: string;
+  blast_radius?: unknown;
+  status: ClusterStatus;
+  model: string;
+  member_count: number;
+  members: ClusterMember[];
+  created_at: string;
+  updated_at: string;
+}
+
 // FindingQuery is the findings list pagination/filter/sort parameters.
 export interface FindingQuery {
   page: number;
@@ -1530,6 +1558,10 @@ export interface Settings {
   // that reads both endpoints' proof and overlays confirmed/refuted/revised on a heuristic
   // finding-link edge. Gates the adjudicate pass; reading the verdicts is never gated.
   edge_adjudication_enabled?: boolean;
+  // Root-cause clustering (off by default): when on, operators can run the clusterer over
+  // verified findings and synthesize a per-cluster root-cause report. Gates the cluster /
+  // synthesize endpoints; reading clusters is never gated. Read per request.
+  root_cause_clustering_enabled?: boolean;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link

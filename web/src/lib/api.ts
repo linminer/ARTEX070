@@ -33,6 +33,8 @@ import type {
   ChatAttachment,
   ChatBridge,
   ChatBridgeIdentity,
+  Cluster,
+  ClusterStatus,
   CommandRecord,
   Company,
   CompanyScopeMutation,
@@ -1009,6 +1011,35 @@ export const api = {
   // Synthesize (or re-synthesize) the finding's WAFIR rule now. Returns the stored
   // rule; a non-representable or unproven finding yields an error from the server.
   generateFindingWAFIR: (id: string) => post<WAFIRRule>(`/exploration/findings/${id}/wafir`, {}),
+  // Root-cause clusters: findings grouped by a shared underlying defect. Reading is never
+  // gated; generate/vet/synthesize require the root_cause_clustering setting.
+  clusters: (companyId?: number, includeDismissed = false) => {
+    const p = new URLSearchParams();
+    if (companyId && companyId > 0) p.set("company_id", String(companyId));
+    if (includeDismissed) p.set("include_dismissed", "1");
+    const qs = p.toString();
+    return get<{ clusters: Cluster[]; company_id: number }>(`/exploration/clusters${qs ? `?${qs}` : ""}`).then((r) =>
+      arr(r.clusters),
+    );
+  },
+  // The active cluster a finding belongs to (or null) — drives the finding detail badge.
+  findingCluster: (id: string) =>
+    get<{ cluster: Cluster | null }>(`/exploration/findings/${encodeURIComponent(id)}/cluster`).then((r) => r.cluster),
+  // Run the clusterer over verified findings (company-scoped or instance-wide).
+  generateClusters: (companyId?: number) =>
+    post<{ created: number; members: number; proposed: number; candidates: number }>(
+      `/exploration/findings/cluster${companyId && companyId > 0 ? `?company_id=${companyId}` : ""}`,
+      {},
+    ),
+  // Vet a cluster: confirm / dismiss / re-propose. Dismiss frees its members.
+  setClusterStatus: (id: number, status: ClusterStatus) =>
+    patch<{ id: number; status: ClusterStatus }>(`/exploration/clusters/${id}`, { status }),
+  // Synthesize (or re-synthesize) a cluster's root-cause report now.
+  synthesizeCluster: (id: number) =>
+    post<{ id: number; members: number; severity: string; model: string }>(
+      `/exploration/clusters/${id}/synthesize`,
+      {},
+    ),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
   setFindingReportState: (id: string, report_state: FindingReportState) =>
     patch<Finding>(`/exploration/findings/${id}`, { report_state }),
