@@ -128,11 +128,21 @@ func (s *Server) confirmedPairsAmong(cands []db.ClusterCandidate) [][2]string {
 // It does NOT persist or resolve refs — the caller resolves (ResolveClusterProposals) and
 // saves (SaveClusters). Extracting it mirrors runChainReasoner and lets a future eval run
 // many backends dry over the same corpus.
+// clusterLLMMaxTokens is the output budget for the clustering LLM calls (the clusterer and
+// the synthesizer). The configured models are reasoning models whose thinking counts against
+// this budget, and a corpus digest needs roughly ~900 reasoning tokens PER FINDING before the
+// JSON answer. At the old 4096 cap the reasoning consumed the entire budget and the answer was
+// never emitted (empty text, stop_reason "max_tokens"), so a pass produced zero clusters.
+// 32768 fits the reasoning plus the final array for a default-capped batch (see
+// defaultClusterCandidates) with headroom; a caller digesting a larger explicit batch can
+// raise the per-profile MaxTokens beyond this.
+const clusterLLMMaxTokens = 32768
+
 func (s *Server) runFindingClusterer(prov llm.Provider, cfg agent.Config, cands []db.ClusterCandidate, confirmedPairs [][2]string) ([]db.ParsedCluster, string, error) {
 	system, user := db.BuildClusterPrompt(cands, confirmedPairs)
 	maxTok := cfg.MaxTokens
 	if maxTok <= 0 {
-		maxTok = 4096
+		maxTok = clusterLLMMaxTokens
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, chainReasonTimeout)
 	defer cancel()
