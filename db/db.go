@@ -437,6 +437,10 @@ var builtinSkillVisibility = map[string][]string{
 	// the egress proxy, target gate, and intercept approvals.
 	"exploit-sqli": {"pentest", "worker"},
 	"exploit-xss":  {"pentest", "worker"},
+	// Phase 2 (docs/exploit-skills-design.md): same default-on posture.
+	"exploit-cmdi":          {"pentest", "worker"},
+	"exploit-ssti":          {"pentest", "worker"},
+	"exploit-traversal-lfi": {"pentest", "worker"},
 }
 
 // seedBuiltinSkillVisibility binds the shipped built-in skills to their default
