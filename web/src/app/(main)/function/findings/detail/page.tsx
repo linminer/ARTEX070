@@ -39,6 +39,7 @@ import {
   VerificationBadge,
 } from "../_components/findings-table";
 import { FindingAttackPathView } from "./attack-path";
+import { FindingClusterBadge } from "./cluster-badge";
 import { FindingLineageView } from "./lineage";
 import { FindingMitigationView } from "./mitigation";
 
@@ -255,6 +256,7 @@ function FindingDetailInner() {
                   <p className="text-sm leading-relaxed whitespace-pre-wrap">{finding.summary || t("(no digest)")}</p>
                 </CardContent>
               </Card>
+              <FindingClusterBadge findingId={id} />
               {remediation && (
                 <Card className="border-primary/40 bg-primary/5">
                   <CardHeader className="flex-row items-center justify-between">
