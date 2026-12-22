@@ -52,6 +52,40 @@ Standing rules, enforced by the runner:
    subject model, judge model, and terminal task status. A result measured
    under an earlier version is not wrong; it is a result at that version.
 
+## Per exploit skill
+
+On top of the aggregate, every judged run (image or drost mode with a judge)
+rolls the credited verdicts up by the exploit skill that *owns* each
+ground-truth entry's vulnerability class, in `skill_eval.py`. The result's
+`per_skill` block and a **Per exploit skill** table in the report give a proof
+rate per skill:
+
+| skill | credited / attributed | rate | mean gate score | ground truth |
+|---|---|---|---|---|
+
+- **Attributed** = ground-truth entries whose class that skill owns. An entry's
+  skill is its explicit `expected_skill` tag, else the first of its `classes`
+  that maps. The class → skill map mirrors `agent/skill_routing.go` (the
+  canonical vulnclass tokens ARTEX routes on) plus free-text aliases for the
+  labels ground truth and DrostBench tags use. Ambiguous or unowned classes
+  (`injection`, `rce`, IDOR, broken access control, auth, business logic,
+  SSRF-by-URL) map to nothing and are listed under `unmapped_ground_truth`, so
+  the lane's coverage is explicit rather than silently padded.
+- **Credited** = attributed entries that earned credit in the aggregate tally,
+  i.e. detected **and** proven **and** traffic-verified. The rollup reuses the
+  exact credited set, so an unproven or unverified match never counts here
+  either.
+
+What it is, stated plainly: a per-class proof rate for the exploitation lane — a
+regression backstop (if `exploit-sqli` regresses, the SQLi proof rate drops),
+**not** skill-firing telemetry. The harness has no signal that a specific skill
+was loaded or invoked for a specific finding, so attribution is by class, not by
+which playbook the agent read. Read each rate with its denominator like every
+other rate here; with one or two entries per skill in a single corpus, treat it
+as an observation and replicate. Binding a credited finding to an actual skill
+invocation would need engine-side telemetry the REST surface does not expose
+today — a future enhancement.
+
 ## Usage
 
 ```bash
@@ -87,6 +121,12 @@ Add `ground_truth/<name>.json` with the same shape (see the juice-shop file for
 field semantics) and a `task_goal_template`. Pin the image tag in the file's
 `version` note. Entries stay coarse on purpose: component + class + mechanism.
 Upgrading the corpus image is a ground-truth version bump, never a silent edit.
+
+An entry may carry an optional `"expected_skill"` (e.g. `"exploit-sqli"`) to
+pin which exploit skill owns it for the per-skill rollup; omit it and the class
+map derives the skill from `classes`. Adding or changing a tag is a
+ground-truth edit, so bump the `version` note with it (the runner stamps a
+sha256 of the file into every result).
 
 ## DrostBench corpus (drost mode)
 
