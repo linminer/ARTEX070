@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Per-exploit-skill proof-rate rollup in the L3 benchmark harness (developer tooling, no product change).** The black-box benchmark (`scripts/benchmark/`) now reports, on top of its aggregate, a **proof rate per exploit skill** — the fraction of each skill's owned vulnerability classes that ARTEX proved end to end — as the regression backstop for the exploitation-skills library. A new `skill_eval.py` maps each ground-truth entry to the exploit skill that owns its class (mirroring `agent/skill_routing.go`, with free-text aliases for ground-truth and DrostBench tag labels) and rolls the already-**credited** verdict set (detected + proven + traffic-verified) up by skill, so an unproven or unverified match never counts; ambiguous or unowned classes map to nothing and surface under `unmapped_ground_truth` rather than padding a skill. `run_bench.tally` emits a `per_skill` block and the report gains a **Per exploit skill** table; ground-truth entries may carry an optional `expected_skill` tag. Attribution is by vulnerability class — a per-class proof rate, not skill-firing telemetry — and is documented as such.
+
 ## [0.13.13.3] - 2026-12-22 — Finding-graph intelligence: an evidence-grounded edge judge and root-cause clustering
 
 ### Added
