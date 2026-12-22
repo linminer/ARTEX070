@@ -1441,6 +1441,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/skills/upload", perm.Authenticated, s.fsUploadSkill)
 	s.handle(mux, "DELETE /api/skills/{name}", perm.Authenticated, s.fsDeleteSkill)
 	s.handle(mux, "GET /api/skills/missing", perm.Authenticated, s.fsMissingSkills)   // names of skills that were invoked but do not exist
+	s.handle(mux, "GET /api/skills/usage", perm.Authenticated, s.fsTaskSkillUsage)    // which skills one task actually loaded (?task=ID)
 	s.handle(mux, "GET /api/skills/{name}/usage", perm.Authenticated, s.fsSkillUsage) // recent invocations of one skill
 	s.handle(mux, "PUT /api/skills/{name}/meta", perm.Authenticated, s.fsUpdateSkillMeta)
 	s.handle(mux, "POST /api/skills/{name}/dirs", perm.Authenticated, s.fsCreateDir)

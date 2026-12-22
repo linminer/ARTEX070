@@ -150,7 +150,11 @@ def gate_score_of_6(gates: dict) -> int:
     )
 
 
-def per_skill_tally(gt_findings: list[dict], credited_verdicts: list[dict]) -> dict:
+def per_skill_tally(
+    gt_findings: list[dict],
+    credited_verdicts: list[dict],
+    fired_skills: list | set | None = None,
+) -> dict:
     """Roll credited verdicts up by owning exploit skill.
 
     `gt_findings` is the ground-truth list; `credited_verdicts` is the set of
@@ -159,11 +163,24 @@ def per_skill_tally(gt_findings: list[dict], credited_verdicts: list[dict]) -> d
     per skill, how many of its attributed ground-truth entries were credited,
     and the mean gate score of those that were.
 
-    Returns {"skills": [...], "unmapped_ground_truth": [...]}. `skills` is
-    sorted by skill name; each item carries attributed/credited counts, the
-    detection rate, the mean gate score (None when nothing was credited), and
-    the attributed ground-truth ids. `unmapped_ground_truth` lists the ids of
-    entries no exploit skill owns, so the lane's coverage is transparent.
+    `fired_skills`, when given, is the set of skill names the run's agents
+    actually loaded (the always-on `skill_usage` ledger, via
+    `GET /api/skills/usage?task=ID`). It upgrades attribution from "a finding
+    of this skill's class was proven" to "this skill actually fired": each skill
+    row then carries `fired`, and `fired=False, credited=0` (never loaded: a
+    routing or visibility gap) is distinguished from `fired=True, credited=0`
+    (loaded but exploitation did not land). Pass None (the default) when no
+    ledger is available -- older server, usage off -- and the `fired` dimension
+    is omitted entirely, leaving the class-attributed rollup unchanged.
+
+    Returns {"skills": [...], "unmapped_ground_truth": [...]}, plus
+    "fired_unattributed" when `fired_skills` is given. `skills` is sorted by
+    skill name; each item carries attributed/credited counts, the detection
+    rate, the mean gate score (None when nothing was credited), the attributed
+    ground-truth ids, and (when a ledger is given) `fired`.
+    `unmapped_ground_truth` lists the ids of entries no exploit skill owns.
+    `fired_unattributed` lists exploit skills that fired but own no ground-truth
+    entry in this corpus -- fired capability the corpus does not exercise.
     """
     credited_ids: set = set()
     credited_gates: dict = {}
@@ -175,6 +192,10 @@ def per_skill_tally(gt_findings: list[dict], credited_verdicts: list[dict]) -> d
             continue
         credited_ids.add(gid)
         credited_gates[gid] = v.get("gates") or {}
+
+    fired: set | None = None
+    if fired_skills is not None:
+        fired = {str(s).strip() for s in fired_skills if str(s).strip()}
 
     grouped: dict = {}
     unmapped: list = []
@@ -198,12 +219,21 @@ def per_skill_tally(gt_findings: list[dict], credited_verdicts: list[dict]) -> d
         attributed = len(bucket["attributed"])
         credited = len(bucket["credited"])
         scores = bucket["gate_scores"]
-        skills.append({
+        row = {
             "skill": skill,
             "attributed": attributed,
             "credited": credited,
             "detection_rate": round(credited / attributed, 4) if attributed else 0.0,
             "mean_gate_score_of_6": round(sum(scores) / len(scores), 2) if scores else None,
             "ground_truth_ids": bucket["attributed"],
-        })
-    return {"skills": skills, "unmapped_ground_truth": unmapped}
+        }
+        if fired is not None:
+            row["fired"] = skill in fired
+        skills.append(row)
+
+    result = {"skills": skills, "unmapped_ground_truth": unmapped}
+    if fired is not None:
+        attributed_skills = set(grouped)
+        result["fired_unattributed"] = sorted(
+            s for s in fired if s in EXPLOIT_SKILLS and s not in attributed_skills)
+    return result

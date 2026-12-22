@@ -76,15 +76,35 @@ rate per skill:
   exact credited set, so an unproven or unverified match never counts here
   either.
 
-What it is, stated plainly: a per-class proof rate for the exploitation lane — a
-regression backstop (if `exploit-sqli` regresses, the SQLi proof rate drops),
-**not** skill-firing telemetry. The harness has no signal that a specific skill
-was loaded or invoked for a specific finding, so attribution is by class, not by
-which playbook the agent read. Read each rate with its denominator like every
-other rate here; with one or two entries per skill in a single corpus, treat it
-as an observation and replicate. Binding a credited finding to an actual skill
-invocation would need engine-side telemetry the REST surface does not expose
-today — a future enhancement.
+**Fired (skill-invocation attribution).** When the ARTEX instance exposes the
+per-task skill-usage ledger (`GET /api/skills/usage?task=ID`, backed by the
+always-on `skill_usage` capture — every `Skill()` load is metered), the runner
+reads which skills the task's agents actually loaded and adds a **fired** column:
+
+| skill | fired | credited / attributed | rate | … |
+|---|---|---|---|---|
+
+This upgrades attribution from "a finding of this skill's class was proven" to
+"this skill actually fired", and separates two very different failures:
+
+- **`fired` + 0 credited** — the playbook ran but the exploit did not land
+  (a capability or hardening result).
+- **not `fired`** — the skill never loaded at all: a routing or visibility gap,
+  not an exploitation failure.
+
+Exploit skills that fired but own no ground truth in the corpus are listed under
+`fired_unattributed` (fired capability the corpus does not exercise). When the
+endpoint is absent (older server) or skill usage is empty, the `fired` column is
+omitted and the rollup degrades cleanly to class attribution.
+
+What it is, stated plainly: a per-skill proof rate for the exploitation lane — a
+regression backstop (if `exploit-sqli` regresses, the SQLi proof rate drops).
+Credit is still by vulnerability class; `fired` tells you whether the owning
+skill ran, but the harness does not yet bind a *specific* credited finding to
+the *specific* invocation that produced it (per-finding attribution would need
+the capture to carry a finding id — a future enhancement). Read each rate with
+its denominator like every other rate here; with one or two entries per skill in
+a single corpus, treat it as an observation and replicate.
 
 ## Usage
 
