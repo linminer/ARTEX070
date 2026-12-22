@@ -34,6 +34,7 @@ import {
 } from "./_state/system-settings-page.reducer";
 import { AttackPathInferenceCard } from "./attack-path-inference-card";
 import { CorpusContextCard } from "./corpus-context-card";
+import { EdgeAdjudicationCard } from "./edge-adjudication-card";
 import { LLMRecordsReclaim } from "./llm-records-reclaim";
 import { NoiseProfileCard } from "./noise-profile-card";
 import { OperatingModeCard } from "./operating-mode-card";
@@ -474,6 +475,7 @@ export default function SystemSettingsPage() {
         <AttackPathInferenceCard />
         <CorpusContextCard />
         <WafirCard />
+        <EdgeAdjudicationCard />
         <DNSLogCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">

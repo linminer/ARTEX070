@@ -1259,6 +1259,8 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/attack-path/infer-llm", perm.Authenticated, s.inferLLMChains)
 	s.handle(mux, "POST /api/exploration/attack-path/eval", perm.Authenticated, s.evalLLMChains)
 	s.handle(mux, "POST /api/exploration/edges/adjudicate", perm.Authenticated, s.adjudicateEdges)
+	s.handle(mux, "POST /api/exploration/edges/adjudicate/eval", perm.Authenticated, s.evalEdgeAdjudicator)
+	s.handle(mux, "GET /api/exploration/edges/adjudications", perm.Authenticated, s.listAdjudicatedEdges)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
 	s.handle(mux, "POST /api/exploration/wafir/generate", perm.Authenticated, s.generateWAFIR)
