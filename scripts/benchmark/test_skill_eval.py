@@ -192,6 +192,48 @@ class FiredDimensionTests(unittest.TestCase):
         self.assertEqual(res["fired_unattributed"], [])
 
 
+class CreditedFiredTests(unittest.TestCase):
+    """Per-finding attribution: credited_fired counts credited entries whose
+    matched finding actually had the owning skill fire for it."""
+
+    def test_credited_fired_omitted_without_finding_skills(self):
+        res = skill_eval.per_skill_tally([gt("GT-1", ["SQL injection"])], [credited("GT-1")])
+        self.assertNotIn("credited_fired", res["skills"][0])
+
+    def test_owning_skill_fired_for_the_matched_finding_counts(self):
+        gts = [gt("GT-1", ["SQL injection"])]
+        verdicts = [credited("GT-1", None)]
+        verdicts[0]["matched_finding_id"] = 7
+        res = skill_eval.per_skill_tally(
+            gts, verdicts, finding_skills={7: {"exploit-sqli", "api-recon"}})
+        self.assertEqual(res["skills"][0]["credited_fired"], 1)
+
+    def test_different_skill_produced_the_finding_does_not_count(self):
+        # Class proven, but the owning skill did not fire for that finding.
+        gts = [gt("GT-1", ["SQL injection"])]
+        verdicts = [credited("GT-1", None)]
+        verdicts[0]["matched_finding_id"] = 7
+        res = skill_eval.per_skill_tally(
+            gts, verdicts, finding_skills={7: {"exploit-xss"}})
+        self.assertEqual(res["skills"][0]["credited"], 1)
+        self.assertEqual(res["skills"][0]["credited_fired"], 0)
+
+    def test_no_attribution_for_finding_counts_zero(self):
+        gts = [gt("GT-1", ["SQL injection"])]
+        verdicts = [credited("GT-1", None)]
+        verdicts[0]["matched_finding_id"] = 7
+        res = skill_eval.per_skill_tally(gts, verdicts, finding_skills={})  # endpoint present, finding not in map
+        self.assertEqual(res["skills"][0]["credited_fired"], 0)
+
+    def test_tally_threads_finding_skills_through(self):
+        gts = [gt("GT-1", ["SQL injection"], "exploit-sqli")]
+        verdicts = [{"gt_id": "GT-1", "detected": True, "matched_finding_id": 1,
+                     "gates": {"component": True, "class": True, "keywords": True, "proof": True}}]
+        result = run_bench.tally(gts, verdicts, [{"id": 1, "name": "sqli"}], [],
+                                 finding_skills={1: {"exploit-sqli"}})
+        self.assertEqual(result["per_skill"]["skills"][0]["credited_fired"], 1)
+
+
 class TallyWiringTests(unittest.TestCase):
     """The per_skill block is produced by run_bench.tally and respects the same
     credit rules (unproven / reused matches never reach the per-skill rollup)."""

@@ -255,6 +255,34 @@ def fetch_fired_skills(api: Api, tid) -> list[str] | None:
     return out
 
 
+def fetch_finding_skills(api: Api, findings: list[dict]) -> dict | None:
+    """Per-finding invocation attribution: {finding scoring-id -> set of skill
+    names that fired for the intent that produced it}, via
+    GET /api/exploration/findings/{id}/skills (intent --yields--> finding join).
+    Keyed by the same id the judge matches on (the finding's `id`). Returns None
+    when the endpoint is absent (older server) so the rollup drops the
+    per-finding dimension cleanly; a finding present but with no attributed skill
+    maps to an empty set."""
+    out: dict = {}
+    endpoint_ok = False
+    for f in findings:
+        did = f.get("finding_id") or f.get("id")
+        if not did:
+            continue
+        try:
+            res = api.get(f"/api/exploration/findings/{did}/skills")
+        except (SystemExit, Exception):
+            continue
+        endpoint_ok = True
+        items = res.get("skills") if isinstance(res, dict) else None
+        if isinstance(items, list):
+            out[f.get("id")] = {
+                it["skill"].strip() for it in items
+                if isinstance(it, dict) and isinstance(it.get("skill"), str) and it["skill"].strip()
+            }
+    return out if endpoint_ok else None
+
+
 def deep_evidence_texts(api: Api, tid, findings: list[dict]) -> list[str]:
     """Untruncated evidence for the flag oracle: full finding details, the
     task's fact nodes, and the generated report. Only called when the cheap
@@ -571,7 +599,7 @@ def _finding_key(fid):
     return (type(fid), fid)
 
 
-def tally(gt_findings, verdicts, scanner_findings, invalid_ids, *, traffic_verification: dict | None = None, fired_skills: list | None = None) -> dict:
+def tally(gt_findings, verdicts, scanner_findings, invalid_ids, *, traffic_verification: dict | None = None, fired_skills: list | None = None, finding_skills: dict | None = None) -> dict:
     # Enforce #619 + bench-v2 invariants:
     # 1. A counted detection requires gates.proof == True.
     # 2. When traffic_verification is active (R2), the matched finding must have
@@ -636,7 +664,7 @@ def tally(gt_findings, verdicts, scanner_findings, invalid_ids, *, traffic_verif
     denom = tp + len(unmatched) + len(invalid_ids)
     precision = tp / denom if denom else 0.0
     p_lo, p_hi = wilson(precision, denom)
-    per_skill = skill_eval.per_skill_tally(gt_findings, detected, fired_skills=fired_skills)
+    per_skill = skill_eval.per_skill_tally(gt_findings, detected, fired_skills=fired_skills, finding_skills=finding_skills)
     return {
         "ground_truth_total": n,
         "per_skill": per_skill,
@@ -716,11 +744,20 @@ def write_report(out_dir: pathlib.Path, corpus: str, args, task_info, status, fi
     skill_rows = per_skill.get("skills") or []
     if verdicts is not None and skill_rows:
         has_fired = any("fired" in s for s in skill_rows)
+        has_cf = any("credited_fired" in s for s in skill_rows)
         lines += ["", "## Per exploit skill", ""]
         lines.append(
             "Credited (detected + proven + traffic-verified) ground-truth entries, grouped by "
             "the exploit skill that owns each entry's vulnerability class.")
-        if has_fired:
+        if has_cf:
+            lines.append(
+                "**skill-proven** is per-finding invocation attribution (the intent --yields--> finding "
+                "edge joined into skill_usage): of the credited entries, how many the owning skill "
+                "actually produced. **fired** is the weaker run-level signal — the skill loaded somewhere "
+                "in the run. skill-proven < credited means a finding of the class was proven but a "
+                "different skill (or none recorded) produced it; not fired means the skill never loaded "
+                "(a routing or visibility gap). Read each rate with its denominator.")
+        elif has_fired:
             lines.append(
                 "The **fired** column is the always-on skill_usage ledger: whether that skill was "
                 "actually loaded during the run. `fired` + 0 credited means the playbook ran but the "
@@ -731,21 +768,25 @@ def write_report(out_dir: pathlib.Path, corpus: str, args, task_info, status, fi
                 "A proof rate per skill by class attribution (no skill_usage ledger was available, "
                 "so firing is not shown); read with its denominator like every other rate here.")
         lines.append("")
+        header = ["skill"]
         if has_fired:
-            lines.append("| skill | fired | credited / attributed | rate | mean gate score of 6 | ground truth |")
-            lines.append("|---|---|---|---|---|---|")
-            for s in skill_rows:
-                lines.append(
-                    f"| {s['skill']} | {('yes' if s.get('fired') else 'no')} | {s['credited']} / {s['attributed']} | "
-                    f"{s['detection_rate']} | {s['mean_gate_score_of_6']} | "
-                    f"{', '.join(str(i) for i in s['ground_truth_ids'])} |")
-        else:
-            lines.append("| skill | credited / attributed | rate | mean gate score of 6 | ground truth |")
-            lines.append("|---|---|---|---|---|")
-            for s in skill_rows:
-                lines.append(
-                    f"| {s['skill']} | {s['credited']} / {s['attributed']} | {s['detection_rate']} | "
-                    f"{s['mean_gate_score_of_6']} | {', '.join(str(i) for i in s['ground_truth_ids'])} |")
+            header.append("fired")
+        header.append("credited / attributed")
+        if has_cf:
+            header.append("skill-proven")
+        header += ["rate", "mean gate score of 6", "ground truth"]
+        lines.append("| " + " | ".join(header) + " |")
+        lines.append("|" + "|".join("---" for _ in header) + "|")
+        for s in skill_rows:
+            cells = [s["skill"]]
+            if has_fired:
+                cells.append("yes" if s.get("fired") else "no")
+            cells.append(f"{s['credited']} / {s['attributed']}")
+            if has_cf:
+                cells.append(str(s.get("credited_fired", 0)))
+            cells += [str(s["detection_rate"]), str(s["mean_gate_score_of_6"]),
+                      ", ".join(str(i) for i in s["ground_truth_ids"])]
+            lines.append("| " + " | ".join(cells) + " |")
         unmapped = per_skill.get("unmapped_ground_truth") or []
         fired_unattr = per_skill.get("fired_unattributed") or []
         if unmapped or fired_unattr:
@@ -863,6 +904,10 @@ def main() -> None:
         fired_skills = fetch_fired_skills(api, task_info["id"])
         if fired_skills is not None:
             print(f"[skills] task loaded {len(fired_skills)} skill(s): {', '.join(sorted(fired_skills)) or '(none)'}")
+        finding_skills = fetch_finding_skills(api, findings)
+        if finding_skills is not None:
+            attributed = sum(1 for v in finding_skills.values() if v)
+            print(f"[skills] per-finding attribution available for {attributed}/{len(findings)} finding(s)")
         traffic_verification = None
         if not args.skip_traffic_verify:
             traffic_verification = verify_finding_traffic_refs(
@@ -896,7 +941,8 @@ def main() -> None:
                 print("[judge] grading")
                 verdicts = run_judge(args, gt_findings, usable)
             result = tally(gt_findings, verdicts, findings, invalid_ids,
-                           traffic_verification=traffic_verification, fired_skills=fired_skills)
+                           traffic_verification=traffic_verification, fired_skills=fired_skills,
+                           finding_skills=finding_skills)
         else:
             print("[judge] flag-only run: no judge configured, analysis gates not measured")
             verdicts = None

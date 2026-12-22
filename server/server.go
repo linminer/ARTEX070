@@ -1253,6 +1253,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.registerReporting(mux)
 	s.handle(mux, "GET /api/exploration/findings/{id}", perm.Authenticated, s.getFinding)
 	s.handle(mux, "GET /api/exploration/findings/{id}/lineage", perm.Authenticated, s.findingLineage)
+	s.handle(mux, "GET /api/exploration/findings/{id}/skills", perm.Authenticated, s.findingSkillUsage) // skills that fired for the intent that produced this finding
 	s.handle(mux, "GET /api/exploration/findings/{id}/attack-path", perm.Authenticated, s.findingAttackPath)
 	s.handle(mux, "POST /api/exploration/attack-path/infer", perm.Authenticated, s.inferAttackPath)
 	s.handle(mux, "POST /api/exploration/findings/dedupe", perm.Authenticated, s.dedupeFindings)
@@ -3198,6 +3199,39 @@ func findingProvenanceInTask(contextTask *Task, findingTaskID *int64) (sourceTas
 // finding's node — the finding node + all its ancestors + edges among them — so
 // the detail page can show "how this finding was reached". Empty {nodes,edges}
 // when the finding has no node/task (e.g. the originating task was deleted).
+// findingSkillUsage lists which skills fired for the intent that produced one
+// finding — per-finding invocation attribution. It follows the finding's
+// producing intent (the intent --yields--> finding edge report_finding records)
+// into the always-on skill_usage ledger. The benchmark harness reads it to
+// confirm the owning exploit skill actually fired for the exact finding it is
+// credited on; a finding with no producing intent returns an empty list.
+func (s *Server) findingSkillUsage(w http.ResponseWriter, r *http.Request) {
+	id := int64(atoiDefault(r.PathValue("id"), 0))
+	if id <= 0 {
+		writeErr(w, 400, "bad finding id")
+		return
+	}
+	f, err := s.m.pg.GetFinding(id)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	if f == nil {
+		writeErr(w, 404, "finding not found")
+		return
+	}
+	if f.NodeID == nil {
+		writeJSON(w, 200, map[string]any{"skills": []any{}})
+		return
+	}
+	skills, err := s.m.pg.SkillsForFindingNode(*f.NodeID)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"skills": skills})
+}
+
 func (s *Server) findingLineage(w http.ResponseWriter, r *http.Request) {
 	id := int64(atoiDefault(r.PathValue("id"), 0))
 	if id <= 0 {

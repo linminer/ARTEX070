@@ -97,14 +97,30 @@ Exploit skills that fired but own no ground truth in the corpus are listed under
 endpoint is absent (older server) or skill usage is empty, the `fired` column is
 omitted and the rollup degrades cleanly to class attribution.
 
+**Skill-proven (per-finding attribution).** `fired` is run-level — the skill
+loaded *somewhere* in the task. When the instance also exposes per-finding skill
+usage (`GET /api/exploration/findings/{id}/skills`), the runner binds each
+credited finding to the skill that actually produced it and adds a **skill-proven**
+column:
+
+| skill | fired | credited / attributed | skill-proven | rate | … |
+|---|---|---|---|---|---|
+
+This is the precise metric: of a skill's credited entries, how many the owning
+skill produced *for the exact finding* it is credited on. The server resolves it
+by following the `intent --yields--> finding` edge that `report_finding` records
+back to the producing intent, then joining the always-on `skill_usage` ledger on
+that intent — no new capture, no finding-id plumbing. **skill-proven < credited**
+means a finding of the class was proven but a *different* skill (or none recorded)
+produced it: the class is covered, but not by the skill you think. When the
+per-finding endpoint is absent, the column is omitted and `fired` (or plain class
+attribution) stands.
+
 What it is, stated plainly: a per-skill proof rate for the exploitation lane — a
-regression backstop (if `exploit-sqli` regresses, the SQLi proof rate drops).
-Credit is still by vulnerability class; `fired` tells you whether the owning
-skill ran, but the harness does not yet bind a *specific* credited finding to
-the *specific* invocation that produced it (per-finding attribution would need
-the capture to carry a finding id — a future enhancement). Read each rate with
-its denominator like every other rate here; with one or two entries per skill in
-a single corpus, treat it as an observation and replicate.
+regression backstop (if `exploit-sqli` regresses, the SQLi proof rate drops) —
+now attributable down to the individual finding. Read each rate with its
+denominator like every other rate here; with one or two entries per skill in a
+single corpus, treat it as an observation and replicate.
 
 ## Usage
 

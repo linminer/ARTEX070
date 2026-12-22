@@ -154,6 +154,7 @@ def per_skill_tally(
     gt_findings: list[dict],
     credited_verdicts: list[dict],
     fired_skills: list | set | None = None,
+    finding_skills: dict | None = None,
 ) -> dict:
     """Roll credited verdicts up by owning exploit skill.
 
@@ -173,17 +174,29 @@ def per_skill_tally(
     ledger is available -- older server, usage off -- and the `fired` dimension
     is omitted entirely, leaving the class-attributed rollup unchanged.
 
+    `finding_skills`, when given, is per-finding invocation attribution:
+    {matched scanner-finding id -> set of skill names that fired for the intent
+    that produced that finding} (from `GET /api/exploration/findings/{id}/skills`,
+    which follows the intent --yields--> finding edge into skill_usage). It is
+    the precise form of `fired`: each skill row then carries `credited_fired` --
+    how many of its credited entries had the owning skill fire for the *exact*
+    finding it is credited on, not merely somewhere in the run. `credited_fired
+    == credited` is clean attribution; a shortfall means a finding of the skill's
+    class was proven but a *different* skill (or none recorded) produced it.
+
     Returns {"skills": [...], "unmapped_ground_truth": [...]}, plus
     "fired_unattributed" when `fired_skills` is given. `skills` is sorted by
     skill name; each item carries attributed/credited counts, the detection
     rate, the mean gate score (None when nothing was credited), the attributed
-    ground-truth ids, and (when a ledger is given) `fired`.
+    ground-truth ids, (when a ledger is given) `fired`, and (when
+    `finding_skills` is given) `credited_fired`.
     `unmapped_ground_truth` lists the ids of entries no exploit skill owns.
     `fired_unattributed` lists exploit skills that fired but own no ground-truth
     entry in this corpus -- fired capability the corpus does not exercise.
     """
     credited_ids: set = set()
     credited_gates: dict = {}
+    credited_match: dict = {}
     for v in credited_verdicts or []:
         if not isinstance(v, dict):
             continue
@@ -192,6 +205,7 @@ def per_skill_tally(
             continue
         credited_ids.add(gid)
         credited_gates[gid] = v.get("gates") or {}
+        credited_match[gid] = v.get("matched_finding_id")
 
     fired: set | None = None
     if fired_skills is not None:
@@ -207,11 +221,15 @@ def per_skill_tally(
         if not skill:
             unmapped.append(gid)
             continue
-        bucket = grouped.setdefault(skill, {"attributed": [], "credited": [], "gate_scores": []})
+        bucket = grouped.setdefault(skill, {"attributed": [], "credited": [], "gate_scores": [], "credited_fired": 0})
         bucket["attributed"].append(gid)
         if gid in credited_ids:
             bucket["credited"].append(gid)
             bucket["gate_scores"].append(gate_score_of_6(credited_gates.get(gid, {})))
+            if finding_skills is not None:
+                fired_for_finding = finding_skills.get(credited_match.get(gid)) or set()
+                if skill in fired_for_finding:
+                    bucket["credited_fired"] += 1
 
     skills = []
     for skill in sorted(grouped):
@@ -229,6 +247,8 @@ def per_skill_tally(
         }
         if fired is not None:
             row["fired"] = skill in fired
+        if finding_skills is not None:
+            row["credited_fired"] = bucket["credited_fired"]
         skills.append(row)
 
     result = {"skills": skills, "unmapped_ground_truth": unmapped}
