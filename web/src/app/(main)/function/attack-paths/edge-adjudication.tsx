@@ -110,7 +110,12 @@ export function EdgeAdjudicationPanel() {
       .adjudicateEdges()
       .then((r) => {
         toast.success(
-          t("Adjudicated {adjudicated} edge(s): {confirmed} confirmed, {refuted} refuted, {revised} revised.", r),
+          t("Adjudicated {adjudicated} edge(s): {confirmed} confirmed, {refuted} refuted, {revised} revised.", {
+            adjudicated: r.adjudicated,
+            confirmed: r.confirmed,
+            refuted: r.refuted,
+            revised: r.revised,
+          }),
         );
         setRefreshKey((k) => k + 1);
       })
