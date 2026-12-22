@@ -412,6 +412,11 @@ const (
 	// synthesis pass). Default OFF: generation calls an LLM and produces signed
 	// artifacts, so an operator opts in explicitly. See server/wafir_synth.go.
 	settingWAFIREnabled = "wafir_enabled"
+	// settingEdgeAdjudication gates the evidence-grounded edge adjudicator (the on-demand
+	// pass that reads both endpoints' proof and overlays confirmed/refuted/revised on a
+	// heuristic finding_links edge). Default OFF: it calls an LLM per edge, so an operator
+	// opts in explicitly. Read per adjudication request. See server/edge_adjudicator.go.
+	settingEdgeAdjudication = "edge_adjudication_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -873,6 +878,18 @@ func (m *Manager) WAFIRGenerationEnabled() bool {
 // SetWAFIRGeneration persists the WAFIR-generation toggle.
 func (m *Manager) SetWAFIRGeneration(on bool) error {
 	return m.pg.SetBool(settingWAFIREnabled, on)
+}
+
+// EdgeAdjudicationEnabled reports whether the evidence-grounded edge adjudicator is on.
+// Defaults to OFF — adjudication is an explicit operator action (it calls an LLM per
+// heuristic edge to read both endpoints' proof).
+func (m *Manager) EdgeAdjudicationEnabled() bool {
+	return m.pg.GetBool(settingEdgeAdjudication, false)
+}
+
+// SetEdgeAdjudication persists the edge-adjudication toggle.
+func (m *Manager) SetEdgeAdjudication(on bool) error {
+	return m.pg.SetBool(settingEdgeAdjudication, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;
