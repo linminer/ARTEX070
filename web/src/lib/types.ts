@@ -766,6 +766,81 @@ export interface AttackPathReport {
   truncated: boolean;
 }
 
+// EdgeVerdict is the evidence-grounded judge's ruling on a heuristic finding-link edge:
+// confirmed (the dependency is real), refuted (it isn't — the edge is dropped from the
+// effective graph), or revised (real, but the kind was wrong).
+export type EdgeVerdict = "confirmed" | "refuted" | "revised";
+
+// AdjudicatedEndpoint is one end of an adjudicated edge — enough to label it and link to
+// the finding.
+export interface AdjudicatedEndpoint {
+  id: number;
+  ref_code?: string;
+  severity?: Severity | "";
+  name?: string;
+}
+
+// AdjudicatedEdge is one heuristic finding-link edge beside the judge's latest verdict:
+// raw_kind/raw_confidence are the heuristic assertion, verdict/confidence/kind are the
+// overlay. Refuted edges are included — the listing shows the dropped edges too.
+export interface AdjudicatedEdge {
+  link_id: number;
+  raw_kind: string;
+  raw_confidence?: number;
+  source?: string;
+  from: AdjudicatedEndpoint;
+  to: AdjudicatedEndpoint;
+  verdict: EdgeVerdict;
+  confidence?: number;
+  kind?: string;
+  rationale?: string;
+  model?: string;
+  created_at: string;
+}
+
+// AdjudicateResult is the outcome of one edge-adjudication pass: the candidate backlog it
+// worked, the overlays it saved, and the verdict breakdown.
+export interface AdjudicateResult {
+  candidates: number;
+  adjudicated: number;
+  considered: number;
+  confirmed: number;
+  refuted: number;
+  revised: number;
+  failed: number;
+  proposed: number;
+  model?: string;
+  stop_reason?: string;
+}
+
+// A root-cause cluster: findings that share one underlying defect, grouped for remediation.
+export type ClusterStatus = "proposed" | "confirmed" | "dismissed";
+
+export interface ClusterMember {
+  finding_id: number;
+  role: "canonical" | "member";
+  ref_code: string;
+  severity: string;
+  vulnclass: string;
+  name: string;
+}
+
+export interface Cluster {
+  id: number;
+  company_id: number | null;
+  title: string;
+  root_cause: string;
+  synthesized_report: string;
+  severity: string;
+  blast_radius?: unknown;
+  status: ClusterStatus;
+  model: string;
+  member_count: number;
+  members: ClusterMember[];
+  created_at: string;
+  updated_at: string;
+}
+
 // FindingQuery is the findings list pagination/filter/sort parameters.
 export interface FindingQuery {
   page: number;
@@ -1479,6 +1554,14 @@ export interface Settings {
   // portable, signed WAF virtual-patch rule from a verified finding's proof, from the
   // finding's Mitigation tab or the corpus batch endpoint. Gates the generate endpoints.
   wafir_enabled?: boolean;
+  // edge_adjudication_enabled gates the evidence-grounded edge adjudicator — the LLM judge
+  // that reads both endpoints' proof and overlays confirmed/refuted/revised on a heuristic
+  // finding-link edge. Gates the adjudicate pass; reading the verdicts is never gated.
+  edge_adjudication_enabled?: boolean;
+  // Root-cause clustering (off by default): when on, operators can run the clusterer over
+  // verified findings and synthesize a per-cluster root-cause report. Gates the cluster /
+  // synthesize endpoints; reading clusters is never gated. Read per request.
+  root_cause_clustering_enabled?: boolean;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link

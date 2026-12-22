@@ -267,11 +267,17 @@ func enumerateAttackPaths(links []FindingLink, nodes map[int64]AttackPathNode) A
 // AttackPaths enumerates the attack paths in the current finding-links graph. It loads
 // the whole edge set and the metadata of every finding, then runs the pure enumerator.
 // Computed on read, so it always reflects the live graph (inferred and LLM-proposed
-// edges included).
+// edges included). It reads the EFFECTIVE graph: a refuted edge is excluded and a
+// confirmed/revised edge carries its adjudicated kind, so the enumerated paths honor the
+// adjudicator (Phase C). With no adjudications this is identical to the raw graph.
 func (d *DB) AttackPaths() (AttackPathReport, error) {
-	links, err := d.AllFindingLinks()
+	eff, err := d.EffectiveFindingLinks()
 	if err != nil {
 		return AttackPathReport{}, err
+	}
+	links := make([]FindingLink, len(eff))
+	for i, e := range eff {
+		links[i] = e.FindingLink // embedded edge carries the effective kind/confidence
 	}
 	nodes := make(map[int64]AttackPathNode)
 	// Fixed, resolved, false-positive and duplicate findings are no longer live attack

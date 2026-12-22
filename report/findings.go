@@ -3,10 +3,12 @@ package report
 import (
 	"bytes"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -61,6 +63,19 @@ func wafirRuleMarkdown(f *db.DBFinding, header string) string {
 // FindingsMarkdown combines a batch of findings into a summary report (summary + grouped by severity,
 // each entry with class/status/owning task/evidence/detailed report).
 func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
+	return findingsMarkdown(fs, nil, nil, generatedAt)
+}
+
+// FindingsMarkdownWithClusters is FindingsMarkdown with a leading root-cause-clusters
+// section: the confirmed clusters that group these findings, each with its synthesized
+// report and member refs, rendered before the flat per-finding details. clusters/members
+// come from db.ClustersForFindings over the same finding set, so every ref the section
+// names is present below. With no clusters it is identical to FindingsMarkdown.
+func FindingsMarkdownWithClusters(fs []*db.DBFinding, clusters []db.FindingCluster, members map[int64][]db.ClusterMember, generatedAt time.Time) string {
+	return findingsMarkdown(fs, clusters, members, generatedAt)
+}
+
+func findingsMarkdown(fs []*db.DBFinding, clusters []db.FindingCluster, members map[int64][]db.ClusterMember, generatedAt time.Time) string {
 	items := append([]*db.DBFinding(nil), fs...)
 	sortFindingsForExport(items)
 
@@ -82,6 +97,8 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		fmt.Fprintf(&b, "| %s | %d |\n", s.label, counts[s.key])
 	}
 	b.WriteString("\n")
+
+	b.WriteString(clustersMarkdown(clusters, members))
 
 	if len(items) == 0 {
 		b.WriteString("_No matching vulnerabilities._\n")
@@ -116,6 +133,96 @@ func FindingsMarkdown(fs []*db.DBFinding, generatedAt time.Time) string {
 		b.WriteString("---\n\n")
 	}
 	return b.String()
+}
+
+// clustersMarkdown renders the root-cause-clusters section: one subsection per confirmed
+// cluster, with its synthesized report (or the proposed root cause when synthesis has not
+// run), blast radius, and the member findings present in this report (by ref). Empty when
+// no clusters group these findings, so the section appears only when it has content.
+func clustersMarkdown(clusters []db.FindingCluster, members map[int64][]db.ClusterMember) string {
+	// Only clusters that actually have in-scope members to show.
+	type shown struct {
+		c  db.FindingCluster
+		ms []db.ClusterMember
+	}
+	var vis []shown
+	for _, c := range clusters {
+		if ms := members[c.ID]; len(ms) > 0 {
+			vis = append(vis, shown{c, ms})
+		}
+	}
+	if len(vis) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("## Root-Cause Clusters\n\n")
+	b.WriteString("_Findings that share one underlying defect, grouped for remediation. Fixing the root cause closes the whole cluster._\n\n")
+	for i, v := range vis {
+		c := v.c
+		title := strings.TrimSpace(c.Title)
+		if title == "" {
+			title = "Untitled cluster"
+		}
+		fmt.Fprintf(&b, "### C%d. [%s] %s\n\n", i+1, strings.ToUpper(nz(c.Severity, "info")), title)
+		if rc := strings.TrimSpace(c.RootCause); rc != "" {
+			fmt.Fprintf(&b, "- **Root cause**: %s\n", rc)
+		}
+		refs := make([]string, 0, len(v.ms))
+		for _, m := range v.ms {
+			refs = append(refs, nz(m.RefCode, db.FindingRefCode(m.FindingID)))
+		}
+		fmt.Fprintf(&b, "- **Member findings (%d)**: %s\n", len(refs), strings.Join(refs, ", "))
+		if br := blastRadiusLine(c.BlastRadius); br != "" {
+			fmt.Fprintf(&b, "- **Blast radius**: %s\n", br)
+		}
+		b.WriteString("\n")
+		if rep := strings.TrimSpace(c.SynthesizedReport); rep != "" {
+			fmt.Fprintf(&b, "%s\n\n", rep)
+		}
+		b.WriteString("---\n\n")
+	}
+	return b.String()
+}
+
+// blastRadiusLine renders a cluster's blast-radius JSON object as a compact "key: value"
+// line (e.g. "findings: 7, endpoints: 12"). Returns "" for empty/invalid/non-object JSON.
+func blastRadiusLine(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil || len(obj) == 0 {
+		return ""
+	}
+	// Stable order: a few known keys first, then the rest sorted.
+	var parts []string
+	seen := map[string]bool{}
+	for _, k := range []string{"findings", "endpoints", "assets", "hosts"} {
+		if v, ok := obj[k]; ok {
+			parts = append(parts, fmt.Sprintf("%s: %s", k, blastVal(v)))
+			seen[k] = true
+		}
+	}
+	rest := make([]string, 0, len(obj))
+	for k := range obj {
+		if !seen[k] {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	for _, k := range rest {
+		parts = append(parts, fmt.Sprintf("%s: %s", k, blastVal(obj[k])))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// blastVal renders a JSON scalar for the blast-radius line; a float with no fraction prints
+// as an integer (JSON numbers decode to float64).
+func blastVal(v any) string {
+	if f, ok := v.(float64); ok && f == float64(int64(f)) {
+		return strconv.FormatInt(int64(f), 10)
+	}
+	return fmt.Sprintf("%v", v)
 }
 
 // SingleFindingMarkdown renders a single vulnerability as a standalone Markdown (used for "one file per vulnerability" packaging).

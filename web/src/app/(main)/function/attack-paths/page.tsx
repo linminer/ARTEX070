@@ -28,6 +28,8 @@ import { auth } from "@/lib/auth";
 import { canRegenerateAttackPaths } from "@/lib/capabilities";
 import type { AttackPath, AttackPathReport } from "@/lib/types";
 
+import { EdgeAdjudicationPanel } from "./edge-adjudication";
+
 function downloadBlob(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -264,6 +266,8 @@ export default function AttackPathsPage() {
       </div>
 
       {body}
+
+      <EdgeAdjudicationPanel />
     </div>
   );
 }

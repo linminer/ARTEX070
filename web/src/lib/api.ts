@@ -14,6 +14,8 @@ import { SSEStream } from "@/lib/sse";
 import type {
   ActiveFindingRetest,
   Activity,
+  AdjudicatedEdge,
+  AdjudicateResult,
   AdminUser,
   AdminUserSession,
   Agent,
@@ -31,6 +33,8 @@ import type {
   ChatAttachment,
   ChatBridge,
   ChatBridgeIdentity,
+  Cluster,
+  ClusterStatus,
   CommandRecord,
   Company,
   CompanyScopeMutation,
@@ -800,6 +804,12 @@ export const api = {
   // attackPaths returns the attack paths enumerated across the finding-links graph:
   // end-to-end chains with their worst severity and weakest link, plus keystone findings.
   attackPaths: () => get<AttackPathReport>("/exploration/attack-path/paths"),
+  // edgeAdjudications lists the finding-link edges the evidence-grounded judge has ruled
+  // on, newest first — each heuristic assertion beside its verdict. Reading is never gated.
+  edgeAdjudications: () => get<AdjudicatedEdge[]>("/exploration/edges/adjudications"),
+  // adjudicateEdges runs one adjudication pass over the heuristic-edge backlog (gated on
+  // edge_adjudication_enabled) and returns the verdict breakdown.
+  adjudicateEdges: () => post<AdjudicateResult>("/exploration/edges/adjudicate", {}),
   // exportFindings triggers the findings page export and downloads the file. scope=selected
   // sends ids (a finding_id list); scope=filtered sends the current filters (the FindingQuery filter fields); scope=all ignores filters.
   exportFindings: async (opts: {
@@ -997,12 +1007,39 @@ export const api = {
     get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/findings/${id}/attack-path`),
   // WAFIR: the finding's live virtual-patch rule(s). At most one live rule per
   // finding, so `rules` is normally 0 or 1 long.
-  findingWAFIR: (id: string) =>
-    get<{ finding_id: string; rules: WAFIRRule[] }>(`/exploration/findings/${id}/wafir`),
+  findingWAFIR: (id: string) => get<{ finding_id: string; rules: WAFIRRule[] }>(`/exploration/findings/${id}/wafir`),
   // Synthesize (or re-synthesize) the finding's WAFIR rule now. Returns the stored
   // rule; a non-representable or unproven finding yields an error from the server.
-  generateFindingWAFIR: (id: string) =>
-    post<WAFIRRule>(`/exploration/findings/${id}/wafir`, {}),
+  generateFindingWAFIR: (id: string) => post<WAFIRRule>(`/exploration/findings/${id}/wafir`, {}),
+  // Root-cause clusters: findings grouped by a shared underlying defect. Reading is never
+  // gated; generate/vet/synthesize require the root_cause_clustering setting.
+  clusters: (companyId?: number, includeDismissed = false) => {
+    const p = new URLSearchParams();
+    if (companyId && companyId > 0) p.set("company_id", String(companyId));
+    if (includeDismissed) p.set("include_dismissed", "1");
+    const qs = p.toString();
+    return get<{ clusters: Cluster[]; company_id: number }>(`/exploration/clusters${qs ? `?${qs}` : ""}`).then((r) =>
+      arr(r.clusters),
+    );
+  },
+  // The active cluster a finding belongs to (or null) — drives the finding detail badge.
+  findingCluster: (id: string) =>
+    get<{ cluster: Cluster | null }>(`/exploration/findings/${encodeURIComponent(id)}/cluster`).then((r) => r.cluster),
+  // Run the clusterer over verified findings (company-scoped or instance-wide).
+  generateClusters: (companyId?: number) =>
+    post<{ created: number; members: number; proposed: number; candidates: number }>(
+      `/exploration/findings/cluster${companyId && companyId > 0 ? `?company_id=${companyId}` : ""}`,
+      {},
+    ),
+  // Vet a cluster: confirm / dismiss / re-propose. Dismiss frees its members.
+  setClusterStatus: (id: number, status: ClusterStatus) =>
+    patch<{ id: number; status: ClusterStatus }>(`/exploration/clusters/${id}`, { status }),
+  // Synthesize (or re-synthesize) a cluster's root-cause report now.
+  synthesizeCluster: (id: number) =>
+    post<{ id: number; members: number; severity: string; model: string }>(
+      `/exploration/clusters/${id}/synthesize`,
+      {},
+    ),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
   setFindingReportState: (id: string, report_state: FindingReportState) =>
     patch<Finding>(`/exploration/findings/${id}`, { report_state }),

@@ -74,6 +74,26 @@ between instances, not just between tickets. A finding reaches `verified` only w
 traffic and verbatim evidence quotes support it, so the report you hand an owner doesn't need
 re-proving.
 
+### A causal finding-graph that earns its conclusions
+
+ARTEX070 links findings into a causal graph — *this leak enables that access, that access escalates to
+that host* — and reasons over it: end-to-end attack paths, keystones ("fix one, break many"), and
+credential-dependency-aware retests. But those links start as **heuristics** (keyword and category
+matches, never checked against proof), and treating a guess as fact is how an attack-path report loses
+trust. Two optional passes fix that — both evidence-grounded, non-destructive, and model-comparable,
+and both **off by default**:
+
+- **Edge adjudication.** A low-authority LLM judge reads the *actual proof of both endpoints* of a
+  heuristic link and rules it **confirmed, refuted, or revised** — a non-destructive overlay that
+  preserves the raw edge. A refuted link stops driving attack-path risk and the credential-dependency
+  retest guard; a confirmed one carries the judge's calibrated confidence and cited evidence. Every
+  verdict is visible on the Attack Paths page with its rationale, and an eval harness lets you grade
+  which model judges your own edges most accurately against a labeled set before you trust any of them.
+- **Root-cause clustering.** Groups verified findings that share one underlying defect — across assets,
+  not just exact duplicates — and synthesizes the **single remediation that closes the whole family**,
+  which leads the findings-summary export. A cluster never changes a finding; it shows where one fix
+  retires many.
+
 ### Built to run as a standing capability
 
 Not a one-off script: company/asset attribution with per-company scoped dashboards, a redacted
