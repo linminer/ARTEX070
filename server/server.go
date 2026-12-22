@@ -1260,6 +1260,8 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/attack-path/eval", perm.Authenticated, s.evalLLMChains)
 	s.handle(mux, "POST /api/exploration/edges/adjudicate", perm.Authenticated, s.adjudicateEdges)
 	s.handle(mux, "POST /api/exploration/findings/cluster", perm.Authenticated, s.clusterFindings)
+	s.handle(mux, "PATCH /api/exploration/clusters/{id}", perm.Authenticated, s.setClusterStatus)
+	s.handle(mux, "POST /api/exploration/clusters/{id}/synthesize", perm.Authenticated, s.synthesizeCluster)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
 	s.handle(mux, "POST /api/exploration/wafir/generate", perm.Authenticated, s.generateWAFIR)
@@ -3121,7 +3123,17 @@ func (s *Server) findingsExport(w http.ResponseWriter, r *http.Request) {
 	switch format {
 	case "md-single":
 		setDownload("text/markdown; charset=utf-8", base+".md")
-		_, _ = w.Write([]byte(report.FindingsMarkdown(fs, now)))
+		// Lead the combined report with the confirmed root-cause clusters that group
+		// these findings (best-effort: a read failure just omits the section).
+		ids := make([]int64, len(fs))
+		for i, f := range fs {
+			ids[i] = f.ID
+		}
+		clusters, members, cerr := s.m.pg.ClustersForFindings(ids)
+		if cerr != nil {
+			log.Printf("[clusters] export cluster lookup failed — omitting cluster section: %v", cerr)
+		}
+		_, _ = w.Write([]byte(report.FindingsMarkdownWithClusters(fs, clusters, members, now)))
 	case "md-zip":
 		path := filepath.Join(stage, "findings.zip")
 		if err := buildFindingsEvidenceZip(path, fs, stage, now); err != nil {

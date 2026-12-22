@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -185,6 +186,47 @@ func TestStaleReportWarningOnBothSurfaces(t *testing.T) {
 	}
 	if strings.Contains(FindingsMarkdown([]*db.DBFinding{&fresh}, time.Unix(0, 0)), warning) {
 		t.Errorf("summary export flags an up-to-date report stale")
+	}
+}
+
+// The clustered summary export leads with a Root-Cause Clusters section: the cluster's
+// title/severity, root cause, in-scope member refs, blast-radius line and synthesized
+// report — before the flat per-finding details. The plain FindingsMarkdown is unchanged
+// (no section), and a cluster with no in-scope members is omitted.
+func TestFindingsMarkdownWithClusters(t *testing.T) {
+	f1 := &db.DBFinding{ID: 12, RefCode: "ARTEX-F-000012", Severity: "high", Status: db.FindingConfirmed, Name: "forge a"}
+	f2 := &db.DBFinding{ID: 45, RefCode: "ARTEX-F-000045", Severity: "critical", Status: db.FindingConfirmed, Name: "forge b"}
+	fs := []*db.DBFinding{f1, f2}
+
+	// Plain variant: no cluster section.
+	if strings.Contains(FindingsMarkdown(fs, time.Unix(0, 0)), "Root-Cause Clusters") {
+		t.Error("plain FindingsMarkdown must not render a cluster section")
+	}
+
+	clusters := []db.FindingCluster{{
+		ID: 7, Title: "forgeable signing scheme", RootCause: "one public signing key",
+		SynthesizedReport: "Every token is signed with a key the client can read.",
+		Severity:          "critical", BlastRadius: json.RawMessage(`{"findings":2,"endpoints":9}`), Status: db.ClusterConfirmed,
+	}}
+	members := map[int64][]db.ClusterMember{7: {
+		{FindingID: 12, Role: db.ClusterRoleCanonical, RefCode: "ARTEX-F-000012", Severity: "high"},
+		{FindingID: 45, Role: db.ClusterRoleMember, RefCode: "ARTEX-F-000045", Severity: "critical"},
+	}}
+	out := FindingsMarkdownWithClusters(fs, clusters, members, time.Unix(0, 0))
+	for _, want := range []string{"## Root-Cause Clusters", "forgeable signing scheme", "one public signing key",
+		"ARTEX-F-000012, ARTEX-F-000045", "findings: 2, endpoints: 9", "Every token is signed with a key the client can read."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("clustered export missing %q\n%s", want, out)
+		}
+	}
+	// The cluster section leads the per-finding details.
+	if strings.Index(out, "## Root-Cause Clusters") > strings.Index(out, "## Vulnerability Details") {
+		t.Error("cluster section must precede the per-finding details")
+	}
+	// A cluster with no in-scope members is omitted entirely.
+	empty := FindingsMarkdownWithClusters(fs, clusters, map[int64][]db.ClusterMember{7: nil}, time.Unix(0, 0))
+	if strings.Contains(empty, "Root-Cause Clusters") {
+		t.Error("a cluster with no in-scope members must not render a section")
 	}
 }
 
