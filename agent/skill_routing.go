@@ -32,6 +32,10 @@ var skillRouting = []struct {
 	{"template_injection", "exploit-ssti"},
 	{"path_traversal", "exploit-traversal-lfi"},
 	{"lfi", "exploit-traversal-lfi"},
+	// Phase 3 (forward entries; inert until the skills ship + are visible).
+	{"ssrf", "exploit-ssrf"},
+	{"deserialization", "exploit-deser"},
+	{"header_injection", "exploit-header-injection"},
 }
 
 // SkillRoutingBlock renders a class→skill routing hint for the agent's VISIBLE skills
