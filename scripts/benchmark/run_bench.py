@@ -46,6 +46,7 @@ import urllib.parse
 import urllib.request
 
 import drost
+import skill_eval
 
 METHOD_VERSION = "bench-v2"
 PINNED_JUDGE_MODEL = "deepseek-chat"
@@ -614,8 +615,10 @@ def tally(gt_findings, verdicts, scanner_findings, invalid_ids, *, traffic_verif
     denom = tp + len(unmatched) + len(invalid_ids)
     precision = tp / denom if denom else 0.0
     p_lo, p_hi = wilson(precision, denom)
+    per_skill = skill_eval.per_skill_tally(gt_findings, detected)
     return {
         "ground_truth_total": n,
+        "per_skill": per_skill,
         "detected": tp,
         "detection_rate": round(rate, 4),
         "detection_rate_wilson95": [round(lo, 4), round(hi, 4)],
@@ -688,6 +691,30 @@ def write_report(out_dir: pathlib.Path, corpus: str, args, task_info, status, fi
             g = v.get("gates") or {}
             lines.append(f"| {v.get('gt_id')} | {v.get('detected')} | {v.get('matched_finding_id')} | "
                          f"{g.get('component')}/{g.get('class')}/{g.get('keywords')}/{g.get('proof')} | {(v.get('reason') or '')[:140]} |")
+    per_skill = result.get("per_skill") or {}
+    skill_rows = per_skill.get("skills") or []
+    if verdicts is not None and skill_rows:
+        lines += [
+            "",
+            "## Per exploit skill",
+            "",
+            "Credited (detected + proven + traffic-verified) ground-truth entries, grouped by",
+            "the exploit skill that owns each entry's vulnerability class. A proof rate per skill,",
+            "not skill-firing telemetry: attribution is by class, so it is a regression backstop",
+            "for the exploitation lane, read with its denominator like every other rate here.",
+            "",
+            "| skill | credited / attributed | rate | mean gate score of 6 | ground truth |",
+            "|---|---|---|---|---|",
+        ]
+        for s in skill_rows:
+            lines.append(
+                f"| {s['skill']} | {s['credited']} / {s['attributed']} | {s['detection_rate']} | "
+                f"{s['mean_gate_score_of_6']} | {', '.join(str(i) for i in s['ground_truth_ids'])} |")
+        unmapped = per_skill.get("unmapped_ground_truth") or []
+        if unmapped:
+            lines.append("")
+            lines.append(f"- ground truth not owned by an exploit skill (outside the lane): "
+                         f"{', '.join(str(i) for i in unmapped)}")
     if result["discovery_candidates"]:
         lines += ["", "## Discovery candidates", ""] + [f"- [{c['id']}] {c['name']}" for c in result["discovery_candidates"]]
     lines += ["", "A rate without its denominator or interval must not be quoted as a capability claim.", ""]
