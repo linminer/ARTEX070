@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ARTEX070 is an LLM multi-agent autonomous penetration-testing platform for authorized targets: a Go monolith (`cmd/artex`) with an embedded Next.js UI (`web/`), backed by PostgreSQL. The agent runtime (sessions, tools, hooks, permissions) comes from the external `github.com/Autumn-27/norma` SDK.
 
-The lineage is `BaaRai/ARTEX` → `linminer/ARTEX070` → this repo. The Go module path is still `github.com/Autumn-27/artex`; use it for imports and don't rename it.
+This repo (`linminer/ARTEX070`) is a fork of `BaaRai/ARTEX`. The Go module path is still `github.com/Autumn-27/artex`; use it for imports and don't rename it.
 
 ## Commands
 
