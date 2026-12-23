@@ -813,6 +813,35 @@ export interface AdjudicateResult {
   stop_reason?: string;
 }
 
+// DeceptionSignal is one host the deterministic deception pass flagged: its verified findings
+// confirm mutually-exclusive backend families (e.g. two database engines on one host), a decoy
+// / honeypot tell. It carries the evidence that raised it so an operator can review rather than
+// trust it — the signal annotates, it never suppresses the findings.
+export interface DeceptionSignal {
+  host: string;
+  reasons: string[];
+  exclusive_hits?: string[]; // e.g. "database engine: mysql, postgres"
+  finding_ids: number[];
+  finding_refs?: string[];
+}
+
+// DeceptionSuspects is the corpus-wide deception pass: every host flagged, over how many were
+// scanned. enabled is false only when the read slips through with the feature off.
+export interface DeceptionSuspects {
+  enabled: boolean;
+  hosts_scanned: number;
+  suspects: DeceptionSignal[];
+}
+
+// FindingDeception annotates ONE finding: whether any host it touches trips the deception
+// signal, with the evidence. suspected gates the per-finding decoy badge.
+export interface FindingDeception {
+  enabled: boolean;
+  finding_id: number;
+  suspected: boolean;
+  signals: DeceptionSignal[];
+}
+
 // A root-cause cluster: findings that share one underlying defect, grouped for remediation.
 export type ClusterStatus = "proposed" | "confirmed" | "dismissed";
 
