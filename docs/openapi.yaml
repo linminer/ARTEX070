@@ -6545,7 +6545,6 @@ paths:
       tags:
         - Findings
       summary: Get how a finding was derived
-      description: findingLineage returns the exploration sub-DAG from the task root to this finding's node — the finding node + all its ancestors + edges among them — so the detail page can show "how this finding was reached". Empty {nodes,edges} when the finding has no node/task (e.g. the originating task was deleted).
       operationId: findingLineage
       x-permission: authenticated
       parameters:
@@ -6874,6 +6873,56 @@ paths:
                 $ref: '#/components/schemas/Error'
         "503":
           description: 'Service Unavailable. Messages include: `management console data source (PostgreSQL) is not connected`, `server is shutting down`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/exploration/findings/{id}/skills:
+    get:
+      tags:
+        - Findings
+      summary: Finding skill usage
+      description: findingLineage returns the exploration sub-DAG from the task root to this finding's node — the finding node + all its ancestors + edges among them — so the detail page can show "how this finding was reached". Empty {nodes,edges} when the finding has no node/task (e.g. the originating task was deleted). findingSkillUsage lists which skills fired for the intent that produced one finding — per-finding invocation attribution. It follows the finding's producing intent (the intent --yields--> finding edge report_finding records) into the always-on skill_usage ledger. The benchmark harness reads it to confirm the owning exploit skill actually fired for the exact finding it is credited on; a finding with no producing intent returns an empty list.
+      operationId: findingSkillUsage
+      x-permission: authenticated
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - skills
+                properties:
+                  skills:
+                    type: array
+                    nullable: true
+                    items:
+                      $ref: '#/components/schemas/SkillStat'
+        "400":
+          description: 'Bad Request. Messages include: `bad finding id`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          description: 'Not Found. Messages include: `finding not found`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Server Error
           content:
             application/json:
               schema:
@@ -12947,6 +12996,55 @@ paths:
                 $ref: '#/components/schemas/Error'
         "500":
           description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/skills/usage:
+    get:
+      tags:
+        - Skills
+      summary: Task skill usage
+      description: fsTaskSkillUsage lists which skills one task's agents actually loaded (found=true), most-used first — the per-task invocation ledger. The skill meta-tool is always metered (server/assembly.go), so this reflects real skill firing, not visibility or routing. The benchmark harness reads it to attribute per-skill results by actual invocation rather than by vulnerability class alone.
+      operationId: taskSkillUsage
+      x-permission: authenticated
+      parameters:
+        - name: task
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - skills
+                properties:
+                  skills:
+                    type: array
+                    nullable: true
+                    items:
+                      $ref: '#/components/schemas/SkillStat'
+        "400":
+          description: 'Bad Request. Messages include: `task query parameter must be a positive integer`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "500":
+          description: 'Internal Server Error. Messages include: `failed to load task skill usage`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "503":
+          description: 'Service Unavailable. Messages include: `management console data source (PostgreSQL) is not connected`.'
           content:
             application/json:
               schema:
