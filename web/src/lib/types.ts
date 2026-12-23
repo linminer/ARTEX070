@@ -1562,6 +1562,16 @@ export interface Settings {
   // verified findings and synthesize a per-cluster root-cause report. Gates the cluster /
   // synthesize endpoints; reading clusters is never gated. Read per request.
   root_cause_clustering_enabled?: boolean;
+  // Decoy / deception detection (off by default): when on, operators can flag hosts whose
+  // verified findings confirm mutually-exclusive backend families (a honeypot tell) as a
+  // review signal. Gates the deception pass and the suspects / per-finding read endpoints;
+  // annotates, never suppresses. Read per request.
+  deception_detection_enabled?: boolean;
+  // Quarantine scope extractor (off by default): when on, a network-scope target the agent
+  // derives from untrusted data must cite its source text and is re-derived through a
+  // deterministic validator — it can only narrow a data-derived target, never widen it
+  // (fail-closed). Gates the extractor eval endpoint and the network-access evidence path.
+  quarantine_extractor_enabled?: boolean;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link
