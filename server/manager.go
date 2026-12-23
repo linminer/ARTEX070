@@ -422,6 +422,12 @@ const (
 	// it calls an LLM over the findings corpus, so an operator opts in explicitly. Read per
 	// cluster request. See server/finding_clusterer.go.
 	settingRootCauseClustering = "root_cause_clustering_enabled"
+	// settingDeceptionDetection gates the deception-suspected flag (the on-demand pass that
+	// scores each host's verified findings for decoy/honeypot signals — mutually-exclusive
+	// backend confirmation and implausible breadth). Default OFF: it is a triage signal an
+	// operator opts into, and it only annotates for review, never suppresses. Read per
+	// suspects request. See db/deception_detector.go.
+	settingDeceptionDetection = "deception_detection_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -907,6 +913,18 @@ func (m *Manager) RootCauseClusteringEnabled() bool {
 // SetRootCauseClustering persists the root-cause-clustering toggle.
 func (m *Manager) SetRootCauseClustering(on bool) error {
 	return m.pg.SetBool(settingRootCauseClustering, on)
+}
+
+// DeceptionDetectionEnabled reports whether the deception-suspected flag is on. Defaults
+// to OFF — it is an explicit operator triage pass over the findings corpus, and it only
+// annotates affected hosts for review, never suppresses a finding.
+func (m *Manager) DeceptionDetectionEnabled() bool {
+	return m.pg.GetBool(settingDeceptionDetection, false)
+}
+
+// SetDeceptionDetection persists the deception-detection toggle.
+func (m *Manager) SetDeceptionDetection(on bool) error {
+	return m.pg.SetBool(settingDeceptionDetection, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;
