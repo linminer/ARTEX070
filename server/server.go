@@ -1267,6 +1267,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "PATCH /api/exploration/clusters/{id}", perm.Authenticated, s.setClusterStatus)
 	s.handle(mux, "POST /api/exploration/clusters/{id}/synthesize", perm.Authenticated, s.synthesizeCluster)
 	s.handle(mux, "GET /api/exploration/deception/suspects", perm.Authenticated, s.listDeceptionSuspects)
+	s.handle(mux, "POST /api/exploration/quarantine/extract/eval", perm.Authenticated, s.quarantineExtractEval) // Tier 3 dual-LLM extractor eval (API-first, pre-wiring)
 	s.handle(mux, "GET /api/exploration/findings/{id}/cluster", perm.Authenticated, s.findingClusterInfo)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
@@ -4860,6 +4861,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"edge_adjudication_enabled":     s.m.EdgeAdjudicationEnabled(),
 		"root_cause_clustering_enabled": s.m.RootCauseClusteringEnabled(),
 		"deception_detection_enabled":   s.m.DeceptionDetectionEnabled(),
+		"quarantine_extractor_enabled":  s.m.QuarantineExtractorEnabled(),
 		"llm_record":                    s.m.LLMRecordEnabled(),
 		"web_search_enabled":            on,
 		"web_search_backend":            backend,
@@ -5007,6 +5009,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		RootCauseClusteringEnabled *bool `json:"root_cause_clustering_enabled"`
 		// Deception-suspected flag switch (default off). Read per suspects request.
 		DeceptionDetectionEnabled *bool `json:"deception_detection_enabled"`
+		// Quarantine-extractor switch (default off). Read per extraction request.
+		QuarantineExtractorEnabled *bool `json:"quarantine_extractor_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
@@ -5220,6 +5224,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.DeceptionDetectionEnabled != nil {
 		// Read per suspects request; toggling applies to the next suspects call.
 		if err := s.m.SetDeceptionDetection(*req.DeceptionDetectionEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.QuarantineExtractorEnabled != nil {
+		// Read per extraction request; toggling applies to the next extraction call.
+		if err := s.m.SetQuarantineExtractor(*req.QuarantineExtractorEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

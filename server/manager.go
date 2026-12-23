@@ -428,6 +428,12 @@ const (
 	// operator opts into, and it only annotates for review, never suppresses. Read per
 	// suspects request. See db/deception_detector.go.
 	settingDeceptionDetection = "deception_detection_enabled"
+	// settingQuarantineExtractor gates the dual-LLM quarantine extractor (Tier 3 of the
+	// untrusted-data firewall). Default OFF: it calls a tool-less model over untrusted target
+	// blobs, and while off nothing invokes it. API-first — only the eval endpoint reads it for
+	// now; a later change wires it into the live scope-proposal path behind the same flag. See
+	// server/quarantine_extractor.go.
+	settingQuarantineExtractor = "quarantine_extractor_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -925,6 +931,18 @@ func (m *Manager) DeceptionDetectionEnabled() bool {
 // SetDeceptionDetection persists the deception-detection toggle.
 func (m *Manager) SetDeceptionDetection(on bool) error {
 	return m.pg.SetBool(settingDeceptionDetection, on)
+}
+
+// QuarantineExtractorEnabled reports whether the dual-LLM quarantine extractor is on.
+// Defaults to OFF — it is a model-backed pass an operator opts into, and while off nothing
+// invokes it (the live worker path is unchanged).
+func (m *Manager) QuarantineExtractorEnabled() bool {
+	return m.pg.GetBool(settingQuarantineExtractor, false)
+}
+
+// SetQuarantineExtractor persists the quarantine-extractor toggle.
+func (m *Manager) SetQuarantineExtractor(on bool) error {
+	return m.pg.SetBool(settingQuarantineExtractor, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;
