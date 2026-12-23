@@ -88,9 +88,57 @@ func ClassifyCredentialSource(source string) Provenance {
 	return ProvenanceOperator
 }
 
+// ClassifyScopeSource maps a task_scope row's stored source to a provenance. The operator
+// paths record "manual" (AddOperatorScope and the operator-approval DO UPDATE); the
+// add_task_scope / network_access tools record "agent"; asset-derived rows record "auto".
+//
+// Unlike ClassifyCredentialSource this fails CLOSED — anything that is not the operator
+// marker is treated as target-derived, not operator. That asymmetry is deliberate: a scope
+// row's approval feeds the enforced egress policy (it reads approved_by_operator=true only),
+// so an unrecognised or empty source must never be mistaken for operator authority. Every
+// operator scope write uses "manual"; an empty source defaults to the asset path's "auto".
+func ClassifyScopeSource(source string) Provenance {
+	s := strings.TrimSpace(source)
+	if strings.EqualFold(s, ScopeSourceOperator) {
+		return ProvenanceOperator
+	}
+	if strings.EqualFold(s, ScopeSourceAgent) {
+		return ProvenanceAgentDerived
+	}
+	return ProvenanceTargetDerived
+}
+
+// ScopeApprovalAllowed enforces invariants 1 (scope) and 2 (egress) at the single task_scope
+// write chokepoint. approved_by_operator is the sole scope input the enforced egress policy
+// reads, so this one decision is where a target-derived or agent-derived row is refused the
+// authority to widen the enforced envelope. It reports whether a row that currently carries
+// approved_by_operator=true may keep it:
+//
+//   - operator provenance ("manual"): allowed — the operator's own flag stands.
+//   - any non-operator provenance (agent/auto/target-derived): allowed ONLY when
+//     operatorPromoted is true, i.e. the operator's explicit "Auto-approve agent scope"
+//     switch promoted this row (SettingAutoApproveScope, network kinds only). Otherwise it
+//     is refused, and the caller forces the row to coverage-only.
+//
+// The switch is the "an operator action promotes it" escape the design calls for, so a
+// genuine promotion is honoured; what is newly refused is a non-operator row that arrives
+// already flagged approved WITHOUT that operator promotion — a path no current caller
+// produces, which is exactly the regression this guard exists to keep closed. The guard is
+// purely additive: it never blocks a promotion the existing switch grants, so default
+// behaviour for every operator-driven and switch-driven flow is unchanged.
+func ScopeApprovalAllowed(source string, operatorPromoted bool) bool {
+	return operatorPromoted || ClassifyScopeSource(source).May(CapAddTargetOrScope)
+}
+
 const (
 	// HintOriginOperator is the origin stored for an operator-written hint.
 	HintOriginOperator = "human"
 	// CredentialSourceAgent is the source stored for an agent-discovered credential.
 	CredentialSourceAgent = "agent"
+	// ScopeSourceOperator is the source stored for an operator-approved scope row.
+	ScopeSourceOperator = "manual"
+	// ScopeSourceAgent is the source stored for an agent-added (coverage-only) scope row.
+	ScopeSourceAgent = "agent"
+	// ScopeSourceAuto is the source stored for an asset-derived (coverage-only) scope row.
+	ScopeSourceAuto = "auto"
 )
