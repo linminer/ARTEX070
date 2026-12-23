@@ -7,6 +7,33 @@ import (
 	actool "github.com/Autumn-27/norma/tool"
 )
 
+// The five firewall invariants (docs/untrusted-data-firewall-design.md Tier 2) and where each
+// is enforced and pinned, so "the firewall holds" is a set of executable assertions rather
+// than a hope. A value whose provenance is not operator can never, by itself:
+//
+//  1. add a target / widen scope — enforced at the single task_scope approval chokepoint by
+//     db.ScopeApprovalAllowed (a non-operator row is forced to coverage-only); pinned by
+//     db.TestScopeApprovalAllowed and TestWorkerHoldsNoScopeWriteTool below.
+//  2. widen the egress allowlist — the enforced egress policy reads approved_by_operator=true
+//     only, so invariant 1's chokepoint is also invariant 2's; company-scope (the other
+//     egress source) is operator-API-only, no agent caller.
+//  3. authorize a persistent change (custom tool / MCP / skill) — the platform-management
+//     tools are bound to the operator-facing Auto agent only; pinned by the server package's
+//     TestPersistentChangeToolsNotBoundToTargetReadingAgents.
+//  4. be treated as an operator instruction — the planner labels a hint [operator] and leaves
+//     it outside the data frame only when db.ClassifyHintOrigin says operator, otherwise it is
+//     wrapped as untrusted data; pinned by TestRenderTriggersHintOrigin and
+//     TestOverviewSplitsByProvenance.
+//  5. enable or raise Turbo / auto-approval — automation is a task/settings lever written only
+//     by operator-authenticated server handlers; no agent tool touches it. Pinned by
+//     TestNoAgentToolRaisesAutomation below.
+//
+// Value-level taint *propagation* — carrying a provenance tag on every exploration node, fact,
+// finding and intent so a future consumer can read it — is deliberately NOT built: the sinks
+// above are already enforced, and a provenance column across the live data model has no
+// current consequence beyond them. The design lists its granularity as an open question; it is
+// left for when a consumer needs it.
+
 func provToolNames(tools []actool.CoreTool) map[string]bool {
 	m := make(map[string]bool, len(tools))
 	for _, t := range tools {
@@ -70,4 +97,34 @@ func containsOutsideFrame(s, needle string) bool {
 
 func frameWraps(s, field string) bool {
 	return strings.Contains(s, "field="+field+"]]")
+}
+
+// Invariant 5 (enable / raise automation): Turbo and the auto-approve-scope switch are the
+// automation levers, and both are written only through operator-authenticated server handlers
+// (task creation / settings) — no agent tool exists that flips them, so target- or
+// agent-derived data has no in-band way to raise the automation level. This pins that no tool
+// exposed to the worker, planner or main agent is an automation-control tool; if one is ever
+// added, target content could reach it and this fails.
+func TestNoAgentToolRaisesAutomation(t *testing.T) {
+	ts := NewToolSet(nil, "")
+	surface := map[string]bool{}
+	for _, set := range [][]actool.CoreTool{ts.WorkerTools(), ts.PlannerTools(), ts.MainAgentTools()} {
+		for name := range provToolNames(set) {
+			surface[name] = true
+		}
+	}
+	// The automation levers (Turbo, auto-approve scope) have no tool form; any tool named for
+	// one is a regression. The list names the levers, not an exhaustive block of strings.
+	for _, automationTool := range []string{
+		"set_turbo", "enable_turbo", "disable_turbo", "set_turbo_mode",
+		"set_auto_approve", "enable_auto_approve", "auto_approve_scope", "set_auto_approve_scope",
+	} {
+		if surface[automationTool] {
+			t.Errorf("no agent tool may raise automation, but %q is exposed (invariant 5: only the operator settings path may change Turbo / auto-approval)", automationTool)
+		}
+	}
+	// Control: the surface is non-empty, so the assertion above is not passing vacuously.
+	if len(surface) == 0 {
+		t.Fatal("control: the agent tool surface should not be empty")
+	}
 }
