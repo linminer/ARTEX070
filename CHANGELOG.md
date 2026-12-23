@@ -6,6 +6,10 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **Settings cards for decoy/deception detection and the quarantine scope extractor.** Both features landed in 0.13.13.5 as `PUT /api/settings` flags (`deception_detection_enabled`, `quarantine_extractor_enabled`) with no UI, so there was no way to opt in from the Settings page — unlike the sibling gated features (WAFIR, edge adjudicator, root-cause clustering), which all have cards. They now have matching Settings cards (same read/write-via-`api.settings` pattern, optimistic toggle with revert-on-error), placed with the other finding-intelligence toggles. Backend wiring was already complete; this is the UI opt-in.
+
 ## [0.13.13.5] - 2026-12-23 — Untrusted-data firewall: provenance-taint enforcement, decoy detection & quarantine extraction
 
 ### Added
