@@ -331,9 +331,16 @@ func (d *DB) VacuumFullLLMRecords(ctx context.Context) error {
 func (d *DB) GetLLMRecord(id int64) (*LLMRecord, error) {
 	var r LLMRecord
 	var reqBody, respBody, rawReq, rawResp sql.NullString
+	// A payload is either inline (text column) or block-stored (the *_blocks array is set
+	// and the text column is NULL once deduped). COALESCE(text, llm_reassemble(blocks))
+	// returns whichever is present, so the reader is oblivious to the storage form.
 	err := d.QueryRow(`SELECT id, ts, COALESCE(model,''), COALESCE(profile_name,''), COALESCE(session_id,''), COALESCE(task_id,''), COALESCE(worker,''),
 		COALESCE(latency_ms,0), COALESCE(input_tokens,0), COALESCE(output_tokens,0), COALESCE(cache_read,0), COALESCE(cache_write,0),
-		COALESCE(status,''), COALESCE(error,''), request_body, response_body, raw_request, raw_response
+		COALESCE(status,''), COALESCE(error,''),
+		COALESCE(request_body,  llm_reassemble(request_body_blocks)),
+		COALESCE(response_body, llm_reassemble(response_body_blocks)),
+		COALESCE(raw_request,   llm_reassemble(raw_request_blocks)),
+		COALESCE(raw_response,  llm_reassemble(raw_response_blocks))
 		FROM llm_records WHERE id=$1`, id).
 		Scan(&r.ID, &r.Ts, &r.Model, &r.ProfileName, &r.SessionID, &r.TaskID, &r.Worker, &r.LatencyMs,
 			&r.InputTokens, &r.OutputTokens, &r.CacheRead, &r.CacheWrite, &r.Status, &r.Error,

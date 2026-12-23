@@ -667,6 +667,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.startTaskArchiveWorker()
 	s.startTaskRetentionSweeper()
 	s.startLLMRecordRetentionSweeper()
+	s.startLLMBlockDedupSweeper()
 	s.backups = newBackupRegistry()
 	s.wireInterceptReviewer() // LLM fallback approval: commands that hit no interception rule go to the model for judgment
 	return s
@@ -4863,6 +4864,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"root_cause_clustering_enabled": s.m.RootCauseClusteringEnabled(),
 		"deception_detection_enabled":   s.m.DeceptionDetectionEnabled(),
 		"quarantine_extractor_enabled":  s.m.QuarantineExtractorEnabled(),
+		"llm_block_dedup_enabled":       s.m.LLMBlockDedupEnabled(),
 		"llm_record":                    s.m.LLMRecordEnabled(),
 		"web_search_enabled":            on,
 		"web_search_backend":            backend,
@@ -5012,6 +5014,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		DeceptionDetectionEnabled *bool `json:"deception_detection_enabled"`
 		// Quarantine-extractor switch (default off). Read per extraction request.
 		QuarantineExtractorEnabled *bool `json:"quarantine_extractor_enabled"`
+		// llm_records block-dedup switch (default off). Read live by the background dedup sweeper; converts aged inline payloads to content-addressed blocks. Off the write path.
+		LLMBlockDedupEnabled *bool `json:"llm_block_dedup_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
@@ -5232,6 +5236,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.QuarantineExtractorEnabled != nil {
 		// Read per extraction request; toggling applies to the next extraction call.
 		if err := s.m.SetQuarantineExtractor(*req.QuarantineExtractorEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.LLMBlockDedupEnabled != nil {
+		// The background dedup sweeper reads this live on its next tick; off the write path.
+		if err := s.m.SetLLMBlockDedup(*req.LLMBlockDedupEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}

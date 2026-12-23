@@ -1601,6 +1601,11 @@ export interface Settings {
   // deterministic validator — it can only narrow a data-derived target, never widen it
   // (fail-closed). Gates the extractor eval endpoint and the network-access evidence path.
   quarantine_extractor_enabled?: boolean;
+  // llm_records block dedup (off by default): when on, a background sweeper converts aged inline
+  // request/response payloads into content-addressed, LZ4-compressed blocks (llm_blocks), so the
+  // shared conversation prefix re-sent on every call is stored once. Off the write path; reassembly
+  // is pure SQL, so reads and archives are unaffected. Storage-efficiency Phase D/E.
+  llm_block_dedup_enabled?: boolean;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link

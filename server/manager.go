@@ -434,6 +434,12 @@ const (
 	// now; a later change wires it into the live scope-proposal path behind the same flag. See
 	// server/quarantine_extractor.go.
 	settingQuarantineExtractor = "quarantine_extractor_enabled"
+	// settingLLMBlockDedup gates the background llm_records block-dedup pass (Phases D+E of
+	// the storage-efficiency design). Default OFF: while off nothing converts rows and the
+	// recorder/reader are unchanged. When on, a background sweeper converts aged inline
+	// payloads into content-addressed blocks and GCs orphaned blocks — off the write path,
+	// so it can be paused by simply toggling this. See server/llm_block_dedup.go.
+	settingLLMBlockDedup = "llm_block_dedup_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -943,6 +949,19 @@ func (m *Manager) QuarantineExtractorEnabled() bool {
 // SetQuarantineExtractor persists the quarantine-extractor toggle.
 func (m *Manager) SetQuarantineExtractor(on bool) error {
 	return m.pg.SetBool(settingQuarantineExtractor, on)
+}
+
+// LLMBlockDedupEnabled reports whether the background llm_records block-dedup pass is on.
+// Defaults to OFF — it rewrites stored payloads into content-addressed blocks to reclaim
+// disk, and while off the sweeper does nothing (the recorder and reader are unaffected).
+func (m *Manager) LLMBlockDedupEnabled() bool {
+	return m.pg.GetBool(settingLLMBlockDedup, false)
+}
+
+// SetLLMBlockDedup persists the block-dedup toggle. The sweeper reads it live each pass,
+// so toggling takes effect on the next tick without a rebuild.
+func (m *Manager) SetLLMBlockDedup(on bool) error {
+	return m.pg.SetBool(settingLLMBlockDedup, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;

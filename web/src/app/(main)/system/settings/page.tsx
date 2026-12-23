@@ -37,6 +37,7 @@ import { ClusteringCard } from "./clustering-card";
 import { CorpusContextCard } from "./corpus-context-card";
 import { DeceptionDetectionCard } from "./deception-detection-card";
 import { EdgeAdjudicationCard } from "./edge-adjudication-card";
+import { LLMBlockDedupCard } from "./llm-block-dedup-card";
 import { LLMRecordsReclaim } from "./llm-records-reclaim";
 import { NoiseProfileCard } from "./noise-profile-card";
 import { OperatingModeCard } from "./operating-mode-card";
@@ -1111,6 +1112,8 @@ export default function SystemSettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        <LLMBlockDedupCard canManage={canManageSecurity} />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
           <CardHeader>
