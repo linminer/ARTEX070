@@ -11876,6 +11876,9 @@ paths:
                   - root_cause_clustering_enabled
                   - deception_detection_enabled
                   - quarantine_extractor_enabled
+                  - llm_block_dedup_enabled
+                  - llm_block_zstd_enabled
+                  - task_scratch_compaction_days
                   - llm_record
                   - web_search_enabled
                   - web_search_backend
@@ -11933,6 +11936,12 @@ paths:
                     type: boolean
                   quarantine_extractor_enabled:
                     type: boolean
+                  llm_block_dedup_enabled:
+                    type: boolean
+                  llm_block_zstd_enabled:
+                    type: boolean
+                  task_scratch_compaction_days:
+                    type: integer
                   llm_record:
                     type: boolean
                   web_search_enabled:
@@ -12132,6 +12141,13 @@ paths:
                   type: boolean
                   nullable: true
                   description: Quarantine-extractor switch (default off). Read per extraction request.
+                llm_block_dedup_enabled:
+                  type: boolean
+                  nullable: true
+                  description: llm_records block-dedup switch (default off). Read live by the background dedup sweeper; converts aged inline payloads to content-addressed blocks. Off the write path.
+                llm_block_zstd_enabled:
+                  type: boolean
+                  nullable: true
                 task_retention_days:
                   type: integer
                   nullable: true
@@ -12140,6 +12156,10 @@ paths:
                   type: integer
                   nullable: true
                   description: llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
+                task_scratch_compaction_days:
+                  type: integer
+                  nullable: true
+                  description: 'Task workspace scratch-compaction window in days; 0 = off. Read live by the background compaction sweeper. Lossless + reversible: a compacted workspace is reassembled on resume.'
                 notify_enabled:
                   type: boolean
                   nullable: true
@@ -12198,6 +12218,9 @@ paths:
                   - root_cause_clustering_enabled
                   - deception_detection_enabled
                   - quarantine_extractor_enabled
+                  - llm_block_dedup_enabled
+                  - llm_block_zstd_enabled
+                  - task_scratch_compaction_days
                   - llm_record
                   - web_search_enabled
                   - web_search_backend
@@ -12255,6 +12278,12 @@ paths:
                     type: boolean
                   quarantine_extractor_enabled:
                     type: boolean
+                  llm_block_dedup_enabled:
+                    type: boolean
+                  llm_block_zstd_enabled:
+                    type: boolean
+                  task_scratch_compaction_days:
+                    type: integer
                   llm_record:
                     type: boolean
                   web_search_enabled:
