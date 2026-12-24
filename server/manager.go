@@ -385,6 +385,12 @@ const (
 	// the llm_record capture switch — it only trims already-stored rows, it does not
 	// stop new ones being written. Read live by the prune sweeper each pass.
 	settingLLMRecordRetentionDays = "llm_record_retention_days"
+	// Task workspace scratch-compaction window in days. 0 (the default) disables it; a
+	// positive N makes the background sweeper package the on-disk working directory of a
+	// terminal task idle more than N days to a cold zstd tarball and remove the live
+	// directory, keeping the task live in the DB and restorable (reassembled on resume).
+	// Independent of auto-archive. Read live by the compaction sweeper each pass.
+	settingTaskScratchCompactionDays = "task_scratch_compaction_days"
 	// Target noise profile (off|quiet|balanced|aggressive). When stored it wins over
 	// ARTEX_NOISE_PROFILE, which stays the fallback; applied at startup and on PUT.
 	settingNoiseProfile = "noise_profile"
@@ -573,6 +579,28 @@ func (m *Manager) SetLLMRecordRetentionDays(n int) error {
 		return fmt.Errorf("llm_record_retention_days must be >= 0")
 	}
 	return m.pg.SetSetting(settingLLMRecordRetentionDays, strconv.Itoa(n))
+}
+
+// TaskScratchCompactionDays returns the workspace-compaction window in days. 0 (the
+// default) disables it. Read live by the compaction sweeper each pass, so a change applies
+// on the next sweep with no restart.
+func (m *Manager) TaskScratchCompactionDays() int {
+	if v, ok, err := m.pg.GetSetting(settingTaskScratchCompactionDays); err == nil && ok {
+		if n, perr := strconv.Atoi(strings.TrimSpace(v)); perr == nil && n >= 0 {
+			return n
+		}
+	}
+	return 0
+}
+
+// SetTaskScratchCompactionDays persists the workspace-compaction window (days). 0 disables
+// it; negative values are rejected. Compaction is lossless and reversible (the workspace is
+// reassembled on resume), and never touches active, pinned, or already-archived tasks.
+func (m *Manager) SetTaskScratchCompactionDays(n int) error {
+	if n < 0 {
+		return fmt.Errorf("task_scratch_compaction_days must be >= 0")
+	}
+	return m.pg.SetSetting(settingTaskScratchCompactionDays, strconv.Itoa(n))
 }
 
 // SetWorkers persists the concurrent work-agent count. Values <=0 are rejected.

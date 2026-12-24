@@ -1606,6 +1606,12 @@ export interface Settings {
   // shared conversation prefix re-sent on every call is stored once. Off the write path; reassembly
   // is pure SQL, so reads and archives are unaffected. Storage-efficiency Phase D/E.
   llm_block_dedup_enabled?: boolean;
+  // Task workspace scratch-compaction window in days (0 = off). When > 0, a background sweeper
+  // packages the on-disk working directory of a terminal task idle more than N days into a cold
+  // zstd tarball and removes the live directory, reclaiming data-volume space. The task stays live
+  // and visible in the DB; its workspace is reassembled byte-for-byte when the task is resumed.
+  // Lossless and reversible; never touches active, pinned, or already-archived tasks. Phase B.
+  task_scratch_compaction_days?: number;
   // ---- Vulnerability IM push (channels are a standalone resource, see /api/notify/*; only three global settings live here) ----
   notify_enabled?: boolean; // master push switch, on by default; one-click kill switch for maintenance windows
   notify_public_base_url?: string; // external base URL for vulnerability detail links; empty = messages carry no link

@@ -116,6 +116,14 @@ type Server struct {
 	// free slots off the same snapshot and over-promote past the limit.
 	concMu sync.Mutex
 
+	// scratchMu serializes task-workspace scratch compaction / rehydration (Phase B
+	// of the storage-efficiency design, scratch_compact.go) so the background sweeper,
+	// a revive's rehydrate hook, and the startup reconciler never touch one task's
+	// files or marker at once. Held only across one task; never held with concMu in the
+	// reverse order (admit holds concMu then takes scratchMu; the sweeper takes only
+	// scratchMu), so there is no lock cycle.
+	scratchMu sync.Mutex
+
 	readyPG readyCache
 
 	cfgMu     sync.Mutex
@@ -662,12 +670,16 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	// Fill the tool cache for any enabled MCP that has none yet (notably the
 	// seeded browser MCP on first run). Async so it never blocks startup.
 	go s.discoverEmptyMCPsOnStartup()
+	// Finish or roll back any workspace compaction/rehydration a crash interrupted before
+	// a revive or the sweeper can touch those tasks' files.
+	s.reconcileTaskScratch()
 	s.restoreTaskRuntimes()
 	go s.reconcileConcurrency()
 	s.startTaskArchiveWorker()
 	s.startTaskRetentionSweeper()
 	s.startLLMRecordRetentionSweeper()
 	s.startLLMBlockDedupSweeper()
+	s.startTaskScratchCompactionSweeper()
 	s.backups = newBackupRegistry()
 	s.wireInterceptReviewer() // LLM fallback approval: commands that hit no interception rule go to the model for judgment
 	return s
@@ -1269,7 +1281,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/clusters/{id}/synthesize", perm.Authenticated, s.synthesizeCluster)
 	s.handle(mux, "GET /api/exploration/deception/suspects", perm.Authenticated, s.listDeceptionSuspects)
 	s.handle(mux, "POST /api/exploration/quarantine/extract/eval", perm.Authenticated, s.quarantineExtractEval) // Tier 3 dual-LLM extractor eval (API-first, pre-wiring)
-	s.handle(mux, "GET /api/exploration/findings/{id}/deception", perm.Authenticated, s.findingDeception) // per-finding decoy annotation (read-only)
+	s.handle(mux, "GET /api/exploration/findings/{id}/deception", perm.Authenticated, s.findingDeception)       // per-finding decoy annotation (read-only)
 	s.handle(mux, "GET /api/exploration/findings/{id}/cluster", perm.Authenticated, s.findingClusterInfo)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
@@ -4865,6 +4877,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"deception_detection_enabled":   s.m.DeceptionDetectionEnabled(),
 		"quarantine_extractor_enabled":  s.m.QuarantineExtractorEnabled(),
 		"llm_block_dedup_enabled":       s.m.LLMBlockDedupEnabled(),
+		"task_scratch_compaction_days":  s.m.TaskScratchCompactionDays(),
 		"llm_record":                    s.m.LLMRecordEnabled(),
 		"web_search_enabled":            on,
 		"web_search_backend":            backend,
@@ -5020,6 +5033,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
 		LLMRecordRetentionDays *int `json:"llm_record_retention_days"`
+		// Task workspace scratch-compaction window in days; 0 = off. Read live by the background compaction sweeper. Lossless + reversible: a compacted workspace is reassembled on resume.
+		TaskScratchCompactionDays *int `json:"task_scratch_compaction_days"`
 		// Vulnerability IM push global settings. The delivery engine re-reads all three every round, so changes
 		// take effect immediately with no agent rebuild or restart.
 		NotifyEnabled    *bool   `json:"notify_enabled"`
@@ -5054,7 +5069,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	// rest of this endpoint is operator-accessible. Checked up front — if a
 	// non-manager sends any of these, nothing is written. (redacted_mode and the
 	// retention window today; SSO config joins this list in phase 2.)
-	if req.RedactedMode != nil || req.TaskRetentionDays != nil || req.LLMRecordRetentionDays != nil {
+	if req.RedactedMode != nil || req.TaskRetentionDays != nil || req.LLMRecordRetentionDays != nil || req.TaskScratchCompactionDays != nil {
 		mgr, err := s.isManager(r)
 		if err != nil {
 			writeErr(w, 503, errDataSourceUnavailable)
@@ -5257,6 +5272,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.LLMRecordRetentionDays != nil {
 		// 0 disables pruning; the prune sweeper reads this live on its next pass.
 		if err := s.m.SetLLMRecordRetentionDays(*req.LLMRecordRetentionDays); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+	}
+	if req.TaskScratchCompactionDays != nil {
+		// 0 disables compaction; the compaction sweeper reads this live on its next pass.
+		if err := s.m.SetTaskScratchCompactionDays(*req.TaskScratchCompactionDays); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}

@@ -44,6 +44,7 @@ import { OperatingModeCard } from "./operating-mode-card";
 import { QuarantineExtractorCard } from "./quarantine-extractor-card";
 import { RedactedModeCard } from "./redacted-mode-card";
 import { SsoCard } from "./sso-card";
+import { TaskScratchCompactionCard } from "./task-scratch-compaction-card";
 import { WafirCard } from "./wafir-card";
 import { YoloModeCard } from "./yolo-mode-card";
 
@@ -1114,6 +1115,8 @@ export default function SystemSettingsPage() {
         </Card>
 
         <LLMBlockDedupCard canManage={canManageSecurity} />
+
+        <TaskScratchCompactionCard canManage={canManageSecurity} />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
           <CardHeader>
