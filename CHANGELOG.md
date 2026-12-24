@@ -6,6 +6,8 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+## [0.13.13.6] - 2026-12-24 — Storage efficiency: llm_records dedup, compression & workspace scratch compaction; deception-results UI
+
 ### Added
 
 - **App-side zstd compaction of the content-addressed block store (opt-in, default-off; migration `0050`).** Phase D stores each distinct payload chunk once, raw, relying on TOAST LZ4 so a payload reassembles in pure SQL; zstd gets a further ~1.4-1.6x over LZ4 on prompt/JSON text, but Postgres has no zstd TOAST codec, so it must be applied in the app. A new `codec` column on `llm_blocks` records how each block's bytes are stored (0 raw / 1 zstd). When `llm_block_zstd_enabled` is on, a background sweeper (off the write path) zstd-compacts aged raw blocks in place — walking the raw-block set by hash cursor, idempotent and resumable — and only when zstd is strictly smaller, so a block is never inflated. Every Phase-D invariant holds: content-addressing stays on the **raw** chunk hash, so deduplication and the mark-and-sweep GC are untouched; the recorder and the dedup write path are unchanged (new blocks are still born raw); and the reader reassembles codec-aware, byte-identical to the SQL path for raw blocks. Cold archives stay byte-for-byte identical — the snapshot keeps its unchanged pure-SQL path unless a task actually references a zstd block, in which case a codec-aware Go path reproduces exactly the same self-contained JSON (verified by a raw-vs-zstd parity test). A Settings card gates it; off is byte-for-byte the prior behavior. Phase C of the storage-efficiency design ([`docs/storage-efficiency-design.md`](docs/storage-efficiency-design.md)).
