@@ -1269,7 +1269,7 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "POST /api/exploration/clusters/{id}/synthesize", perm.Authenticated, s.synthesizeCluster)
 	s.handle(mux, "GET /api/exploration/deception/suspects", perm.Authenticated, s.listDeceptionSuspects)
 	s.handle(mux, "POST /api/exploration/quarantine/extract/eval", perm.Authenticated, s.quarantineExtractEval) // Tier 3 dual-LLM extractor eval (API-first, pre-wiring)
-	s.handle(mux, "GET /api/exploration/findings/{id}/deception", perm.Authenticated, s.findingDeception) // per-finding decoy annotation (read-only)
+	s.handle(mux, "GET /api/exploration/findings/{id}/deception", perm.Authenticated, s.findingDeception)       // per-finding decoy annotation (read-only)
 	s.handle(mux, "GET /api/exploration/findings/{id}/cluster", perm.Authenticated, s.findingClusterInfo)
 	s.handle(mux, "GET /api/exploration/attack-path/paths", perm.Authenticated, s.attackPaths)
 	s.handle(mux, "GET /api/exploration/wafir", perm.Authenticated, s.listWAFIRRules)
