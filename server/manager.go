@@ -446,6 +446,12 @@ const (
 	// payloads into content-addressed blocks and GCs orphaned blocks — off the write path,
 	// so it can be paused by simply toggling this. See server/llm_block_dedup.go.
 	settingLLMBlockDedup = "llm_block_dedup_enabled"
+	// settingLLMBlockZstd gates the background block-zstd compaction pass (Phase C of the
+	// storage-efficiency design). Default OFF: blocks stay raw and nothing is compressed.
+	// When on, a background sweeper zstd-compacts aged raw blocks in place (only when it
+	// shrinks them), off the write path, and the reader decodes transparently — so it can
+	// be paused by toggling this. See server/llm_block_zstd.go.
+	settingLLMBlockZstd = "llm_block_zstd_enabled"
 	// defaultWebSearchBackend is used when web search is on but no backend was picked.
 	defaultWebSearchBackend = "ddgs"
 	// deepSeekWebSearchBackend borrows the active LLM profile instead of its own
@@ -990,6 +996,21 @@ func (m *Manager) LLMBlockDedupEnabled() bool {
 // so toggling takes effect on the next tick without a rebuild.
 func (m *Manager) SetLLMBlockDedup(on bool) error {
 	return m.pg.SetBool(settingLLMBlockDedup, on)
+}
+
+// LLMBlockZstdEnabled reports whether the background block-zstd compaction pass is on
+// (Phase C of the storage-efficiency design). Defaults to OFF: while off, blocks stay in
+// their raw Phase-D form and nothing is compressed. When on, an opt-in sweeper zstd-compacts
+// aged raw blocks in place (never inflating one); it is off the write path and the reader
+// decodes transparently, so toggling it changes only how blocks are stored, not behavior.
+func (m *Manager) LLMBlockZstdEnabled() bool {
+	return m.pg.GetBool(settingLLMBlockZstd, false)
+}
+
+// SetLLMBlockZstd persists the block-zstd toggle. The compaction sweeper reads it live each
+// pass, so toggling takes effect on the next tick without a rebuild.
+func (m *Manager) SetLLMBlockZstd(on bool) error {
+	return m.pg.SetBool(settingLLMBlockZstd, on)
 }
 
 // LLMPoolEnabled reports whether LLM failover ("round-robin") is on (off by default;

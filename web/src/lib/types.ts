@@ -1606,6 +1606,11 @@ export interface Settings {
   // shared conversation prefix re-sent on every call is stored once. Off the write path; reassembly
   // is pure SQL, so reads and archives are unaffected. Storage-efficiency Phase D/E.
   llm_block_dedup_enabled?: boolean;
+  // App-side zstd compaction of the deduplicated block store (off by default). When on, a background
+  // sweeper zstd-compacts aged raw blocks in place — only when zstd is strictly smaller — reclaiming a
+  // further ~1.4-1.6x over LZ4. Content addressing is unchanged, so dedup/GC are unaffected; off the
+  // write path and the reader decodes transparently, so reads and archives stay byte-identical. Phase C.
+  llm_block_zstd_enabled?: boolean;
   // Task workspace scratch-compaction window in days (0 = off). When > 0, a background sweeper
   // packages the on-disk working directory of a terminal task idle more than N days into a cold
   // zstd tarball and removes the live directory, reclaiming data-volume space. The task stays live

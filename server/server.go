@@ -679,6 +679,7 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	s.startTaskRetentionSweeper()
 	s.startLLMRecordRetentionSweeper()
 	s.startLLMBlockDedupSweeper()
+	s.startLLMBlockZstdSweeper()
 	s.startTaskScratchCompactionSweeper()
 	s.backups = newBackupRegistry()
 	s.wireInterceptReviewer() // LLM fallback approval: commands that hit no interception rule go to the model for judgment
@@ -4877,6 +4878,7 @@ func (s *Server) settingsPayload() map[string]any {
 		"deception_detection_enabled":   s.m.DeceptionDetectionEnabled(),
 		"quarantine_extractor_enabled":  s.m.QuarantineExtractorEnabled(),
 		"llm_block_dedup_enabled":       s.m.LLMBlockDedupEnabled(),
+		"llm_block_zstd_enabled":        s.m.LLMBlockZstdEnabled(),
 		"task_scratch_compaction_days":  s.m.TaskScratchCompactionDays(),
 		"llm_record":                    s.m.LLMRecordEnabled(),
 		"web_search_enabled":            on,
@@ -5029,6 +5031,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		QuarantineExtractorEnabled *bool `json:"quarantine_extractor_enabled"`
 		// llm_records block-dedup switch (default off). Read live by the background dedup sweeper; converts aged inline payloads to content-addressed blocks. Off the write path.
 		LLMBlockDedupEnabled *bool `json:"llm_block_dedup_enabled"`
+		LLMBlockZstdEnabled  *bool `json:"llm_block_zstd_enabled"`
 		// Auto-archive retention window in days; 0 = off (disable auto-archive). Read live by the background sweeper, so a change applies on its next pass.
 		TaskRetentionDays *int `json:"task_retention_days"`
 		// llm_records prune window in days; 0 = off (keep forever). Read live by the background prune sweeper, so a change applies on its next pass. Trims stored rows only; does not stop new ones being recorded.
@@ -5258,6 +5261,14 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if req.LLMBlockDedupEnabled != nil {
 		// The background dedup sweeper reads this live on its next tick; off the write path.
 		if err := s.m.SetLLMBlockDedup(*req.LLMBlockDedupEnabled); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.LLMBlockZstdEnabled != nil {
+		// The background block-zstd compaction sweeper reads this live on its next tick; off
+		// the write path, and the reader decodes transparently.
+		if err := s.m.SetLLMBlockZstd(*req.LLMBlockZstdEnabled); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
