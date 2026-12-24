@@ -6,6 +6,11 @@ A version heading may carry a short release-title summary after an em-dash — `
 
 ## [Unreleased]
 
+### Added
+
+- **OpenAPI description of the whole HTTP API.** `docs/openapi.yaml` (OpenAPI 3.0) describes all 379 operations: parameters, request bodies, response shapes, status codes and the permission each one needs. `go run ./cmd/openapi-gen` generates it from the handlers, and tests fail when it differs from the source or from the registered routes. The API integration guide no longer lists `GET /api/traffic/stream` as a live stream; it returns one page of a WebSocket or SSE exchange's messages as JSON.
+- **`CLAUDE.md` for contributors using Claude Code (documentation).** Covers the build, test and lint commands, how the engine, graphs and sandbox fit together, and the rules that tests or startup enforce.
+
 ## [0.13.13.6] - 2026-12-24 — Storage efficiency: llm_records dedup, compression & workspace scratch compaction; deception-results UI
 
 ### Added
