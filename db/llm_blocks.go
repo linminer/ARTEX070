@@ -58,8 +58,8 @@ func storeBlocks(tx *sql.Tx, payload string) ([][]byte, error) {
 
 // inlineRow is one llm_records row still carrying inline payload text.
 type inlineRow struct {
-	id                                           int64
-	requestBody, responseBody, rawReq, rawResp   sql.NullString
+	id                                         int64
+	requestBody, responseBody, rawReq, rawResp sql.NullString
 }
 
 // DedupLLMRecordsBatch converts up to batch of the oldest llm_records rows that still
