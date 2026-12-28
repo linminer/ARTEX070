@@ -247,7 +247,7 @@ jobs:
             echo "name=${TAG}" >> "$GITHUB_OUTPUT"
             echo "::notice::CHANGELOG.md [$version] has no '— summary' suffix; titling the release with the bare tag"
           fi
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         if: github.event_name == 'push'
         with:
           name: ${{ steps.release_title.outputs.name }}
